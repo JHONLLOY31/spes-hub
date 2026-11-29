@@ -29,8 +29,8 @@ const appOrigin = req => {
 const fail = (status, msg) => { throw { status, msg }; };
 
 const SLOTS = {
-  AM_IN:  { label: 'Morning Time-In',    open: 300,  close: 720,  lateAfter: 450  }, // opens before 7:00 AM (5:00 AM); 7:31 AM+ late (-2 pts/min)
-  AM_OUT: { label: 'Morning Time-Out',   open: 720,  close: 761,  lateAfter: null }, // 12:00 PM - 12:40 PM only
+  AM_IN:  { label: 'Morning Time-In',    open: 360,  close: 720,  lateAfter: 450  }, // opens 6:00 AM; 7:31 AM+ late (-2 pts/min)
+  AM_OUT: { label: 'Morning Time-Out',   open: 720,  close: 751,  lateAfter: null }, // 12:00 PM - 12:30 PM only
   PM_IN:  { label: 'Afternoon Time-In',  open: 750,  close: 1080, lateAfter: 780  }, // 12:30 PM - 1:00 PM; 1:01 PM+ late (-2 pts/min)
   PM_OUT: { label: 'Afternoon Time-Out', open: 1080, close: 1440, lateAfter: null }  // 6:00 PM onwards
 };
@@ -917,7 +917,7 @@ route('POST', '/api/attendance/qr-scan', ['admin'], async ({ user, body }) => {
   let slot = body.slot && SLOTS[body.slot] ? body.slot : null;
   if (!slot) {
     if (now.mins < 720) slot = 'AM_IN';
-    else if (now.mins <= 760) {
+    else if (now.mins <= 750) {
       const { data: hasAmOut } = await sb.from('attendance').select('id').eq('user_id', target.id).eq('date', date).eq('slot', 'AM_OUT').maybeSingle();
       slot = (!hasAmOut || now.mins < 750) ? 'AM_OUT' : 'PM_IN';
     } else if (now.mins < 1080) slot = 'PM_IN';

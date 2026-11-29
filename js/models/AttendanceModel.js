@@ -1,8 +1,8 @@
 SPES.AttendanceModel = {
   // open/close are minutes after midnight. A slot is locked until it opens.
   SLOTS: {
-    AM_IN:  { label: 'Morning Time-In',    rule: 'Before 7:00 AM – 7:30 AM · Late 7:31 AM+ (−2 pts/min)', open: 300,  close: 720,  lateAfter: 450  },
-    AM_OUT: { label: 'Morning Time-Out',   rule: '12:00 PM – 12:40 PM only', open: 720,  close: 761,  lateAfter: null },
+    AM_IN:  { label: 'Morning Time-In',    rule: 'Opens 6:00 AM · Late 7:31 AM+ (−2 pts/min)', open: 360,  close: 720,  lateAfter: 450  },
+    AM_OUT: { label: 'Morning Time-Out',   rule: '12:00 PM – 12:30 PM only', open: 720,  close: 751,  lateAfter: null },
     PM_IN:  { label: 'Afternoon Time-In',  rule: '12:30 PM – 1:00 PM · Late 1:01 PM+ (−2 pts/min)', open: 750,  close: 1080, lateAfter: 780  },
     PM_OUT: { label: 'Afternoon Time-Out', rule: '6:00 PM onwards', open: 1080, close: 1440, lateAfter: null }
   },
