@@ -512,6 +512,67 @@ SPES.App = {
     if (files.length > room) alert('You can upload a maximum of 5 images.');
   },
 
+  trashAnimate(sourceEl, label, onComplete, imgSrc = null) {
+    document.querySelectorAll('.trash-layer').forEach(x => x.remove());
+    const rect = sourceEl && sourceEl.getBoundingClientRect ? sourceEl.getBoundingClientRect() : null;
+    const startX = rect && rect.width ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const startY = rect && rect.height ? rect.top + rect.height / 2 : window.innerHeight * 0.42;
+    const targetX = window.innerWidth / 2;
+    const targetY = window.innerHeight - 68;
+
+    if (sourceEl && sourceEl.style) {
+      sourceEl.style.transition = 'opacity .35s ease, transform .35s ease';
+      sourceEl.style.opacity = '0.18';
+      sourceEl.style.transform = 'scale(0.96)';
+    }
+
+    const layer = document.createElement('div');
+    layer.className = 'trash-layer';
+    const esc = SPES.View.esc;
+    const shortLbl = String(label || 'Item').slice(0, 38);
+    layer.innerHTML = `<div class="trash-fly" style="left:${startX}px;top:${startY}px">${imgSrc ? `<img src="${esc(imgSrc)}" alt="">` : '<span>🗑️</span>'}<span>${esc(shortLbl)}</span></div>
+      <div class="trash-dock">
+        <div class="trash-bin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <g class="trash-lid"><polyline points="3 6 5 6 21 6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></g>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
+          </svg>
+        </div>
+        <span class="trash-lbl">Moving to trash...</span>
+      </div>`;
+    document.body.appendChild(layer);
+
+    const fly = layer.querySelector('.trash-fly');
+    const dock = layer.querySelector('.trash-dock');
+    const lbl = layer.querySelector('.trash-lbl');
+
+    requestAnimationFrame(() => {
+      dock.classList.add('show', 'open');
+      setTimeout(() => {
+        fly.style.left = `${targetX}px`;
+        fly.style.top = `${targetY}px`;
+        fly.classList.add('drop');
+      }, 180);
+    });
+
+    setTimeout(() => {
+      fly.style.opacity = '0';
+      dock.classList.remove('open');
+      dock.classList.add('shut');
+      if (lbl) lbl.textContent = 'Deleted';
+    }, 1450);
+
+    setTimeout(() => {
+      dock.classList.add('out');
+    }, 1720);
+
+    setTimeout(() => {
+      layer.remove();
+      if (typeof onComplete === 'function') onComplete();
+    }, 2000);
+  },
+
   async act(a, d, btn) {
     const s = this.s, u = this.user();
     this.anim = !['review', 'reviewexcuse', 'awardjournal', 'delnotif', 'clearnotifs', 'chatpeer', 'chatback', 'chat_react', 'chat_edit', 'chat_edit_cancel', 'chat_unsend', 'editnote', 'closenote', 'answer', 'attday', 'jday', 'flip', 'cell', 'rmpic', 'mute', 'sub', 'theme', 'lang', 'snd', 'markday', 'avborder', 'delnote', 'google', 'markpresent', 'deleteuser', 'canceldel', 'confirmdel', 'keylock', 'keymode', 'approve', 'decline', 'canceldecline', 'confirmdecline', 'reopen'].includes(a);
@@ -523,12 +584,14 @@ SPES.App = {
       const id = s.delConfirm, t = SPES.UserModel.byId(id);
       s.delConfirm = null;
       if (t) {
-        // Optimistic removal
-        SPES.DB.set('users', SPES.UserModel.all().filter(x => x.id !== id));
-        this.flash(`${t.name}'s account and records were deleted.`, true);
-        this.render();
-        const r = await SPES.API.del(`/api/users/${id}`);
-        if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
+        const src = btn && btn.closest('.mbox');
+        this.trashAnimate(src, `Deleting ${t.name}`, async () => {
+          SPES.DB.set('users', SPES.UserModel.all().filter(x => x.id !== id));
+          this.flash(`${t.name}'s account and records were deleted.`, true);
+          this.render();
+          const r = await SPES.API.del(`/api/users/${id}`);
+          if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
+        });
         return;
       }
     }
@@ -639,10 +702,13 @@ SPES.App = {
     else if (a === 'editnote') { s.noteModal = true; }
     else if (a === 'closenote') { s.noteModal = false; }
     else if (a === 'delnote') {
+      const src = btn && btn.closest('.mbox');
       s.noteModal = false;
-      SPES.UserModel.updateLocal(u.id, { note: null });
-      this.render();
-      SPES.API.patch('/api/profile', { note: null });
+      this.trashAnimate(src, 'Profile note', () => {
+        SPES.UserModel.updateLocal(u.id, { note: null });
+        this.render();
+        SPES.API.patch('/api/profile', { note: null });
+      });
       return;
     }
     else if (a === 'keylock') { s.keyOpen = 0; s.keyMode = ''; }
@@ -651,10 +717,14 @@ SPES.App = {
     else if (a === 'jday') s.jday = +d.n;
     else if (a === 'calnav') { const c = s.cal; c.m += +d.d; if (c.m < 0) { c.m = 11; c.y--; } if (c.m > 11) { c.m = 0; c.y++; } }
     else if (a === 'delevent' && u.role === 'admin') {
-      SPES.DB.set('events', SPES.EventModel.all().filter(e => e.id !== d.id));
-      this.render();
-      const r = await SPES.API.del(`/api/events/${d.id}`);
-      if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
+      const ev = SPES.EventModel.all().find(e => String(e.id) === String(d.id));
+      const src = btn && btn.closest('.card');
+      this.trashAnimate(src, (ev && ev.title) || 'Calendar event', async () => {
+        SPES.DB.set('events', SPES.EventModel.all().filter(e => e.id !== d.id));
+        this.render();
+        const r = await SPES.API.del(`/api/events/${d.id}`);
+        if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
+      });
       return;
     }
     else if (a === 'unsubmit') {
@@ -667,7 +737,15 @@ SPES.App = {
       if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
       return;
     }
-    else if (a === 'rmpic') { this.jpics.splice(+d.k, 1); document.getElementById('jpics').innerHTML = SPES.View.pics(this.jpics, false); return; }
+    else if (a === 'rmpic') {
+      const idx = +d.k, src = btn && btn.closest('.pic'), imgSrc = this.jpics[idx] || null;
+      this.trashAnimate(src, 'Journal photo', () => {
+        this.jpics.splice(idx, 1);
+        const el = document.getElementById('jpics');
+        if (el) el.innerHTML = SPES.View.pics(this.jpics, false);
+      }, imgSrc);
+      return;
+    }
     else if (a === 'review' && u.role === 'admin') {
       SPES.DB.set('attendance', SPES.AttendanceModel.all().map(x => x.id === d.id ? { ...x, status: d.st, reviewedBy: u.name, pointsDeducted: d.st === 'approved' && x.lateMinutes ? x.lateMinutes * 2 : x.pointsDeducted } : x));
       this.render();
@@ -716,29 +794,39 @@ SPES.App = {
       s.notifMenuId = String(s.notifMenuId) === String(d.id) ? null : d.id;
     }
     else if (a === 'notif_notint') {
+      const target = SPES.NotifModel.all().find(n => String(n.id) === String(d.id));
+      const src = btn && btn.closest('.nswipe');
       s.notifMenuId = null;
-      SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => String(n.id) !== String(d.id)));
-      this.flash('Marked as not interested.', true);
-      this.render();
-      const r = await SPES.API.del(`/api/notifications/${d.id}`);
-      if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      this.trashAnimate(src, (target && target.text) || 'Notification', async () => {
+        SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => String(n.id) !== String(d.id)));
+        this.flash('Marked as not interested.', true);
+        this.render();
+        const r = await SPES.API.del(`/api/notifications/${d.id}`);
+        if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      });
       return;
     }
     else if (a === 'delnotif') {
+      const target = SPES.NotifModel.all().find(n => String(n.id) === String(d.id));
+      const src = btn && btn.closest('.nswipe');
       s.notifMenuId = null;
-      SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => String(n.id) !== String(d.id)));
-      this.render();
-      const r = await SPES.API.del(`/api/notifications/${d.id}`);
-      if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      this.trashAnimate(src, (target && target.text) || 'Notification', async () => {
+        SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => String(n.id) !== String(d.id)));
+        this.render();
+        const r = await SPES.API.del(`/api/notifications/${d.id}`);
+        if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      });
       return;
     }
     else if (a === 'clearnotifs') {
       s.notifMenuId = null;
-      SPES.DB.set('notifs', []);
-      this.flash('All notifications cleared.', true);
-      this.render();
-      const r = await SPES.API.del('/api/notifications');
-      if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      this.trashAnimate(btn, 'All notifications', async () => {
+        SPES.DB.set('notifs', []);
+        this.flash('All notifications cleared.', true);
+        this.render();
+        const r = await SPES.API.del('/api/notifications');
+        if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      });
       return;
     }
     else if (a === 'jrn_batch') { s.jrn = { batch: d.code, user: null, day: null, q: '' }; }
@@ -751,7 +839,14 @@ SPES.App = {
     }
     else if (a === 'imgzoom') { s.zoomImg = d.src || null; }
     else if (a === 'closezoom') { s.zoomImg = null; }
-    else if (a === 'chat_rm_img') { this.pendingChatImg = null; }
+    else if (a === 'chat_rm_img') {
+      const src = btn && btn.closest('.chat-img-pv'), imgSrc = this.pendingChatImg;
+      this.trashAnimate(src, 'Photo attachment', () => {
+        this.pendingChatImg = null;
+        this.render();
+      }, imgSrc);
+      return;
+    }
     else if (a === 'chatpeer') {
       s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null;
       const now = new Date().toISOString();
@@ -770,10 +865,14 @@ SPES.App = {
     else if (a === 'chat_edit_cancel') { s.chatEditId = null; }
     else if (a === 'chat_unsend') {
       const mid = d.mid;
+      const msg = SPES.ChatView.all().find(m => m.id === mid);
+      const src = btn && btn.closest('.bub-row');
       s.chatMenuId = null;
-      SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === mid ? { ...m, unsent: true, body: '', image: null, reactions: {} } : m));
-      this.render();
-      SPES.API.post(`/api/messages/${mid}/unsend`, {});
+      this.trashAnimate(src, (msg && msg.body) || 'Message', () => {
+        SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === mid ? { ...m, unsent: true, body: '', image: null, reactions: {} } : m));
+        this.render();
+        SPES.API.post(`/api/messages/${mid}/unsend`, {});
+      }, msg && msg.image);
       return;
     }
     else if (a === 'chat_react') {
