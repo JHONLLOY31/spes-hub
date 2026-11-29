@@ -4,6 +4,8 @@ SPES.EventModel = {
   add(title, date, type) { SPES.DB.set('events', [...this.all(), { id: SPES.DB.id(), title, date, type }]); },
   remove(id) { SPES.DB.set('events', this.all().filter(e => e.id !== id)); },
   on(date) { return this.all().filter(e => e.date === date); },
+  holidayOn(date) { return this.all().find(e => e.date === date && String(e.type || '').toLowerCase() === 'holiday') || null; },
+  isHoliday(date) { return !!this.holidayOn(date); },
   inMonth(y, m) {
     const pre = `${y}-${String(m + 1).padStart(2, '0')}`;
     return this.all().filter(e => e.date.startsWith(pre)).sort((a, b) => a.date.localeCompare(b.date));

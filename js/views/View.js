@@ -230,17 +230,19 @@ SPES.View = {
     let cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow">${d}</div>`).join('') + '<div class="cd off"></div>'.repeat(first);
     for (let i = 1; i <= n; i++) {
       const ds = pre + pad(i);
-      cells += `<div class="cd ${ds === today ? 'now' : ''}"><b>${i}</b>${marks[ds] ? '<span class="pres">Present</span>' : ''}${events.filter(e => e.date === ds).map(e => `<i class="ev" title="${this.esc(e.title)}">${this.esc(e.title)}</i>`).join('')}</div>`;
+      const dayEvs = events.filter(e => e.date === ds);
+      const isHol = dayEvs.some(e => String(e.type || '').toLowerCase() === 'holiday');
+      cells += `<div class="cd ${ds === today ? 'now' : ''} ${isHol ? 'hol' : ''}"><b>${i}</b>${isHol ? '<span class="hol-tag">Holiday</span>' : ''}${marks[ds] ? '<span class="pres">Present</span>' : ''}${dayEvs.map(e => `<i class="ev ${String(e.type || '').toLowerCase() === 'holiday' ? 'hol' : ''}" title="${this.esc(e.title)}">${this.esc(e.title)}</i>`).join('')}</div>`;
     }
     return `<h1>Calendar</h1>${this.msg(m)}
       <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><button class="back" style="margin:0" data-act="calnav" data-d="-1">${this.icon('back')}Prev</button>
         <h2 style="margin:0">${new Date(y, mo).toLocaleString('en', { month: 'long', year: 'numeric' })}</h2>
         <button class="back nx" style="margin:0" data-act="calnav" data-d="1">Next${this.icon('back')}</button></div>
       <div class="cal">${cells}</div>
-      ${admin ? `<form class="card row" data-form="event" style="margin-top:1rem"><div><label>Title</label><input name="title" required></div><div><label>Date</label><input name="date" type="date" required></div>
-        <div><label>Type</label><select name="type"><option>Special event</option><option>Activity</option></select></div><button class="btn">Add to calendar</button></form>` : ''}
+      ${admin ? `<form class="card row" data-form="event" style="margin-top:1rem"><div><label>Title</label><input name="title" required placeholder="e.g. Independence Day"></div><div><label>Date</label><input name="date" type="date" required></div>
+        <div><label>Type</label><select name="type"><option value="Holiday">Holiday (+1 patch-up day)</option><option value="Special event">Special event</option><option value="Activity">Activity</option></select></div><button class="btn">Add to calendar</button></form>` : ''}
       <h3 style="margin-top:1rem">Events this month</h3>
-      ${events.map(e => `<div class="card row"><span class="tag gold">${e.type}</span><strong>${this.esc(e.title)}</strong><span class="muted">${e.date}</span>${admin ? `<button class="link" style="margin-left:auto" data-act="delevent" data-id="${e.id}">Remove</button>` : ''}</div>`).join('') || '<p class="muted">No events this month.</p>'}`;
+      ${events.map(e => `<div class="card row"><span class="tag ${String(e.type || '').toLowerCase() === 'holiday' ? 'hol' : 'gold'}">${this.esc(e.type)}</span><strong>${this.esc(e.title)}</strong><span class="muted">${e.date}</span>${admin ? `<button class="link" style="margin-left:auto" data-act="delevent" data-id="${e.id}">Remove</button>` : ''}</div>`).join('') || '<p class="muted">No events this month.</p>'}`;
   },
 
   games(titles, isOpen, progress, total, badges, cert) {

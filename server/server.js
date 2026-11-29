@@ -41,6 +41,10 @@ function clockLabel(mins) {
 }
 function isRestDay(dateStr) { const d = new Date(dateStr + 'T00:00:00').getDay(); return d === 0 || d === 6; }
 function isWorkFromHome(dateStr) { return new Date(dateStr + 'T00:00:00').getDay() === 5; }
+async function holidayOn(dateStr) {
+  const { data } = await sb.from('events').select('id, title, date, type').eq('date', dateStr).ilike('type', 'holiday').limit(1).maybeSingle();
+  return data || null;
+}
 
 // ---- row mappers (Postgres snake_case -> front-end camelCase) ----
 const mapProfile = p => ({
@@ -815,6 +819,8 @@ route('POST', '/api/attendance', ['beneficiary'], async ({ user, body }) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, 'Invalid date.');
   if (date !== now.date) fail(400, 'Attendance can only be submitted on the current day.');
   if (isRestDay(date)) fail(400, 'Saturday and Sunday are rest days.');
+  const hol = await holidayOn(date);
+  if (hol) fail(400, `${hol.title} (${date}) is a declared Holiday. Attendance is not required — +1 patch-up day is automatically added.`);
   if (isWorkFromHome(date)) fail(400, 'Friday is work from home. Attendance is not required.');
 
   const s = SLOTS[slot];
@@ -894,6 +900,8 @@ route('POST', '/api/attendance/qr-scan', ['admin'], async ({ user, body }) => {
   const now = nowInTz();
   const date = now.date;
   if (isRestDay(date)) fail(400, 'Saturday and Sunday are rest days.');
+  const hol = await holidayOn(date);
+  if (hol) fail(400, `${hol.title} (${date}) is a declared Holiday. Attendance is not required — +1 patch-up day is automatically added.`);
   if (isWorkFromHome(date)) fail(400, 'Friday is work from home. Attendance is not required.');
 
   // Parse SPESQR:<spesId>:<userId> or fallback to SPES ID lookup
@@ -964,6 +972,8 @@ route('POST', '/api/attendance/excuse', ['beneficiary'], async ({ user, body }) 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, 'Invalid date.');
   if (date > now.date) fail(400, 'You cannot file an excuse for a future date.');
   if (isRestDay(date)) fail(400, 'Saturday and Sunday are rest days.');
+  const hol = await holidayOn(date);
+  if (hol) fail(400, `${hol.title} (${date}) is a declared Holiday. No excuse is needed.`);
   if (isWorkFromHome(date)) fail(400, 'Friday is work from home. No excuse is needed.');
   if (reason.length < 10) fail(400, 'Please explain your excuse in at least 10 characters.');
 
@@ -1112,7 +1122,10 @@ route('POST', '/api/events', ['admin'], async ({ body }) => {
   if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, 'Enter a title and valid date.');
   const { data, error } = await sb.from('events').insert({ title, date, type }).select().single();
   if (error) fail(500, error.message);
-  await pushNotif('all', `New ${type.toLowerCase()}: ${title} on ${date}`, 'event');
+  const isHol = type.toLowerCase() === 'holiday';
+  await pushNotif('all', isHol
+    ? `🎉 Holiday declared on ${date}: ${title}. Attendance is marked as Holiday and +1 patch-up workday has been added automatically.`
+    : `New ${type.toLowerCase()}: ${title} on ${date}`, 'event');
   return [201, { event: mapEvent(data) }];
 });
 

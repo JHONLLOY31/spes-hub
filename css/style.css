@@ -1117,3 +1117,14 @@ html,body{max-width:100%;overflow-x:hidden}
 .trash-dock.shut .trash-bin{animation:trashPop .32s ease}
 .trash-lbl{background:rgba(17,17,17,.9);color:#fff;font-size:.76rem;font-weight:700;padding:.24rem .7rem;border-radius:999px;letter-spacing:.2px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
 @keyframes trashPop{0%{transform:scale(1)}40%{transform:scale(1.16) rotate(-5deg)}70%{transform:scale(.95) rotate(3deg)}100%{transform:scale(1)}}
+
+/* ==== Holiday styles on Calendar & Attendance ==== */
+.cd.hol{background:#fff1f2;border-color:#fda4af}
+.hol-tag{display:inline-block;font-size:.64rem;font-weight:800;background:#e11d48;color:#fff;border-radius:4px;padding:0 .32rem;margin-left:.25rem;vertical-align:middle}
+.ev.hol{background:#e11d48;color:#fff}
+.tag.hol{background:#ffe4e6;color:#be123c;border:1px solid #fda4af}
+.day.hol{background:#fff1f2;border-color:#fda4af;color:#9f1239}
+.day.hol span{color:#be123c;font-weight:700}
+body.dark .cd.hol,body.dark .day.hol{background:rgba(159,18,57,.28);border-color:rgba(251,113,133,.5);color:#fecdd3}
+body.dark .day.hol span{color:#fda4af}
+body.dark .tag.hol{background:rgba(159,18,57,.38);color:#fecdd3;border-color:rgba(251,113,133,.5)}

@@ -13,6 +13,8 @@ SPES.AttendanceModel = {
   forUser(id) { return this.all().filter(a => a.userId === id); },
   today(id) { return this.forUser(id).filter(a => a.date === this.day()); },
   isWorkFromHome(date) { return new Date(date + 'T00:00:00').getDay() === 5; },
+  holidayOn(date) { return SPES.EventModel && SPES.EventModel.holidayOn ? SPES.EventModel.holidayOn(date) : null; },
+  isHoliday(date) { return !!this.holidayOn(date); },
   manual() { return SPES.DB.get('attmanual', []); },
   isManual(userId, date, period) {
     const rows = this.manual().filter(x => x.userId === userId && x.date === date);
@@ -36,6 +38,7 @@ SPES.AttendanceModel = {
   submit(userId, slot, photo, date) {
     date = date || this.day();
     if (this.isRestDay(date)) return { error: 'Saturday and Sunday are rest days.' };
+    if (this.isHoliday(date)) return { error: `${this.holidayOn(date).title} is a declared Holiday. Attendance is not required.` };
     if (this.isWorkFromHome(date)) return { error: 'Friday is work from home. Attendance is not required.' };
     if (!this.SLOTS[slot]) return { error: 'Invalid attendance slot.' };
     if (this.forUser(userId).some(a => a.date === date && a.slot === slot)) return { error: 'You already submitted this attendance slot.' };
@@ -47,6 +50,7 @@ SPES.AttendanceModel = {
   },
   dayStatus(userId, date, open) {
     if (this.isRestDay(date)) return ['Rest day', ''];
+    if (this.isHoliday(date)) return ['Holiday', 'hol'];
     if (this.isWorkFromHome(date)) return ['Work from home', ''];
     const ex = this.excuseOn(userId, date);
     if (ex && ex.status === 'approved') return ['Excused', 'exc'];

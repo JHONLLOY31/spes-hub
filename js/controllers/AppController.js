@@ -1274,7 +1274,9 @@ SPES.App = {
         const r = await M.API.post('/api/events', { title: f.title.trim(), date: f.date, type: f.type });
         if (r.ok) {
           SPES.DB.set('events', [...SPES.EventModel.all(), r.data.event]);
-          this.flash('Event added.', true);
+          this.flash(f.type === 'Holiday'
+            ? `Holiday declared on ${f.date}! Marked on Calendar & Attendance, and +1 patch-up day added automatically.`
+            : 'Event added.', true);
         } else this.flash(r.error);
       } else if (form === 'batch') {
         const r = await M.API.post('/api/batches', { name: f.name.trim(), year: f.year, start: f.start });
@@ -1445,7 +1447,7 @@ SPES.App = {
   body(u, tab) {
     const V = SPES.View, s = this.s, G = SPES.GameModel, A = SPES.AttendanceModel, M = SPES.UserModel, N = SPES.NotifModel, names = Object.fromEntries(M.all().map(x => [x.id, x.name]));
     if (tab === 'dashboard') return this.dashboard(u);
-    if (tab === 'attendance') { this.attSig = this.attSigNow(); const days = this.days(u, 'att'), n = this.selDay('day', u), d = days[n - 1], today = SPES.DB.get('serverDate') || A.day(), allow = d.today && !A.isRestDay(d.date) && !A.isWorkFromHome(d.date); return V.attendance(A.SLOTS, days, n, A.forUser(u.id).filter(a => a.date === d.date), allow, s.m, A.excuseOn(u.id, d.date), today); }
+    if (tab === 'attendance') { this.attSig = this.attSigNow(); const days = this.days(u, 'att'), n = this.selDay('day', u), d = days[n - 1], today = SPES.DB.get('serverDate') || A.day(), allow = d.today && !A.isRestDay(d.date) && !A.isWorkFromHome(d.date) && !A.isHoliday(d.date); return V.attendance(A.SLOTS, days, n, A.forUser(u.id).filter(a => a.date === d.date), allow, s.m, A.excuseOn(u.id, d.date), today); }
     if (tab === 'journal') {
       const days = this.days(u, 'jr'), n = this.selDay('jday', u), d = days[n - 1], saved = SPES.JournalModel.get(u.id, n);
       if (this.jkey !== n) { this.jkey = n; this.jpics = saved ? [...saved.photos] : []; }
