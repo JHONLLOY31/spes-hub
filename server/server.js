@@ -585,10 +585,12 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     batchesRes, usersRes, attRes, manRes, excRes, jrnRes, evRes, annRes, notifRes, actRes, fbRes, gpRes, ptsRes, presRes, keyRes, msgRes, bugsRes
   ] = await Promise.all([
     sb.from('batches').select('*').order('id', { ascending: false }),
-    staff
+    user.role === 'head'
       ? sb.from('profiles').select('*').order('created_at', { ascending: false })
-      : sb.from('profiles').select('id, spes_id, name, gender, username, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at')
-          .or(`id.eq.${user.id},role.eq.admin,and(role.eq.beneficiary,batch_code.eq.${user.batch_code},status.eq.approved)`),
+      : staff
+        ? sb.from('profiles').select('id, spes_id, name, gender, username, email, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at').order('created_at', { ascending: false })
+        : sb.from('profiles').select('id, spes_id, name, gender, username, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at')
+            .or(`id.eq.${user.id},role.eq.admin,and(role.eq.beneficiary,batch_code.eq.${user.batch_code},status.eq.approved)`),
     staff
       ? sb.from('attendance').select('*').order('submitted_at', { ascending: true })
       : sb.from('attendance').select('*').eq('user_id', user.id).order('submitted_at', { ascending: true }),

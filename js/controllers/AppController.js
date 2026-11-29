@@ -179,8 +179,9 @@ SPES.App = {
       if (e.target.id === 'privacyAgreeChk') { const b = document.getElementById('privacyAgreeBtn'); if (b) b.disabled = !e.target.checked; }
     });
 
-    // Cross-device presence heartbeat & idle lock for answer key
+    // Cross-device presence heartbeat & idle lock for answer key (pauses when tab is hidden)
     setInterval(async () => {
+      if (document.hidden) return;
       const u = this.user();
       if (u) {
         const pr = await SPES.API.post('/api/presence', { online: true });
@@ -191,6 +192,10 @@ SPES.App = {
       }
       if (this.s.keyOpen && this.s.tab === 'answers' && Date.now() - this.s.keyOpen > 600000) { this.s.keyOpen = 0; this.render(); }
     }, 15000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.user()) this.syncBg();
+    });
 
     root.addEventListener('change', e => {
       const i = e.target, u = this.user();
@@ -236,8 +241,9 @@ SPES.App = {
     });
     root.addEventListener('submit', e => { e.preventDefault(); this.submit(e.target.dataset.form, e.target, e.submitter && e.submitter.value, e.submitter); });
     root.addEventListener('reset', e => { const pv = e.target.querySelector('.pv'); if (pv) pv.innerHTML = ''; });
-    // Fast 2.5s live Messenger polling (Beneficiary & Admin) for instant messages, typing, seen, reactions, edits & unsends
+    // Fast 2.5s live Messenger polling (pauses automatically when tab is hidden)
     setInterval(async () => {
+      if (document.hidden) return;
       const u = this.user();
       if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this.s.chatEditId || this.s.chatMenuId) return;
       this._chatPollBusy = true;
@@ -343,8 +349,8 @@ SPES.App = {
 
   // Silent background refresh so clicks render in 0ms while staying up to date across devices
   syncBg(force = false) {
-    if (!this.user() || this._syncing) return;
-    if (!force && Date.now() - this._syncAt < 8000) return;
+    if (!this.user() || this._syncing || document.hidden) return;
+    if (!force && Date.now() - this._syncAt < 20000) return;
     this._syncing = true;
     const prevTab = this.s.tab;
     SPES.API.bootstrap().then(r => {
@@ -1447,6 +1453,7 @@ SPES.App = {
     const af = document.querySelector('input[autofocus]'); if (af) af.focus();
     s.m = null;
     this.applySearch(); this.refreshPresence();
+    document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
   },
 
