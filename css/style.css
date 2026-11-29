@@ -1158,3 +1158,18 @@ body.dark .an-track,body.dark .an-prog{background:rgba(255,255,255,.1)}
 body.dark .an-prog i{background:#facc15}
 body.dark .an-prog.jrn i{background:#38bdf8}
 @media(max-width:860px){.an-grid{grid-template-columns:1fr}}
+
+/* ==== Report Bug Pill + Modal + Expanded Privacy/Help + Accessibility Prefs ==== */
+.bug-pill{display:inline-flex;align-items:center;gap:.38rem;padding:.42rem .82rem;border-radius:999px;border:1.5px solid var(--line);background:var(--card,#fff);color:inherit;font-size:.82rem;font-weight:700;cursor:pointer;transition:transform .16s,border-color .16s,background .16s;min-height:38px}
+.bug-pill:hover{border-color:#dc2626;background:#fef2f2;color:#b91c1c;transform:translateY(-1px)}
+body.dark .bug-pill{background:#18181b;border-color:#333;color:#f4f4f5}
+body.dark .bug-pill:hover{background:rgba(153,27,27,.35);border-color:#f87171;color:#fecaca}
+.bug-mbox{max-width:460px;width:92vw}
+.privacy-doc h4,.help-doc h4{margin:1.05rem 0 .35rem;font-size:.96rem}
+.privacy-doc ul{margin:.25rem 0 .6rem;padding-left:1.25rem;line-height:1.6}
+.privacy-doc li{margin:.25rem 0}
+.privacy-doc p,.help-doc p{line-height:1.65;margin:.45rem 0}
+body.font-lg{font-size:17.5px}
+body.font-lg .card,body.font-lg p,body.font-lg li{line-height:1.65}
+body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+@media(max-width:480px){.bug-pill span{display:none}.bug-pill{padding:.42rem .65rem}}

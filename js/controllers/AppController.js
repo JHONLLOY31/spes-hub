@@ -392,6 +392,8 @@ SPES.App = {
   applyPrefs(u) {
     const st = (u && u.settings) || {};
     document.documentElement.dataset.theme = st.theme || 'light';
+    document.body.classList.toggle('font-lg', st.fontSize === 'large');
+    document.body.classList.toggle('reduce-motion', !!st.reduceMotion);
     SPES.I18n.lang = st.lang || 'en'; SPES.Sound.on = st.sound !== false;
   },
   flash(text, ok, info) { this.s.m = { text, ok, info }; },
@@ -912,6 +914,28 @@ SPES.App = {
     else if (a === 'sub') s.sub = d.v;
     else if (a === 'theme') return this.pref('theme', d.v);
     else if (a === 'snd') return this.pref('sound', d.v === '1');
+    else if (a === 'pref_font') return this.pref('fontSize', d.v);
+    else if (a === 'pref_motion') return this.pref('reduceMotion', d.v === '1');
+    else if (a === 'pref_email_ann') return this.pref('emailAnnouncements', d.v === '1');
+    else if (a === 'pref_att_rem') return this.pref('attReminders', d.v === '1');
+    else if (a === 'openbug') { s.bugModal = true; this.anim = false; }
+    else if (a === 'closebug') { s.bugModal = false; this.anim = false; }
+    else if (a === 'logout_all') {
+      await SPES.API.post('/api/logout-all', {});
+      SPES.DB.clear();
+      Object.assign(s, { tab: null, mode: 'login', m: { text: 'Signed out from all devices.', ok: true }, play: null, confirm: false, delConfirm: null, bugModal: false, room: null, keyOpen: 0, keyMode: '' });
+      this.render(true);
+      return;
+    }
+    else if (a === 'bug_status' && u.role === 'admin') {
+      const nextSt = d.st === 'resolved' ? 'resolved' : 'open';
+      SPES.DB.set('bugs', SPES.DB.get('bugs', []).map(b => b.id === d.id ? { ...b, status: nextSt, resolvedBy: nextSt === 'resolved' ? u.name : null } : b));
+      this.flash(nextSt === 'resolved' ? 'Bug report marked as Resolved (reporter notified).' : 'Bug report reopened.', true);
+      this.render();
+      const r = await SPES.API.patch(`/api/bugs/${d.id}`, { status: nextSt });
+      if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
+      return;
+    }
     else if (this.GAME_ACTS.includes(a)) { if (SPES.Games.act(a, d) === 'skip') return; }
     this.render();
   },
@@ -1212,6 +1236,27 @@ SPES.App = {
           if (r.ok) { M.UserModel.updateLocal(u.id, r.data.user); this.flash('Profile updated.', true); }
           else this.flash(r.error);
         }
+      } else if (form === 'contact') {
+        const r = await M.API.patch('/api/profile', {
+          contact: {
+            mobile: (f.mobile || '').trim(),
+            emgName: (f.emgName || '').trim(),
+            emgRel: (f.emgRel || '').trim(),
+            emgContact: (f.emgContact || '').trim()
+          }
+        });
+        if (r.ok) { M.UserModel.updateLocal(u.id, r.data.user); this.flash('Contact & emergency info saved to your Profile & ID Card.', true); }
+        else this.flash(r.error);
+      } else if (form === 'bugreport') {
+        const file = el.screenshot && el.screenshot.files && el.screenshot.files[0];
+        const screenshot = file ? await this.readImage(file, 960) : null;
+        const r = await M.API.post('/api/bugs', { page: f.page, description: (f.description || '').trim(), screenshot });
+        if (!r.ok) this.flash(r.error);
+        else {
+          s.bugModal = false;
+          SPES.DB.set('bugs', [r.data.bug, ...SPES.DB.get('bugs', [])]);
+          this.flash('Bug report sent! The Administrator has been notified.', true);
+        }
       } else if (form === 'idcard') {
         const prev = (u.settings && u.settings.idCard) || {};
         const idCard = {
@@ -1354,13 +1399,15 @@ SPES.App = {
         + (s.declineConfirm && SPES.UserModel.byId(s.declineConfirm) ? V.declineModal(SPES.UserModel.byId(s.declineConfirm)) : '')
         + (s.noteModal ? V.noteModal(me) : '')
         + (s.attConfirm ? V.attendanceConfirmModal() : '')
+        + (s.bugModal ? V.bugModal() : '')
         + (s.zoomImg ? `<div class="modal img-lightbox" data-act="closezoom" role="dialog" aria-modal="true"><button type="button" class="lb-x" data-act="closezoom" aria-label="Close">✕</button><img src="${V.esc(s.zoomImg)}" alt="Full image"></div>` : '');
 
       const existingMain = !forceFull && document.querySelector('#app > .layout > main.content');
       if (existingMain && existingMain.dataset.uid === String(me.id)) {
         // Partial DOM update: keep the sidebar rock-solid (no flicker, no scroll jump)
         const dark = (me.settings || {}).theme === 'dark';
-        const topBtn = `<div class="top-actions">${V.liveClock()}<button class="theme-toggle theme-switch ${dark ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${dark ? 'light' : 'dark'}" title="Switch to ${dark ? 'light' : 'dark'} mode"><span class="theme-icon">${dark ? V.SUN : V.MOON}</span><span>${dark ? 'Light mode' : 'Dark mode'}</span><span class="theme-track"><i></i></span></button></div>`;
+        const bugBtn = me.role !== 'admin' ? `<button type="button" class="bug-pill" data-act="openbug" title="Report a bug or issue to the Administrator">🐛 <span>Report bug</span></button>` : '';
+        const topBtn = `<div class="top-actions">${V.liveClock()}${bugBtn}<button class="theme-toggle theme-switch ${dark ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${dark ? 'light' : 'dark'}" title="Switch to ${dark ? 'light' : 'dark'} mode"><span class="theme-icon">${dark ? V.SUN : V.MOON}</span><span>${dark ? 'Light mode' : 'Dark mode'}</span><span class="theme-track"><i></i></span></button></div>`;
         existingMain.innerHTML = `${topBtn}<div class="content-body${this.anim ? ' enter' : ''}">${body}</div>`;
 
         // Update sidebar active state, badges, and user chip in place
@@ -1484,7 +1531,7 @@ SPES.App = {
       return V.approvals(bens.filter(x => x.status === 'pending'), bens.filter(x => x.status === 'rejected'), c => (SPES.BatchModel.find(c) || { name: c }).name, s.m);
     }
     if (tab === 'announce') return V.announce(SPES.BatchModel.all(), SPES.DB.get('ann', []), s.m);
-    if (tab === 'feedback') return V.feedbackList(SPES.FeedbackModel.all());
+    if (tab === 'feedback') return V.feedbackList(SPES.FeedbackModel.all(), SPES.DB.get('bugs', []));
     if (tab === 'notifs') { const html = V.notifs(N.for(u), u.seen, true, s.notifMenuId); N.markSeen(u); return html; }
     if (tab === 'badges') return `<h1>Badges & achievements</h1><div class="card">${V.badges(this.badgeList(u))}</div>`;
     if (tab === 'profile') {

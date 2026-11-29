@@ -90,6 +90,11 @@ const mapAnn = a => ({ id: a.id, title: a.title, body: a.body, target: a.target,
 const mapNotif = n => ({ id: n.id, to: n.target, text: n.text, kind: n.kind, ts: n.created_at });
 const mapActivity = a => ({ uid: a.user_id, text: a.text, ts: a.created_at });
 const mapFeedback = f => ({ id: f.id, userId: f.user_id, name: f.name, text: f.text, rating: f.rating, ts: f.created_at });
+const mapBug = b => ({
+  id: b.id, userId: b.user_id, name: b.name, batch: b.batch_code || null,
+  page: b.page, description: b.description, screenshot: photoUrl(b.screenshot_path),
+  status: b.status || 'open', resolvedBy: b.resolved_by || null, resolvedAt: b.resolved_at || null, ts: b.created_at
+});
 const mapMessage = m => ({
   id: m.id, batch: m.batch_code, from: m.sender_id, to: m.receiver_id,
   body: m.unsent ? '' : (m.body || ''), image: m.unsent ? null : photoUrl(m.image_path),
@@ -338,6 +343,13 @@ route('POST', '/api/logout', undefined, async ({ req, user }) => {
   return [200, { ok: true }, { 'Set-Cookie': `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` }];
 });
 
+route('POST', '/api/logout-all', 'any', async ({ user }) => {
+  await sb.from('sessions').delete().eq('user_id', user.id);
+  await sb.from('presence').upsert({ user_id: user.id, last_seen: new Date().toISOString(), online: false }, { onConflict: 'user_id' });
+  await logActivity(user.id, 'Logged out from all devices');
+  return [200, { ok: true }, { 'Set-Cookie': `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` }];
+});
+
 route('POST', '/api/forgot', undefined, async () => {
   fail(403, 'Password reset now requires email or Google authentication. Use "Send verification email" or "Verify with Google".');
 });
@@ -570,7 +582,7 @@ route('POST', '/api/auth/google/complete', undefined, async ({ body }) => {
 route('GET', '/api/bootstrap', 'any', async ({ user }) => {
   const staff = user.role !== 'beneficiary';
   const [
-    batchesRes, usersRes, attRes, manRes, excRes, jrnRes, evRes, annRes, notifRes, actRes, fbRes, gpRes, ptsRes, presRes, keyRes, msgRes
+    batchesRes, usersRes, attRes, manRes, excRes, jrnRes, evRes, annRes, notifRes, actRes, fbRes, gpRes, ptsRes, presRes, keyRes, msgRes, bugsRes
   ] = await Promise.all([
     sb.from('batches').select('*').order('id', { ascending: false }),
     staff
@@ -608,7 +620,10 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
       : Promise.resolve({ data: null }),
     (user.role === 'beneficiary' || user.role === 'admin')
       ? sb.from('messages').select('*').or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).order('created_at', { ascending: true }).limit(500)
-      : Promise.resolve({ data: [] })
+      : Promise.resolve({ data: [] }),
+    staff
+      ? sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(200)
+      : sb.from('bug_reports').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50)
   ]);
 
   const progress = {};
@@ -644,6 +659,7 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     notifs: (notifRes.data || []).map(mapNotif),
     activity: (actRes.data || []).map(mapActivity),
     feedback: (fbRes.data || []).map(mapFeedback),
+    bugs: (bugsRes.data || []).map(mapBug),
     progress,
     points,
     presence,
@@ -657,7 +673,7 @@ async function servePhoto(req, res, url) {
   const user = await userFor(req);
   if (!user) fail(401, 'Please log in.');
   const p = url.searchParams.get('p') || '';
-  if (!p || p.includes('..') || !/^(avatars|attendance|journals|excuses|messages)\/[a-zA-Z0-9._/-]+$/.test(p)) {
+  if (!p || p.includes('..') || !/^(avatars|attendance|journals|excuses|messages|bugs)\/[a-zA-Z0-9._/-]+$/.test(p)) {
     fail(400, 'Invalid photo path.');
   }
   // Beneficiaries can only view their own attendance/journal/excuse photos, avatars, or messages they belong to
@@ -760,6 +776,30 @@ route('PATCH', '/api/profile', 'any', async ({ user, body }) => {
   }
   if (body.settings && typeof body.settings === 'object') {
     patch.settings = { ...(user.settings || {}), ...body.settings };
+  }
+  if (body.contact && typeof body.contact === 'object') {
+    const mobile = str(body.contact.mobile, 40);
+    const emgName = str(body.contact.emgName, 80);
+    const emgRel = str(body.contact.emgRel, 40);
+    const emgContact = str(body.contact.emgContact, 40);
+    const curSettings = patch.settings || { ...(user.settings || {}) };
+    curSettings.idCard = {
+      ...(curSettings.idCard || {}),
+      ...(mobile ? { contact: mobile } : {}),
+      ...(emgName ? { emgName } : {}),
+      ...(emgRel ? { emgRel } : {}),
+      ...(emgContact ? { emgContact } : {})
+    };
+    patch.settings = curSettings;
+    if (user.pis && typeof user.pis === 'object') {
+      patch.pis = {
+        ...user.pis,
+        ...(mobile ? { mobile } : {}),
+        ...(emgName ? { emgName } : {}),
+        ...(emgRel ? { emgRel } : {}),
+        ...(emgContact ? { emgContact } : {})
+      };
+    }
   }
   if (typeof body.avatar === 'string' && body.avatar.startsWith('data:image/')) {
     const storagePath = `avatars/${user.id}_${Date.now()}.jpg`;
@@ -1148,9 +1188,9 @@ route('POST', '/api/announcements', ['admin'], async ({ req, body }) => {
     await pushNotif(to, `New event: ${title} on ${date}`, 'event');
   }
 
-  // Send email announcement ONLY to approved beneficiaries in the targeted batch (or all batches if to === 'all')
+  // Send email announcement ONLY to approved beneficiaries in the targeted batch (respecting email preference)
   let q = sb.from('profiles')
-    .select('name, email, batch_code')
+    .select('name, email, batch_code, settings')
     .eq('role', 'beneficiary')
     .eq('status', 'approved')
     .not('email', 'is', null);
@@ -1161,8 +1201,9 @@ route('POST', '/api/announcements', ['admin'], async ({ req, body }) => {
     q = q.eq('batch_code', batchCode);
   }
   const { data: recipients } = await q;
+  const optedIn = (recipients || []).filter(r => !r.settings || r.settings.emailAnnouncements !== false);
   const emailStats = await mailer.sendAnnouncementEmails({
-    recipients: recipients || [],
+    recipients: optedIn,
     title,
     body: text,
     batchLabel,
@@ -1221,6 +1262,42 @@ route('POST', '/api/feedback', ['beneficiary'], async ({ user, body }) => {
   await pushNotif('staff', `${user.name} sent feedback (${rating}★)`, 'feedback');
   await logActivity(user.id, first ? 'Sent feedback (+20 points)' : 'Sent feedback');
   return [201, { feedback: mapFeedback(data), first, total }];
+});
+
+// ---- Bug Reports (Beneficiaries report -> Admin notified & can mark resolved) ----
+route('POST', '/api/bugs', ['beneficiary', 'head'], async ({ user, body }) => {
+  const page = str(body.page, 60) || 'General';
+  const description = str(body.description, 2000);
+  const rawImg = typeof body.screenshot === 'string' && body.screenshot.startsWith('data:image/') ? body.screenshot : '';
+  if (description.length < 5) fail(400, 'Please describe the bug (at least 5 characters).');
+  let screenshotPath = null;
+  if (rawImg) {
+    screenshotPath = `bugs/${user.id}/${Date.now()}_${crypto.randomBytes(3).toString('hex')}.jpg`;
+    await uploadDataUrl(screenshotPath, rawImg);
+  }
+  const { data, error } = await sb.from('bug_reports').insert({
+    user_id: user.id, name: user.name, batch_code: user.batch_code || null,
+    page, description, screenshot_path: screenshotPath, status: 'open'
+  }).select().single();
+  if (error) fail(500, 'Could not submit bug report: ' + error.message);
+  await pushNotif('staff', `🐛 Bug report from ${user.name} (${page}): ${description.slice(0, 120)}`, 'bug');
+  await logActivity(user.id, `Reported a bug (${page})`);
+  return [201, { bug: mapBug(data) }];
+});
+
+route('PATCH', '/api/bugs/:id', ['admin'], async ({ user, params, body }) => {
+  const status = ['open', 'resolved'].includes(body.status) ? body.status : null;
+  if (!status) fail(400, 'Status must be open or resolved.');
+  const { data, error } = await sb.from('bug_reports').update({
+    status,
+    resolved_by: status === 'resolved' ? user.name : null,
+    resolved_at: status === 'resolved' ? new Date().toISOString() : null
+  }).eq('id', params.id).select().maybeSingle();
+  if (error || !data) fail(404, 'Bug report not found.');
+  if (status === 'resolved') {
+    await pushNotif(data.user_id, `✅ Your bug report (${data.page}) was marked as Resolved by ${user.name}. Thank you!`, 'bug');
+  }
+  return [200, { bug: mapBug(data) }];
 });
 
 route('POST', '/api/presence', 'any', async ({ user, body }) => {

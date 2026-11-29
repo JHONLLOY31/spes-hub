@@ -61,10 +61,40 @@ Object.assign(SPES.View, {
 
   shell(user, tabs, tab, body, bd = {}) {
     const T = k => SPES.I18n.t(k), role = { beneficiary: 'SPES Beneficiary', head: 'Office Head', admin: 'Administrator' }[user.role];
+    const bugBtn = user.role !== 'admin' ? `<button type="button" class="bug-pill" data-act="openbug" title="Report a bug or issue to the Administrator">🐛 <span>Report bug</span></button>` : '';
     return `<div class="layout"><aside class="side"><div class="brand"><img src="img/logo.png" alt="SPES logo"><span>SPES<i>Hub</i></span><small>Learn · Earn · Grow</small></div>
       <nav>${tabs.map(k => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}">${this.icon(k)}<span>${T(k)}</span>${bd[k] ? `<em class="nb">${bd[k]}</em>` : ''}</button>`).join('')}</nav>
       <div class="me"><div class="who">${this.av(user)}<div><b>${this.esc(user.name)}</b><small>${role}</small></div></div>
-      <button class="out" data-act="askout">${this.icon('logout')}${T('logout')}</button></div></aside><main class="content"><div class="top-actions">${this.liveClock()}<button class="theme-toggle theme-switch ${(user.settings||{}).theme === 'dark' ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${(user.settings||{}).theme === 'dark' ? 'light' : 'dark'}" title="Switch to ${(user.settings||{}).theme === 'dark' ? 'light' : 'dark'} mode"><span class="theme-icon">${(user.settings||{}).theme === 'dark' ? this.SUN : this.MOON}</span><span>${(user.settings||{}).theme === 'dark' ? 'Light mode' : 'Dark mode'}</span><span class="theme-track"><i></i></span></button></div>${body}</main></div>`;
+      <button class="out" data-act="askout">${this.icon('logout')}${T('logout')}</button></div></aside><main class="content"><div class="top-actions">${this.liveClock()}${bugBtn}<button class="theme-toggle theme-switch ${(user.settings||{}).theme === 'dark' ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${(user.settings||{}).theme === 'dark' ? 'light' : 'dark'}" title="Switch to ${(user.settings||{}).theme === 'dark' ? 'light' : 'dark'} mode"><span class="theme-icon">${(user.settings||{}).theme === 'dark' ? this.SUN : this.MOON}</span><span>${(user.settings||{}).theme === 'dark' ? 'Light mode' : 'Dark mode'}</span><span class="theme-track"><i></i></span></button></div>${body}</main></div>`;
+  },
+  bugModal() {
+    return `<div class="modal" role="dialog" aria-modal="true"><div class="mbox bug-mbox">
+      <div class="mic" style="font-size:1.5rem">🐛</div>
+      <h2 style="margin-bottom:.2rem">Report a Bug</h2>
+      <p class="muted" style="margin:0 0 .85rem">Found something not working? Send a report directly to the Administrator so we can fix it.</p>
+      <form data-form="bugreport" style="text-align:left">
+        <label>Where did the bug happen?</label>
+        <select name="page" required>
+          <option>Attendance / QR Code</option>
+          <option>Daily Journal</option>
+          <option>Messages</option>
+          <option>Calendar / Holidays</option>
+          <option>Learning Games</option>
+          <option>Profile / SPES ID Card</option>
+          <option>Settings / Notifications</option>
+          <option>Login / Sign Up / Password</option>
+          <option>Other</option>
+        </select>
+        <label>Describe what happened</label>
+        <textarea name="description" rows="4" required minlength="5" placeholder="Explain what you clicked and what went wrong..."></textarea>
+        <label>Screenshot (optional)</label>
+        <input type="file" name="screenshot" class="pick" accept="image/*"><div class="pv"></div>
+        <div class="row" style="justify-content:center;margin-top:.8rem">
+          <button type="button" class="btn alt" data-act="closebug">Cancel</button>
+          <button type="submit" class="btn">Send Bug Report</button>
+        </div>
+      </form>
+    </div></div>`;
   },
   logoutModal() {
     return `<div class="modal" role="dialog" aria-modal="true"><div class="mbox"><div class="mic">${this.icon('logout')}</div><h2>Leaving already?</h2>
@@ -145,23 +175,120 @@ Object.assign(SPES.View, {
   },
 
   settings(u, sub, hist, m) {
-    const st = u.settings || {}, e = s => this.esc(s);
-    const tabs = [['account', 'Account'], ['prefs', 'Preferences'], ['history', 'Activity history'], ['privacy', 'Privacy & policy'], ['help', 'Help & support']].concat(u.role === 'beneficiary' ? [['feedback', 'Feedback']] : []);
+    const st = u.settings || {}, idc = st.idCard || {}, pis = u.pis || {}, e = s => this.esc(s || '');
+    const tabs = [['account', 'Account & Security'], ['prefs', 'Preferences & Display'], ['history', 'Activity history'], ['privacy', 'Privacy & Data Privacy Act'], ['help', 'Help & support']].concat(u.role === 'beneficiary' ? [['feedback', 'Feedback']] : []);
     let b;
-    if (sub === 'account') b = `<form class="card" data-form="name"><h3>Change name</h3><input name="name" value="${e(u.name)}" required><button class="btn">Save name</button></form>
-      <form class="card" data-form="pass"><h3>Change password</h3><label>Current password</label><input name="cur" type="password" required autocomplete="current-password"><label>New password</label><input name="next" type="password" required autocomplete="new-password"><button class="btn">Update password</button></form>`;
-    else if (sub === 'prefs') b = `<div class="card"><h3>Theme</h3><div class="seg"><button class="${st.theme === 'dark' ? '' : 'on'}" data-act="theme" data-v="light">☀️ Light</button><button class="${st.theme === 'dark' ? 'on' : ''}" data-act="theme" data-v="dark">🌙 Dark</button></div>
-      <h3>Language</h3><select data-act="lang">${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<option value="${k}" ${(st.lang || 'en') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="muted">Menus and the welcome message change language.</p>
-      <h3>Sound effects</h3><div class="seg"><button class="${st.sound === false ? '' : 'on'}" data-act="snd" data-v="1">On</button><button class="${st.sound === false ? 'on' : ''}" data-act="snd" data-v="0">Off</button></div></div>`;
-    else if (sub === 'history') b = `<div class="card">${hist.map(h => `<div class="act"><span>${e(h.text)}</span><small>${this.when(h.ts)}</small></div>`).join('') || '<p class="muted">No activity yet.</p>'}</div>`;
-    else if (sub === 'privacy') b = `<div class="card"><h3>Privacy & policy</h3><p>SPES Hub collects your name, attendance photos, daily journals and game scores only to run the SPES program of the Davao Oriental Provincial Capitol.</p><p>Your information is visible to you, the Office Head and the Administrator. It is not shared with outsiders or used for advertising.</p><p>Upload only photos taken at your duty station and keep your password private. You may ask the Administrator to correct or remove your data at any time.</p></div>`;
-    else if (sub === 'help') b = `<div class="card"><h3>Help & support</h3><p><b>How do I mark attendance?</b> Open Attendance, pick your Day, tap “I’m present”, then send a photo with a date and time stamp on your duty day.</p><p><b>Why is my attendance Pending?</b> It becomes Present once your photo proof is sent.</p><p><b>I forgot my password.</b> Use “Forgot password?” on the login page.</p><p><b>Need more help?</b> Contact your Office Head or the SPES Administrator at the Provincial Capitol.</p></div>`;
-    else b = `<form class="card" data-form="feedback"><h3>Give feedback</h3><p class="muted">Tell us what to improve. Your first feedback gives you +20 points!</p><label>Rating</label><select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label>Comments and suggestions</label><textarea name="text" rows="5" required></textarea><button class="btn">Send feedback</button></form>`;
+    if (sub === 'account') {
+      const mobile = idc.contact || pis.mobile || '';
+      const emgName = idc.emgName || pis.emgName || '';
+      const emgRel = idc.emgRel || pis.emgRel || '';
+      const emgContact = idc.emgContact || pis.emgContact || '';
+      b = `<div class="card">
+          <h3>Account Status &amp; Verification</h3>
+          <div class="row" style="gap:.5rem;margin-top:.4rem">
+            ${u.email ? `<span class="tag ok">✓ Verified Email: ${e(u.email)}</span>` : '<span class="tag">No email linked</span>'}
+            ${u.spesId ? `<span class="tag gold">SPES ID: ${e(u.spesId)}</span>` : ''}
+            ${u.batch ? `<span class="tag">Batch: ${e(u.batch)}</span>` : ''}
+          </div>
+          <p class="muted" style="margin:.6rem 0 0">Signed in on a shared or office computer? You can sign out of every active device at once.</p>
+          <button type="button" class="btn bad" style="margin-top:.65rem" data-act="logout_all">Log out from all devices</button>
+        </div>
+        <form class="card" data-form="name"><h3>Change display name</h3><input name="name" value="${e(u.name)}" required><button class="btn">Save name</button></form>
+        ${u.role === 'beneficiary' ? `<form class="card" data-form="contact">
+          <h3>Contact &amp; Emergency Info</h3>
+          <p class="muted" style="margin:.15rem 0 .6rem">Updates your SPES ID Card and Personal Information Sheet automatically.</p>
+          <label>Mobile number</label><input name="mobile" value="${e(mobile)}" placeholder="e.g. 0965 935 0905">
+          <label>Emergency contact person</label><input name="emgName" value="${e(emgName)}" placeholder="Full name">
+          <div class="row">
+            <div style="flex:1;min-width:150px"><label>Relationship</label><input name="emgRel" value="${e(emgRel)}" placeholder="e.g. Mother / Guardian"></div>
+            <div style="flex:1;min-width:150px"><label>Emergency contact no.</label><input name="emgContact" value="${e(emgContact)}" placeholder="e.g. 0912 345 6789"></div>
+          </div>
+          <button class="btn">Save contact info</button>
+        </form>` : ''}
+        <form class="card" data-form="pass"><h3>Change password</h3><label>Current password</label><input name="cur" type="password" required autocomplete="current-password"><label>New password</label><input name="next" type="password" required minlength="6" autocomplete="new-password"><button class="btn">Update password</button></form>`;
+    } else if (sub === 'prefs') {
+      b = `<div class="card">
+          <h3>Appearance &amp; Accessibility</h3>
+          <label>Theme</label>
+          <div class="seg"><button class="${st.theme === 'dark' ? '' : 'on'}" data-act="theme" data-v="light">☀️ Light</button><button class="${st.theme === 'dark' ? 'on' : ''}" data-act="theme" data-v="dark">🌙 Dark</button></div>
+          <label style="margin-top:.8rem">Text size</label>
+          <div class="seg"><button class="${st.fontSize === 'large' ? '' : 'on'}" data-act="pref_font" data-v="normal">Normal</button><button class="${st.fontSize === 'large' ? 'on' : ''}" data-act="pref_font" data-v="large">Large (Easier to read)</button></div>
+          <label style="margin-top:.8rem">Reduced motion <small class="muted">(faster on older phones)</small></label>
+          <div class="seg"><button class="${st.reduceMotion ? '' : 'on'}" data-act="pref_motion" data-v="0">Standard</button><button class="${st.reduceMotion ? 'on' : ''}" data-act="pref_motion" data-v="1">Reduced</button></div>
+          <h3 style="margin-top:1.1rem">Language</h3>
+          <select data-act="lang">${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<option value="${k}" ${(st.lang || 'en') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <p class="muted">Menus and the welcome message change language.</p>
+          <h3 style="margin-top:1.1rem">Sound &amp; Notification Preferences</h3>
+          <label>UI &amp; game sound effects</label>
+          <div class="seg"><button class="${st.sound === false ? '' : 'on'}" data-act="snd" data-v="1">On</button><button class="${st.sound === false ? 'on' : ''}" data-act="snd" data-v="0">Off</button></div>
+          ${u.role === 'beneficiary' ? `
+            <label style="margin-top:.8rem">Batch announcement emails</label>
+            <div class="seg"><button class="${st.emailAnnouncements === false ? '' : 'on'}" data-act="pref_email_ann" data-v="1">Receive emails</button><button class="${st.emailAnnouncements === false ? 'on' : ''}" data-act="pref_email_ann" data-v="0">In-app only</button></div>
+            <label style="margin-top:.8rem">Attendance &amp; schedule reminders</label>
+            <div class="seg"><button class="${st.attReminders === false ? '' : 'on'}" data-act="pref_att_rem" data-v="1">On</button><button class="${st.attReminders === false ? 'on' : ''}" data-act="pref_att_rem" data-v="0">Off</button></div>
+          ` : ''}
+        </div>`;
+    } else if (sub === 'history') {
+      b = `<div class="card"><h3>Recent Activity</h3>${hist.map(h => `<div class="act"><span>${e(h.text)}</span><small>${this.when(h.ts)}</small></div>`).join('') || '<p class="muted">No activity yet.</p>'}</div>`;
+    } else if (sub === 'privacy') {
+      b = `<div class="card privacy-doc">
+          <h3>Privacy Policy &amp; Data Privacy Act Compliance</h3>
+          <p><strong>SPES Hub</strong> (Special Program for Employment of Students — Davao Oriental Provincial Capitol / PESO) is committed to protecting your personal and sensitive personal information in full compliance with <strong>Republic Act No. 10173</strong>, otherwise known as the <strong>Data Privacy Act of 2012</strong> of the Philippines, and its Implementing Rules and Regulations (IRR).</p>
+
+          <h4>1. Personal Information We Collect</h4>
+          <ul>
+            <li><b>Account &amp; Identity Data:</b> Full name, gender, username, verified email address, SPES ID number, and batch code.</li>
+            <li><b>Personal Information Sheet (PIS):</b> Birthdate, address, contact details, emergency contact, educational background, special classification/PWD status, and formal 1×1/2×2 ID photo.</li>
+            <li><b>Program Documentation:</b> Daily attendance time-in/time-out logs (photo proofs or QR scan timestamps), excuse letters, daily work journals, and supporting photos.</li>
+            <li><b>System &amp; Learning Records:</b> Learning game scores, badges, in-app messages within your batch/admin, and activity logs.</li>
+          </ul>
+
+          <h4>2. Purpose of Collection &amp; Processing</h4>
+          <p>Your information is collected and processed <b>strictly for official SPES program administration</b>: verifying beneficiary eligibility, tracking your 20-day work attendance, reviewing daily journals, issuing SPES IDs and certificates, sending official batch announcements, and maintaining safety in case of workplace emergencies. Your data is <b>never sold, rented, or shared</b> with advertisers or unauthorized third parties.</p>
+
+          <h4>3. Security Measures &amp; Access Control</h4>
+          <ul>
+            <li>All database tables are protected by <b>Row Level Security (RLS)</b> and server-enforced Role-Based Access Control.</li>
+            <li>Passwords are encrypted via Supabase Auth; sessions use <b>HttpOnly, Secure, SameSite</b> cookies with hashed tokens.</li>
+            <li>All uploaded photos (IDs, attendance proofs, journals, excuses, and chat images) are stored in a <b>private storage bucket</b> accessible only to authorized personnel and the owning user.</li>
+            <li>Only the <b>Office Head</b> and authorized <b>SPES Administrators</b> can review program records for official verification.</li>
+          </ul>
+
+          <h4>4. Your Rights Under the Data Privacy Act (RA 10173)</h4>
+          <ul>
+            <li><b>Right to be Informed:</b> Know how and why your personal data is collected and used.</li>
+            <li><b>Right to Access:</b> View your Personal Information Sheet, attendance records, and activity history anytime in SPES Hub.</li>
+            <li><b>Right to Rectification:</b> Request correction of inaccurate or outdated personal information (you may also update your display name and contact details in Settings).</li>
+            <li><b>Right to Object &amp; Opt Out:</b> Control optional notifications such as batch announcement emails in Preferences.</li>
+            <li><b>Right to Erasure or Blocking:</b> Request the deletion or removal of your account and personal records through the Office Head / SPES Administrator once your SPES engagement ends.</li>
+          </ul>
+
+          <h4>5. Data Retention &amp; Contact</h4>
+          <p>Records are retained only as long as necessary to fulfill PESO/DOLE SPES reporting and auditing requirements, after which they may be archived or securely deleted. For privacy concerns, corrections, or data requests, please contact your <b>SPES Administrator or Office Head</b> at the Davao Oriental Provincial Capitol (PESO Office).</p>
+        </div>`;
+    } else if (sub === 'help') {
+      b = `<div class="card help-doc">
+          <h3>Help &amp; Support Guide</h3>
+          <p><b>⏰ What is the 4-day duty schedule?</b><br>
+            <b>Mon–Thu (On-site):</b> Morning Time-In opens <b>6:00 AM</b> (on-time up to 7:30 AM · <b>Late 7:31 AM+ = −2 pts/min</b>); Morning Time-Out is <b>12:00 PM – 12:30 PM only</b>; Afternoon Time-In opens <b>12:30 PM</b> (on-time 12:30–1:00 PM · <b>Late 1:01 PM+ = −2 pts/min</b>); Afternoon Time-Out is <b>6:00 PM onwards</b>.<br>
+            <b>Friday:</b> Work From Home (WFH) — no attendance upload needed.</p>
+          <p><b>📸 Photo Proof vs. QR Code Attendance:</b><br>
+            You can either upload a timestamped duty photo in <b>Attendance</b> (waits for Admin approval) <b>or</b> show your unique <b>Attendance QR Code</b> (in your <b>Profile</b> tab) to the Admin QR Scanner for instant automatic approval.</p>
+          <p><b>🎉 Holidays &amp; Excuses (+1 Patch-Up / Make-Up Day):</b><br>
+            When the Admin declares a <b>Holiday</b> on a workday, Attendance is automatically marked <b>Holiday</b> and <b>+1 patch-up workday</b> is added to your 20-day schedule. If you are sick or have an emergency, file an <b>Excuse</b> in the Attendance tab to request a +1 make-up day.</p>
+          <p><b>🔑 Forgot Password?</b><br>
+            Click <b>Forgot password?</b> on the login page to receive a <b>6-digit verification code</b> in your registered email (or verify with Google) before creating a new password.</p>
+          <p><b>🐛 Found a Bug?</b><br>
+            Click the <b>🐛 Report bug</b> button beside the Dark/Light mode switch at the top right to send a report (with optional screenshot) directly to the Administrator.</p>
+        </div>`;
+    } else {
+      b = `<form class="card" data-form="feedback"><h3>Give feedback</h3><p class="muted">Tell us what to improve. Your first feedback gives you +20 points!</p><label>Rating</label><select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label>Comments and suggestions</label><textarea name="text" rows="5" required></textarea><button class="btn">Send feedback</button></form>`;
+    }
     return `<h1>Settings</h1><div class="pills">${tabs.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-v="${k}">${l}</button>`).join('')}</div>${this.msg(m)}${b}`;
   },
 
   notifs(list, seen, canDelete = true, openMenuId = null) {
-    const ic = { announce: 'announce', event: 'calendar', approval: 'approvals', feedback: 'feedback', attendance: 'attendance', journal: 'journal' };
+    const ic = { announce: 'announce', event: 'calendar', approval: 'approvals', feedback: 'feedback', bug: 'feedback', attendance: 'attendance', journal: 'journal' };
     const trashSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
     const dotsSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
     return `<div class="ch"><div><h1 style="margin:0">Notifications</h1><p class="muted" style="margin:.15rem 0 0;font-size:.82rem">Swipe left on a notification to reveal Delete, or tap ⋮ for options.</p></div>${canDelete && list.length ? '<button type="button" class="btn bad" style="margin:0;padding:.45rem .9rem;font-size:.85rem" data-act="clearnotifs">Clear all</button>' : ''}</div>
@@ -321,8 +448,28 @@ Object.assign(SPES.View, {
       ${declined.map(x => `<div class="card row">${this.av(x)}<div><b>${this.esc(x.name)}</b> <span class="tag bad">Declined</span><div class="muted">@${this.esc(x.username)} · ${this.esc(bname(x.batch))}</div></div>
         <span class="row" style="margin-left:auto"><button class="btn" style="margin:0" data-act="approve" data-id="${x.id}">Approve</button><button class="btn alt" style="margin:0" data-act="reopen" data-id="${x.id}">Back to pending</button></span></div>`).join('') || '<p class="muted">No declined accounts.</p>'}`;
   },
-  feedbackList(list) {
-    return `<h1>Feedback</h1>${list.map(f => `<div class="card"><div class="row"><b>${this.esc(f.name)}</b><span class="tag gold">${'★'.repeat(+f.rating)}</span><span class="muted" style="margin-left:auto">${this.when(f.ts)}</span></div><p>${this.esc(f.text)}</p></div>`).join('') || '<p class="muted">No feedback yet.</p>'}`;
+  feedbackList(list, bugs = []) {
+    const openBugs = bugs.filter(b => b.status !== 'resolved').length;
+    return `<h1>Feedback &amp; Bug Reports</h1>
+      <h2 style="margin-top:.8rem">🐛 Bug Reports ${openBugs ? `<span class="tag bad">${openBugs} open</span>` : `<span class="tag ok">${bugs.length} total</span>`}</h2>
+      ${bugs.length ? bugs.map(b => `<div class="card bug-card">
+        <div class="row" style="justify-content:space-between;gap:.5rem">
+          <div>
+            <b>${this.esc(b.name)}</b> ${b.batch ? `<span class="tag" style="font-size:.72rem">${this.esc(b.batch)}</span>` : ''}
+            <span class="tag gold">${this.esc(b.page)}</span>
+            <span class="tag ${b.status === 'resolved' ? 'ok' : 'bad'}">${b.status === 'resolved' ? 'Resolved' : 'Open'}</span>
+          </div>
+          <span class="muted" style="font-size:.8rem">${this.when(b.ts)}</span>
+        </div>
+        <p style="margin:.6rem 0;white-space:pre-line">${this.esc(b.description)}</p>
+        ${b.screenshot ? `<div style="margin:.5rem 0"><button type="button" class="jrn-photo-btn" style="max-width:220px" data-act="imgzoom" data-src="${b.screenshot}"><img src="${b.screenshot}" alt="Bug screenshot"></button></div>` : ''}
+        <div class="row" style="justify-content:space-between;margin-top:.6rem;padding-top:.55rem;border-top:1px solid var(--line)">
+          <span class="muted" style="font-size:.78rem">${b.status === 'resolved' && b.resolvedBy ? `Resolved by ${this.esc(b.resolvedBy)}` : 'Reported via Report Bug button'}</span>
+          <button type="button" class="btn ${b.status === 'resolved' ? 'alt' : ''}" style="margin:0;padding:.38rem .85rem;font-size:.82rem" data-act="bug_status" data-id="${b.id}" data-st="${b.status === 'resolved' ? 'open' : 'resolved'}">${b.status === 'resolved' ? 'Reopen' : '✓ Mark Resolved'}</button>
+        </div>
+      </div>`).join('') : '<p class="muted">No bug reports submitted yet.</p>'}
+      <h2 style="margin-top:1.5rem">💬 Beneficiary Feedback (${list.length})</h2>
+      ${list.map(f => `<div class="card"><div class="row"><b>${this.esc(f.name)}</b><span class="tag gold">${'★'.repeat(+f.rating)}</span><span class="muted" style="margin-left:auto">${this.when(f.ts)}</span></div><p>${this.esc(f.text)}</p></div>`).join('') || '<p class="muted">No feedback yet.</p>'}`;
   },
   announce(batches, ann, m) {
     return `<h1>Announcements</h1><p class="muted">Users are notified right away. Add a date to also put it on everyone’s calendar.</p>${this.msg(m)}
