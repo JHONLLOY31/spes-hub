@@ -38,6 +38,77 @@ SPES.App = {
       if (!e.target.closest('[data-gdd]')) {
         document.querySelectorAll('[data-gdd].open').forEach(x => { x.classList.remove('open'); x.querySelector('[data-gdd-toggle]').setAttribute('aria-expanded', 'false'); });
       }
+      if (this.s.notifMenuId && !e.target.closest('.ndots-wrap')) {
+        this.s.notifMenuId = null; this.anim = false; this.render();
+      }
+      if (this.s.chatMenuId && !e.target.closest('.bub-sheet') && !e.target.closest('[data-msg-hold]')) {
+        this.s.chatMenuId = null; this.anim = false; this.render();
+      }
+    });
+
+    // Touch swipe-left to reveal Delete on Notifications + Long-press on Chat messages
+    let sw = null, holdTimer = null, holdStart = null;
+    root.addEventListener('touchstart', e => {
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      const nEl = e.target.closest('[data-nswipe]');
+      if (nEl && !e.target.closest('.ndots-wrap') && !e.target.closest('.nswipe-del')) {
+        sw = { el: nEl, card: nEl.querySelector('.nswipe-card'), x0: t.clientX, y0: t.clientY, dx: 0, locked: false, wasOpen: nEl.classList.contains('swiped') };
+      }
+      const mEl = e.target.closest('[data-msg-hold]');
+      if (mEl && !e.target.closest('.bub-sheet')) {
+        holdStart = { x: t.clientX, y: t.clientY, mid: mEl.dataset.msgHold };
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          if (!holdStart) return;
+          this.s.chatMenuId = holdStart.mid;
+          if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+          this.anim = false;
+          this.render();
+        }, 430);
+      }
+    }, { passive: true });
+    root.addEventListener('touchmove', e => {
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      if (holdStart && (Math.abs(t.clientX - holdStart.x) > 10 || Math.abs(t.clientY - holdStart.y) > 10)) {
+        clearTimeout(holdTimer); holdStart = null;
+      }
+      if (!sw || !sw.card) return;
+      const dx = t.clientX - sw.x0, dy = t.clientY - sw.y0;
+      if (!sw.locked) {
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { sw = null; return; }
+        if (Math.abs(dx) > 8) sw.locked = true;
+      }
+      if (sw.locked) {
+        const base = sw.wasOpen ? -88 : 0;
+        const next = Math.max(-96, Math.min(0, base + dx));
+        sw.dx = next;
+        sw.card.style.transition = 'none';
+        sw.card.style.transform = `translateX(${next}px)`;
+      }
+    }, { passive: true });
+    const endTouch = () => {
+      clearTimeout(holdTimer); holdStart = null;
+      if (!sw || !sw.card) { sw = null; return; }
+      sw.card.style.transition = '';
+      sw.card.style.transform = '';
+      if (sw.locked) {
+        const open = sw.dx < -40;
+        document.querySelectorAll('.nswipe.swiped').forEach(x => { if (x !== sw.el) x.classList.remove('swiped'); });
+        sw.el.classList.toggle('swiped', open);
+      }
+      sw = null;
+    };
+    root.addEventListener('touchend', endTouch, { passive: true });
+    root.addEventListener('touchcancel', endTouch, { passive: true });
+    root.addEventListener('contextmenu', e => {
+      const mEl = e.target.closest('[data-msg-hold]');
+      if (!mEl) return;
+      e.preventDefault();
+      this.s.chatMenuId = mEl.dataset.msgHold;
+      this.anim = false;
+      this.render();
     });
     root.addEventListener('input', e => {
       if (e.target && e.target.classList && e.target.classList.contains('field-bad')) {
@@ -63,6 +134,11 @@ SPES.App = {
         this.s.acctQ = e.target.value;
         const q = e.target.value.trim().toLowerCase();
         document.querySelectorAll('[data-acct-search]').forEach(el => { el.hidden = !el.dataset.acctSearch.includes(q); });
+      }
+      if (e.target.id === 'jrnSearch') {
+        this.s.jrn = { ...(this.s.jrn || {}), q: e.target.value };
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('[data-jrn-search]').forEach(el => { el.hidden = !el.dataset.jrnSearch.includes(q); });
       }
       if (e.target.id === 'chatInput' && this.s.chatPeer) {
         const now = Date.now();
@@ -122,6 +198,12 @@ SPES.App = {
       else if (i.dataset.act === 'qrslot') { this.s.qrSlot = i.value; }
       else if (i.dataset.act === 'lang') { this.pref('lang', i.value); }
       else if (i.classList.contains('pick')) { i.closest('form').querySelector('.pv').innerHTML = i.files[0] ? `<img class="thumb" src="${URL.createObjectURL(i.files[0])}" alt="Preview">` : ''; }
+      else if (i.classList.contains('chatpick') && i.files[0]) this.readImage(i.files[0], 960).then(img => {
+        this.pendingChatImg = img;
+        i.value = '';
+        this.anim = false;
+        this.render();
+      });
       else if (i.classList.contains('jpick')) this.addPics([...i.files]).then(() => { i.value = ''; });
       else if (i.classList.contains('avpick') && i.files[0]) this.readImage(i.files[0], 220).then(async img => {
         SPES.UserModel.updateLocal(u.id, { avatar: img });
@@ -156,7 +238,7 @@ SPES.App = {
     // Fast 2.5s live Messenger polling (Beneficiary & Admin) for instant messages, typing, seen, reactions, edits & unsends
     setInterval(async () => {
       const u = this.user();
-      if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this.s.chatEditId) return;
+      if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this.s.chatEditId || this.s.chatMenuId) return;
       this._chatPollBusy = true;
       try {
         const r = await SPES.API.get('/api/messages');
@@ -630,21 +712,48 @@ SPES.App = {
       if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
       return;
     }
-    else if (a === 'delnotif' && (u.role === 'admin' || u.role === 'head')) {
-      SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => n.id !== d.id));
+    else if (a === 'notif_menu') {
+      s.notifMenuId = String(s.notifMenuId) === String(d.id) ? null : d.id;
+    }
+    else if (a === 'notif_notint') {
+      s.notifMenuId = null;
+      SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => String(n.id) !== String(d.id)));
+      this.flash('Marked as not interested.', true);
       this.render();
-      SPES.API.del(`/api/notifications/${d.id}`);
+      const r = await SPES.API.del(`/api/notifications/${d.id}`);
+      if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
       return;
     }
-    else if (a === 'clearnotifs' && (u.role === 'admin' || u.role === 'head')) {
+    else if (a === 'delnotif') {
+      s.notifMenuId = null;
+      SPES.DB.set('notifs', SPES.NotifModel.all().filter(n => String(n.id) !== String(d.id)));
+      this.render();
+      const r = await SPES.API.del(`/api/notifications/${d.id}`);
+      if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
+      return;
+    }
+    else if (a === 'clearnotifs') {
+      s.notifMenuId = null;
       SPES.DB.set('notifs', []);
       this.flash('All notifications cleared.', true);
       this.render();
-      SPES.API.del('/api/notifications');
+      const r = await SPES.API.del('/api/notifications');
+      if (r.ok && r.data && r.data.settings) SPES.UserModel.updateLocal(u.id, { settings: r.data.settings });
       return;
     }
+    else if (a === 'jrn_batch') { s.jrn = { batch: d.code, user: null, day: null, q: '' }; }
+    else if (a === 'jrn_user') { s.jrn = { ...(s.jrn || {}), user: d.id, day: null }; }
+    else if (a === 'jrn_day') { const day = Math.max(1, Math.min(20, +d.day || 1)); s.jrn = { ...(s.jrn || {}), day }; }
+    else if (a === 'jrn_back') {
+      if (d.t === 'batches') s.jrn = {};
+      else if (d.t === 'users') s.jrn = { ...(s.jrn || {}), user: null, day: null };
+      else if (d.t === 'days') s.jrn = { ...(s.jrn || {}), day: null };
+    }
+    else if (a === 'imgzoom') { s.zoomImg = d.src || null; }
+    else if (a === 'closezoom') { s.zoomImg = null; }
+    else if (a === 'chat_rm_img') { this.pendingChatImg = null; }
     else if (a === 'chatpeer') {
-      s.chatPeer = d.id; s.chatEditId = null;
+      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null;
       const now = new Date().toISOString();
       const hadUnread = SPES.ChatView.unreadFrom(u, d.id) > 0;
       if (hadUnread) {
@@ -656,18 +765,20 @@ SPES.App = {
       if (box) box.scrollTop = box.scrollHeight;
       return;
     }
-    else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; }
-    else if (a === 'chat_edit') { s.chatEditId = d.mid; }
+    else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null; }
+    else if (a === 'chat_edit') { s.chatEditId = d.mid; s.chatMenuId = null; }
     else if (a === 'chat_edit_cancel') { s.chatEditId = null; }
     else if (a === 'chat_unsend') {
       const mid = d.mid;
-      SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === mid ? { ...m, unsent: true, body: '', reactions: {} } : m));
+      s.chatMenuId = null;
+      SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === mid ? { ...m, unsent: true, body: '', image: null, reactions: {} } : m));
       this.render();
       SPES.API.post(`/api/messages/${mid}/unsend`, {});
       return;
     }
     else if (a === 'chat_react') {
       const mid = d.mid, emoji = d.emoji;
+      s.chatMenuId = null;
       SPES.DB.set('messages', SPES.ChatView.all().map(m => {
         if (m.id !== mid) return m;
         const rx = { ...(m.reactions || {}) };
@@ -960,18 +1071,21 @@ SPES.App = {
           this.flash(mode === 'submitted' ? 'Journal submitted.' : 'Draft saved.', true);
         }
       } else if (form === 'chatmsg') {
-        const to = el.dataset.to, body = (f.body || '').trim();
-        if (!to || !body) return;
+        const to = el.dataset.to, body = (f.body || '').trim(), image = this.pendingChatImg || null;
+        if (!to || (!body && !image)) return;
+        this.pendingChatImg = null;
+        s.chatMenuId = null;
         const tempId = 'tmp_' + Date.now();
-        const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, readAt: null, ts: new Date().toISOString() };
+        const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, readAt: null, ts: new Date().toISOString() };
         SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
         this.anim = false;
         this.render();
         const box = document.getElementById('chatMsgs'); if (box) box.scrollTop = box.scrollHeight;
         const inp = document.getElementById('chatInput'); if (inp) inp.focus();
-        const r = await M.API.post('/api/messages', { to, body });
+        const r = await M.API.post('/api/messages', { to, body, image });
         if (r.ok && r.data && r.data.message) {
           SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
+          this.anim = false; this.render();
         } else {
           SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
           this.flash(r.error || 'Could not send message.');
@@ -1137,7 +1251,8 @@ SPES.App = {
         + (s.delConfirm && SPES.UserModel.byId(s.delConfirm) ? V.deleteModal(SPES.UserModel.byId(s.delConfirm)) : '')
         + (s.declineConfirm && SPES.UserModel.byId(s.declineConfirm) ? V.declineModal(SPES.UserModel.byId(s.declineConfirm)) : '')
         + (s.noteModal ? V.noteModal(me) : '')
-        + (s.attConfirm ? V.attendanceConfirmModal() : '');
+        + (s.attConfirm ? V.attendanceConfirmModal() : '')
+        + (s.zoomImg ? `<div class="modal img-lightbox" data-act="closezoom" role="dialog" aria-modal="true"><button type="button" class="lb-x" data-act="closezoom" aria-label="Close">✕</button><img src="${V.esc(s.zoomImg)}" alt="Full image"></div>` : '');
 
       const existingMain = !forceFull && document.querySelector('#app > .layout > main.content');
       if (existingMain && existingMain.dataset.uid === String(me.id)) {
@@ -1238,8 +1353,8 @@ SPES.App = {
       const en = this.draft ? { ...(saved || { status: 'draft' }), text: this.draft.text, event: this.draft.event } : saved; this.draft = null;
       return V.journal(days, n, en, SPES.EventModel.on(d.date), this.jpics, s.m);
     }
-    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId);
-    if (tab === 'journals') return '<h2>Beneficiary journals</h2>' + V.entries(SPES.JournalModel.all().filter(j => j.status === 'submitted'), names, u.role === 'admin');
+    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg);
+    if (tab === 'journals') return V.journalsBrowser(SPES.BatchModel.all(), M.all(), SPES.JournalModel.all(), s.jrn || {}, u.role === 'admin');
     if (tab === 'personal' && SPES.PisView) return u.role === 'head' ? SPES.PisView.adminIndex(SPES.BatchModel.all(), M.all(), s.pisBatch, s.pisUser, s.pisQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'accounts') return u.role === 'head' ? V.accountsList(M.all(), s.acctQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'review') return u.role === 'admin' ? V.review(A.all().slice().reverse().map(a => ({ ...a, name: names[a.userId] || 'Beneficiary', label: A.SLOTS[a.slot] ? A.SLOTS[a.slot].label : 'Attendance' })), s.m, A.excuses().map(ex => ({ ...ex, name: names[ex.userId] || 'Beneficiary' }))) : '<h1>Not authorized</h1>';
@@ -1267,7 +1382,7 @@ SPES.App = {
     }
     if (tab === 'announce') return V.announce(SPES.BatchModel.all(), SPES.DB.get('ann', []), s.m);
     if (tab === 'feedback') return V.feedbackList(SPES.FeedbackModel.all());
-    if (tab === 'notifs') { const html = V.notifs(N.for(u), u.seen, u.role === 'admin' || u.role === 'head'); N.markSeen(u); return html; }
+    if (tab === 'notifs') { const html = V.notifs(N.for(u), u.seen, true, s.notifMenuId); N.markSeen(u); return html; }
     if (tab === 'badges') return `<h1>Badges & achievements</h1><div class="card">${V.badges(this.badgeList(u))}</div>`;
     if (tab === 'profile') {
       const st = u.role === 'beneficiary' ? [['Total points', G.total(u.id)], ['Rooms completed', G.completed(u.id) + ' / 20'], ['Batch', u.batch]] : [['Role', u.role === 'admin' ? 'Administrator' : 'Office Head'], ['Username', u.username]];

@@ -88,7 +88,8 @@ const mapActivity = a => ({ uid: a.user_id, text: a.text, ts: a.created_at });
 const mapFeedback = f => ({ id: f.id, userId: f.user_id, name: f.name, text: f.text, rating: f.rating, ts: f.created_at });
 const mapMessage = m => ({
   id: m.id, batch: m.batch_code, from: m.sender_id, to: m.receiver_id,
-  body: m.unsent ? '' : m.body, unsent: !!m.unsent,
+  body: m.unsent ? '' : (m.body || ''), image: m.unsent ? null : photoUrl(m.image_path),
+  unsent: !!m.unsent,
   editedAt: m.edited_at || null, reactions: m.reactions || {},
   readAt: m.read_at, ts: m.created_at
 });
@@ -652,13 +653,18 @@ async function servePhoto(req, res, url) {
   const user = await userFor(req);
   if (!user) fail(401, 'Please log in.');
   const p = url.searchParams.get('p') || '';
-  if (!p || p.includes('..') || !/^(avatars|attendance|journals|excuses)\/[a-zA-Z0-9._/-]+$/.test(p)) {
+  if (!p || p.includes('..') || !/^(avatars|attendance|journals|excuses|messages)\/[a-zA-Z0-9._/-]+$/.test(p)) {
     fail(400, 'Invalid photo path.');
   }
-  // Beneficiaries can only view their own attendance/journal photos or avatars
+  // Beneficiaries can only view their own attendance/journal/excuse photos, avatars, or messages they belong to
   if (user.role === 'beneficiary' && !p.startsWith('avatars/')) {
-    const owner = p.split('/')[1];
-    if (owner !== user.id) fail(403, 'Forbidden.');
+    if (p.startsWith('messages/')) {
+      const { data: msg } = await sb.from('messages').select('sender_id, receiver_id').eq('image_path', p).maybeSingle();
+      if (!msg || (msg.sender_id !== user.id && msg.receiver_id !== user.id)) fail(403, 'Forbidden.');
+    } else {
+      const owner = p.split('/')[1];
+      if (owner !== user.id) fail(403, 'Forbidden.');
+    }
   }
   const { data, error } = await sb.storage.from('photos').download(p);
   if (error || !data) fail(404, 'Photo not found.');
@@ -1158,14 +1164,33 @@ route('POST', '/api/notifs/seen', 'any', async ({ user }) => {
   return [200, { seen: now }];
 });
 
-route('DELETE', '/api/notifications/:id', ['admin', 'head'], async ({ params }) => {
-  await sb.from('notifications').delete().eq('id', params.id);
-  return [200, { ok: true }];
+route('DELETE', '/api/notifications/:id', 'any', async ({ user, params }) => {
+  const { data: n } = await sb.from('notifications').select('id, target').eq('id', params.id).maybeSingle();
+  if (!n) return [200, { ok: true }];
+  if (user.role === 'admin' || user.role === 'head' || n.target === user.id) {
+    await sb.from('notifications').delete().eq('id', params.id);
+    return [200, { ok: true }];
+  }
+  // Broadcast notification for beneficiary: hide it in user.settings.hiddenNotifs without affecting others
+  const cur = (user.settings && Array.isArray(user.settings.hiddenNotifs)) ? user.settings.hiddenNotifs : [];
+  const next = [...new Set([...cur, String(params.id)])].slice(-200);
+  const nextSettings = { ...(user.settings || {}), hiddenNotifs: next };
+  await sb.from('profiles').update({ settings: nextSettings }).eq('id', user.id);
+  return [200, { ok: true, hidden: true, settings: nextSettings }];
 });
 
-route('DELETE', '/api/notifications', ['admin', 'head'], async ({ user }) => {
-  await sb.from('notifications').delete().in('target', ['staff', user.id]);
-  return [200, { ok: true }];
+route('DELETE', '/api/notifications', 'any', async ({ user }) => {
+  if (user.role === 'admin' || user.role === 'head') {
+    await sb.from('notifications').delete().in('target', ['staff', user.id]);
+    return [200, { ok: true }];
+  }
+  await sb.from('notifications').delete().eq('target', user.id);
+  const { data: broadcast } = await sb.from('notifications').select('id').in('target', ['all', 'batch:' + (user.batch_code || '')]);
+  const cur = (user.settings && Array.isArray(user.settings.hiddenNotifs)) ? user.settings.hiddenNotifs : [];
+  const next = [...new Set([...cur, ...(broadcast || []).map(x => String(x.id))])].slice(-200);
+  const nextSettings = { ...(user.settings || {}), hiddenNotifs: next };
+  await sb.from('profiles').update({ settings: nextSettings }).eq('id', user.id);
+  return [200, { ok: true, settings: nextSettings }];
 });
 
 route('POST', '/api/feedback', ['beneficiary'], async ({ user, body }) => {
@@ -1219,8 +1244,9 @@ route('GET', '/api/messages', ['beneficiary', 'admin'], async ({ user }) => {
 route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) => {
   const to = str(body.to, 60);
   const text = str(body.body, 1000);
+  const rawImg = typeof body.image === 'string' && body.image.startsWith('data:image/') ? body.image : '';
   if (!to || to === user.id) fail(400, 'Choose someone to message.');
-  if (!text) fail(400, 'Message cannot be empty.');
+  if (!text && !rawImg) fail(400, 'Type a message or attach an image.');
   const { data: peer } = await sb.from('profiles').select('id, role, status, batch_code').eq('id', to).maybeSingle();
   if (!peer || peer.status !== 'approved') fail(404, 'Recipient not found.');
   if (user.role === 'beneficiary') {
@@ -1229,9 +1255,14 @@ route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) 
   } else if (user.role === 'admin') {
     if (peer.role !== 'beneficiary') fail(403, 'You can only message beneficiaries here.');
   }
+  let imagePath = null;
+  if (rawImg) {
+    imagePath = `messages/${user.id}/${Date.now()}_${crypto.randomBytes(3).toString('hex')}.jpg`;
+    await uploadDataUrl(imagePath, rawImg);
+  }
   const batchCode = user.role === 'beneficiary' ? user.batch_code : (peer.batch_code || null);
   const { data, error } = await sb.from('messages').insert({
-    batch_code: batchCode, sender_id: user.id, receiver_id: to, body: text
+    batch_code: batchCode, sender_id: user.id, receiver_id: to, body: text, image_path: imagePath
   }).select().single();
   if (error) fail(500, 'Could not send message: ' + error.message);
   await sb.from('presence').upsert({ user_id: user.id, last_seen: new Date().toISOString(), online: true, typing_to: null, typing_at: null }, { onConflict: 'user_id' });
@@ -1269,7 +1300,7 @@ route('PATCH', '/api/messages/:id', ['beneficiary', 'admin'], async ({ user, par
 route('POST', '/api/messages/:id/unsend', ['beneficiary', 'admin'], async ({ user, params }) => {
   const { data: cur } = await sb.from('messages').select('*').eq('id', params.id).maybeSingle();
   if (!cur || cur.sender_id !== user.id) fail(403, 'You can only unsend your own messages.');
-  const { data, error } = await sb.from('messages').update({ unsent: true, body: '', reactions: {} }).eq('id', params.id).select().single();
+  const { data, error } = await sb.from('messages').update({ unsent: true, body: '', image_path: null, reactions: {} }).eq('id', params.id).select().single();
   if (error) fail(500, error.message);
   return [200, { message: mapMessage(data) }];
 });

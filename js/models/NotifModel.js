@@ -3,7 +3,8 @@ SPES.NotifModel = {
   all() { return SPES.DB.get('notifs', []); },
   for(u) {
     const staff = u.role !== 'beneficiary';
-    return this.all().filter(n => n.to === u.id || (staff ? n.to === 'staff' : (n.to === 'all' || n.to === 'batch:' + u.batch)));
+    const hidden = new Set(((u.settings && u.settings.hiddenNotifs) || []).map(String));
+    return this.all().filter(n => !hidden.has(String(n.id)) && (n.to === u.id || (staff ? n.to === 'staff' : (n.to === 'all' || n.to === 'batch:' + u.batch))));
   },
   unread(u) { return this.for(u).filter(n => n.ts > (u.seen || '')).length; },
   markSeen(u) {

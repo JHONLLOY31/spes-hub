@@ -35,7 +35,7 @@ SPES.ChatView = {
     return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
   },
 
-  render(u, peerId, q = '', editingId = null) {
+  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null) {
     const V = SPES.View, P = SPES.PresenceModel;
     const peers = this.peersOf(u);
     const msgs = this.all();
@@ -79,10 +79,11 @@ SPES.ChatView = {
     const listHtml = sorted.map(p => {
       const th = this.thread(u, p.id), last = th[th.length - 1], un = this.unreadFrom(u, p.id);
       const on = P.online(p.id), note = V.noteLive(p), typing = this.isTypingToMe(p.id, u.id);
+      const lastBody = last ? (last.unsent ? 'Message unsent' : (last.body || (last.image ? '📷 Sent a photo' : ''))) : '';
       const preview = typing
         ? 'Typing...'
         : last
-          ? (last.unsent ? 'Message unsent' : (last.from === u.id ? 'You: ' : '') + last.body)
+          ? (last.unsent ? 'Message unsent' : (last.from === u.id ? 'You: ' : '') + lastBody)
           : (note ? 'Note: ' + note.text : P.label(p.id));
       const badge = p.role === 'admin' ? '<span class="tag gold" style="font-size:.66rem;padding:0 .4rem">Admin</span>'
         : (u.role === 'admin' && p.batch ? `<span class="tag" style="font-size:.64rem;padding:0 .38rem">${this.e(p.batch)}</span>` : '');
@@ -96,9 +97,11 @@ SPES.ChatView = {
       </button>`;
     }).join('') || '<p class="muted" style="padding:1rem">No contacts available yet.</p>';
 
+    const camSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><polyline points="21 15 16 10 5 19"/></svg>';
+
     let paneHtml;
     if (!active) {
-      paneHtml = `<div class="chat-empty"><div class="mic">${V.icon('messages')}</div><h3>${u.role === 'admin' ? 'Admin Messenger' : `Batch ${this.e(u.batch || '')} Messenger`}</h3><p class="muted">${u.role === 'admin' ? 'Select any beneficiary on the left to read and reply to their messages.' : 'Message classmates in your batch or the Administrator directly.'}</p></div>`;
+      paneHtml = `<div class="chat-empty"><div class="mic">${V.icon('messages')}</div><h3>${u.role === 'admin' ? 'Admin Messenger' : `Batch ${this.e(u.batch || '')} Messenger`}</h3><p class="muted">${u.role === 'admin' ? 'Select any beneficiary to read and reply to their messages.' : 'Message classmates in your batch or the Administrator directly.'}</p></div>`;
     } else {
       const th = this.thread(u, active.id), on = P.online(active.id), note = V.noteLive(active);
       const typing = this.isTypingToMe(active.id, u.id);
@@ -119,24 +122,30 @@ SPES.ChatView = {
             const reactCounts = reacts.reduce((acc, em) => { acc[em] = (acc[em] || 0) + 1; return acc; }, {});
             const reactBadges = Object.entries(reactCounts).map(([em, cnt]) => `<span class="rx-pill">${em}${cnt > 1 ? ' ' + cnt : ''}</span>`).join('');
             const isEditing = editingId === m.id;
-            return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''}">
-              <div class="bub-wrap">
+            const isMenu = String(menuMid) === String(m.id);
+            const hasText = !!(m.body && m.body.trim());
+            return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''}">
+              <div class="bub-wrap" ${!m.unsent && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
                 ${isEditing
                   ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
-                  : `<div class="bubble">${m.unsent ? '<em>Message unsent</em>' : this.e(m.body)}</div>`}
-                ${!m.unsent && !isEditing ? `<div class="bub-tools">
-                  <span class="rx-bar">${this.EMOJIS.map(em => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</span>
-                  ${mine ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}" title="Edit message">Edit</button><button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}" title="Unsend message">Unsend</button>` : ''}
+                  : `<div class="bubble ${m.image && !hasText ? 'img-only' : ''}">
+                      ${m.unsent ? '<em>Message unsent</em>' : `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`}
+                    </div>`}
+                ${isMenu && !m.unsent && !isEditing ? `<div class="bub-sheet" role="menu">
+                  <div class="rx-bar">${this.EMOJIS.map(em => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
+                  ${mine ? `<div class="bub-sheet-acts">${hasText ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}">✏️ Edit</button>` : ''}<button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}">🗑️ Unsend</button></div>` : ''}
                 </div>` : ''}
               </div>
               ${reactBadges ? `<div class="rx-list">${reactBadges}</div>` : ''}
               <small class="bub-meta">${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id && m.readAt ? ' · <b>Seen</b>' : ''}</small>
             </div>`;
-          }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}!</p>`}
+          }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}! <br><small>Tip: Long-press any message to react, edit, or unsend.</small></p>`}
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}
         </div>
+        ${pendingImg ? `<div class="chat-img-pv"><img src="${pendingImg}" alt="Preview"><span class="muted">Photo ready to send</span><button type="button" class="x-btn" data-act="chat_rm_img" aria-label="Remove image">✕</button></div>` : ''}
         <form class="chat-bar" data-form="chatmsg" data-to="${active.id}">
-          <input name="body" id="chatInput" maxlength="1000" required autocomplete="off" placeholder="Write a message to ${this.e(active.name.split(' ')[0])}...">
+          <label class="chat-img-btn" title="Attach image">${camSvg}<input type="file" class="chatpick" accept="image/*" hidden></label>
+          <input name="body" id="chatInput" maxlength="1000" autocomplete="off" placeholder="${pendingImg ? 'Add a caption (optional)...' : `Write a message to ${this.e(active.name.split(' ')[0])}...`}">
           <button class="btn" type="submit" style="margin:0">Send</button>
         </form>`;
     }

@@ -160,10 +160,144 @@ Object.assign(SPES.View, {
     return `<h1>Settings</h1><div class="pills">${tabs.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-v="${k}">${l}</button>`).join('')}</div>${this.msg(m)}${b}`;
   },
 
-  notifs(list, seen, canDelete = false) {
+  notifs(list, seen, canDelete = true, openMenuId = null) {
     const ic = { announce: 'announce', event: 'calendar', approval: 'approvals', feedback: 'feedback', attendance: 'attendance', journal: 'journal' };
-    return `<div class="ch"><h1 style="margin:0">Notifications</h1>${canDelete && list.length ? '<button type="button" class="btn bad" style="margin:0;padding:.45rem .9rem;font-size:.85rem" data-act="clearnotifs">Clear all</button>' : ''}</div>
-      ${list.map(n => `<div class="card nrow ${n.ts > (seen || '') ? 'new' : ''}"><span class="ni">${this.icon(ic[n.kind] || 'notifs')}</span><div style="flex:1;min-width:0"><b>${this.esc(n.text)}</b><div class="muted">${this.when(n.ts)}</div></div>${canDelete ? `<button type="button" class="btn alt" style="margin:0;padding:.35rem .7rem;font-size:.8rem" data-act="delnotif" data-id="${n.id}">Delete</button>` : ''}</div>`).join('') || '<p class="muted">You are all caught up.</p>'}`;
+    const trashSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+    const dotsSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+    return `<div class="ch"><div><h1 style="margin:0">Notifications</h1><p class="muted" style="margin:.15rem 0 0;font-size:.82rem">Swipe left on a notification to reveal Delete, or tap ⋮ for options.</p></div>${canDelete && list.length ? '<button type="button" class="btn bad" style="margin:0;padding:.45rem .9rem;font-size:.85rem" data-act="clearnotifs">Clear all</button>' : ''}</div>
+      <div class="nlist">${list.map(n => {
+        const menuOpen = String(openMenuId) === String(n.id);
+        return `<div class="nswipe ${menuOpen ? 'menu-open' : ''}" data-nswipe="${n.id}">
+          <div class="nswipe-bg">
+            <button type="button" class="nswipe-del" data-act="delnotif" data-id="${n.id}" aria-label="Delete notification">${trashSvg}<span>Delete</span></button>
+          </div>
+          <div class="card nrow nswipe-card ${n.ts > (seen || '') ? 'new' : ''}">
+            <span class="ni">${this.icon(ic[n.kind] || 'notifs')}</span>
+            <div style="flex:1;min-width:0"><b>${this.esc(n.text)}</b><div class="muted">${this.when(n.ts)}</div></div>
+            <div class="ndots-wrap">
+              <button type="button" class="ndots-btn" data-act="notif_menu" data-id="${n.id}" aria-label="More options" aria-expanded="${menuOpen}">${dotsSvg}</button>
+              ${menuOpen ? `<div class="ndots-menu" role="menu">
+                <button type="button" data-act="notif_notint" data-id="${n.id}">🚫 Not interested</button>
+                <button type="button" class="bad" data-act="delnotif" data-id="${n.id}">🗑️ Delete</button>
+              </div>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('') || '<p class="muted">You are all caught up.</p>'}</div>`;
+  },
+
+  journalsBrowser(batches, users, journals, st = {}, isAdmin = false) {
+    const bens = users.filter(x => x.role === 'beneficiary' && x.status === 'approved');
+    const submitted = journals.filter(j => j.status === 'submitted');
+    const batch = st.batch ? batches.find(b => b.code === st.batch) : null;
+    const ben = st.user ? bens.find(x => x.id === st.user) : null;
+
+    // Level 1: All Batches
+    if (!batch) {
+      return `<h1>Beneficiary Journals</h1>
+        <p class="muted">Select a batch to view its beneficiaries and their Day 1–20 journals.</p>
+        <div class="grid jrn-grid">${batches.map(b => {
+          const mem = bens.filter(x => x.batch === b.code);
+          const memIds = new Set(mem.map(x => x.id));
+          const subCnt = submitted.filter(j => memIds.has(j.userId)).length;
+          return `<button type="button" class="card tile jrn-card" data-act="jrn_batch" data-code="${this.esc(b.code)}">
+            <div class="row" style="justify-content:space-between;width:100%"><span class="tag gold">${this.esc(b.code)}</span><span class="tag ok">${subCnt} submitted</span></div>
+            <h3 style="margin:.6rem 0 .2rem;text-align:left">${this.esc(b.name)}</h3>
+            <p class="muted" style="margin:0;text-align:left">${mem.length} beneficiary${mem.length === 1 ? '' : 'ies'} · Tap to open</p>
+          </button>`;
+        }).join('') || '<p class="muted">No batches created yet.</p>'}</div>`;
+    }
+
+    const mem = bens.filter(x => x.batch === batch.code).sort((a, b) => a.name.localeCompare(b.name));
+
+    // Level 2: All Beneficiaries in Selected Batch
+    if (!ben) {
+      const q = (st.q || '').trim().toLowerCase();
+      return `<div class="row" style="margin-bottom:.6rem">${this.back('jrn_back', 'All Batches', 'batches')}</div>
+        <div class="ch"><div><h1 style="margin:0">${this.esc(batch.name)}</h1><p class="muted" style="margin:.15rem 0 0">${this.esc(batch.code)} · ${mem.length} beneficiary${mem.length === 1 ? '' : 'ies'}</p></div></div>
+        <input id="jrnSearch" type="search" value="${this.esc(st.q || '')}" placeholder="Search beneficiary name or SPES ID..." autocomplete="off" style="margin:.6rem 0 1rem">
+        <div class="jrn-list">${mem.map(x => {
+          const mine = submitted.filter(j => j.userId === x.id);
+          const ptsTotal = mine.reduce((s, j) => s + (Number(j.pointsAwarded) || 0), 0);
+          const hay = `${x.name} ${x.spesId || ''} ${x.username || ''}`.toLowerCase();
+          return `<button type="button" class="card jrn-ben-row" data-act="jrn_user" data-id="${x.id}" data-jrn-search="${this.esc(hay)}" ${q && !hay.includes(q) ? 'hidden' : ''}>
+            ${this.av(x)}
+            <div style="flex:1;min-width:0;text-align:left">
+              <b>${this.esc(x.name)}</b>
+              <div class="muted" style="font-size:.82rem">${this.esc(x.spesId || '@' + x.username)}</div>
+            </div>
+            <div class="jrn-ben-meta">
+              <span class="tag ${mine.length ? 'ok' : ''}">${mine.length} / 20 days</span>
+              ${isAdmin && ptsTotal > 0 ? `<span class="tag gold">★ ${ptsTotal} pts</span>` : ''}
+            </div>
+          </button>`;
+        }).join('') || '<p class="muted">No approved beneficiaries in this batch yet.</p>'}</div>`;
+    }
+
+    const benJournals = journals.filter(j => j.userId === ben.id);
+    const byDay = Object.fromEntries(benJournals.map(j => [Number(j.day), j]));
+
+    // Level 3: Day 1–20 Grid for Selected Beneficiary
+    if (!st.day) {
+      const subCnt = benJournals.filter(j => j.status === 'submitted').length;
+      return `<div class="row" style="margin-bottom:.6rem">${this.back('jrn_back', batch.name, 'users')}</div>
+        <div class="card row" style="gap:.85rem">
+          ${this.av(ben)}
+          <div style="flex:1;min-width:0">
+            <h2 style="margin:0">${this.esc(ben.name)}</h2>
+            <div class="muted">${this.esc(ben.spesId || '')} · ${this.esc(batch.code)} · <b>${subCnt} / 20</b> submitted</div>
+          </div>
+        </div>
+        <p class="muted" style="margin:.6rem 0">Tap any day (1–20) to view the journal entry and its photos.</p>
+        <div class="jrn-days">${Array.from({ length: 20 }, (_, i) => {
+          const day = i + 1, j = byDay[day];
+          const isSub = j && j.status === 'submitted', isDraft = j && j.status === 'draft';
+          const picsCnt = (j && j.photos && j.photos.length) || 0;
+          const pts = (j && Number(j.pointsAwarded)) || 0;
+          return `<button type="button" class="jrn-day-tile ${isSub ? 'sub' : isDraft ? 'draft' : 'empty'}" data-act="jrn_day" data-day="${day}">
+            <span class="jrn-day-num">Day ${day}</span>
+            <span class="jrn-day-st">${isSub ? (pts > 0 && isAdmin ? `★ +${pts} pts` : 'Submitted') : isDraft ? 'Draft' : 'No entry'}</span>
+            ${picsCnt ? `<small class="jrn-day-pics">📷 ${picsCnt}</small>` : ''}
+          </button>`;
+        }).join('')}</div>`;
+    }
+
+    // Level 4: Specific Day Detail + Photos + Admin Points
+    const day = Number(st.day);
+    const j = byDay[day];
+    const choices = [20, 40, 60, 80, 100];
+    const pts = (j && Number(j.pointsAwarded)) || 0;
+    return `<div class="row" style="justify-content:space-between;margin-bottom:.6rem">
+        ${this.back('jrn_back', `${ben.name.split(' ')[0]}'s Days`, 'days')}
+        <div class="row" style="gap:.4rem">
+          <button type="button" class="btn alt" style="margin:0;padding:.38rem .75rem;font-size:.82rem" data-act="jrn_day" data-day="${day - 1}" ${day <= 1 ? 'disabled' : ''}>← Prev</button>
+          <button type="button" class="btn alt" style="margin:0;padding:.38rem .75rem;font-size:.82rem" data-act="jrn_day" data-day="${day + 1}" ${day >= 20 ? 'disabled' : ''}>Next →</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem">
+          <div>
+            <h2 style="margin:0">Day ${day} · ${this.esc(ben.name)}</h2>
+            <div class="muted">${this.esc(ben.spesId || '')} · ${this.esc(batch.code)}${j && j.date ? ' · ' + this.esc(j.date) : ''}</div>
+          </div>
+          <span class="tag ${j && j.status === 'submitted' ? 'ok' : j ? 'gold' : ''}">${j ? this.esc(j.status) : 'Not submitted'}</span>
+        </div>
+        ${!j ? '<p class="muted" style="margin-top:1rem">This beneficiary has not written a journal for Day ' + day + ' yet.</p>' : `
+          ${j.event ? `<p style="margin:.8rem 0 .4rem"><span class="tag gold">${this.esc(j.event)}</span></p>` : ''}
+          <div class="jrn-body">${this.esc(j.text || '(No text entered)').replace(/\n/g, '<br>')}</div>
+          <h3 style="margin:1rem 0 .5rem">Supporting Images (${(j.photos || []).length})</h3>
+          ${j.photos && j.photos.length
+            ? `<div class="jrn-photos">${j.photos.map((p, idx) => `<button type="button" class="jrn-photo-btn" data-act="imgzoom" data-src="${p}"><img src="${p}" alt="Day ${day} photo ${idx + 1}"></button>`).join('')}</div>`
+            : '<p class="muted">No images attached for this day.</p>'}
+          ${isAdmin && j.status === 'submitted' ? `<div class="jrn-award-bar">
+            <span class="tag ${pts > 0 ? 'ok' : ''}">${pts > 0 ? `★ +${pts} Journal Points (Admin only)` : 'Not scored yet (Admin only)'}</span>
+            <div class="row" style="gap:.35rem">
+              ${choices.map(p => `<button type="button" class="btn ${pts === p ? '' : 'alt'}" style="margin:0;padding:.38rem .75rem;font-size:.85rem" data-act="awardjournal" data-uid="${j.userId}" data-day="${j.day}" data-pts="${p}">+${p}</button>`).join('')}
+              ${pts > 0 ? `<button type="button" class="btn bad" style="margin:0;padding:.38rem .7rem;font-size:.82rem" data-act="awardjournal" data-uid="${j.userId}" data-day="${j.day}" data-pts="0">Clear</button>` : ''}
+            </div>
+          </div>` : ''}
+        `}
+      </div>`;
   },
   accountsList(users, q = '') {
     return `<h1>All Accounts</h1><p class="muted">Complete directory of all SPES Hub accounts across every batch.</p>
