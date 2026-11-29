@@ -335,6 +335,181 @@ Object.assign(SPES.View, {
     return `${this.banner(name, 'Here is your overview for today.')}<div class="stats">${stats.map((s, i) => `<div class="stat ${i === 0 ? 'hl' : ''}"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
       <h3>Batches</h3><div class="grid">${bx.map(b => `<div class="card tile"><h3>${this.esc(b.name)}</h3><span class="tag gold">${b.code}</span><p class="muted">Present today</p><div class="score" style="font-size:1.9rem">${b.present} / ${b.members}</div></div>`).join('') || '<p class="muted">No batches yet.</p>'}</div>
       <div class="row">${links.map(([t, l]) => `<button class="btn" data-act="tab" data-t="${t}">${l}</button>`).join('')}</div>`;
+  },
+
+  analytics(batches, users, att, manual, excuses, journals, batchCode = 'ALL', todayStr = null) {
+    const A = SPES.AttendanceModel, U = SPES.UserModel;
+    const today = todayStr || SPES.DB.get('serverDate') || A.day();
+    const allBens = users.filter(x => x.role === 'beneficiary' && x.status === 'approved');
+    const scopeBens = batchCode === 'ALL' ? allBens : allBens.filter(x => x.batch === batchCode);
+    const scopeIds = new Set(scopeBens.map(x => x.id));
+    const scopeAtt = att.filter(a => scopeIds.has(a.userId) && a.status === 'approved');
+    const scopeJrns = journals.filter(j => scopeIds.has(j.userId) && j.status === 'submitted');
+
+    // Per-beneficiary metrics
+    let totalExpectedDays = 0, totalPresentDays = 0, totalCheckins = 0, totalOnTime = 0, totalLateMins = 0;
+    const perUser = scopeBens.map(b => {
+      const wDates = U.workDates(b).filter(ds => ds <= today && !A.isRestDay(ds) && !A.isWorkFromHome(ds) && !A.isHoliday(ds));
+      let present = 0, absent = 0, excused = 0;
+      for (const ds of wDates) {
+        const [, st] = A.dayStatus(b.id, ds, ds === today);
+        if (st === 'full' || st === 'part') present++;
+        else if (st === 'exc') excused++;
+        else if (ds < today) absent++;
+      }
+      const myAtt = scopeAtt.filter(a => a.userId === b.id);
+      const lateHits = myAtt.filter(a => (a.lateMinutes || 0) > 0);
+      const lateMins = lateHits.reduce((s, a) => s + (a.lateMinutes || 0), 0);
+      const onTimeCnt = myAtt.length - lateHits.length;
+      const myJrns = scopeJrns.filter(j => j.userId === b.id).length;
+
+      const denom = Math.max(0, wDates.length - excused);
+      totalExpectedDays += denom;
+      totalPresentDays += present;
+      totalCheckins += myAtt.length;
+      totalOnTime += onTimeCnt;
+      totalLateMins += lateMins;
+
+      return {
+        user: b, present, absent, excused, expected: denom,
+        checkins: myAtt.length, onTime: onTimeCnt, lateCount: lateHits.length, lateMins,
+        journals: myJrns,
+        attPct: denom ? Math.round((present / denom) * 100) : 100
+      };
+    });
+
+    const attRate = totalExpectedDays ? Math.round((totalPresentDays / totalExpectedDays) * 100) : 0;
+    const punctuality = totalCheckins ? Math.round((totalOnTime / totalCheckins) * 100) : 100;
+    const maxJournals = scopeBens.length * 20;
+    const journalPct = maxJournals ? Math.round((scopeJrns.length / maxJournals) * 100) : 0;
+
+    // Last 10 on-site workdays (Mon–Thu, excluding holidays) up to today
+    const recentDays = [];
+    const cur = new Date(today + 'T00:00:00');
+    let guard = 0;
+    while (recentDays.length < 10 && guard < 40) {
+      guard++;
+      const ds = cur.toLocaleDateString('en-CA');
+      if (!A.isRestDay(ds) && !A.isWorkFromHome(ds) && !A.isHoliday(ds)) recentDays.unshift(ds);
+      cur.setDate(cur.getDate() - 1);
+    }
+    const dailySeries = recentDays.map(ds => {
+      const eligible = scopeBens.filter(b => U.startDate(b) <= ds);
+      const present = eligible.filter(b => {
+        const [, st] = A.dayStatus(b.id, ds, ds === today);
+        return st === 'full' || st === 'part';
+      }).length;
+      const pct = eligible.length ? Math.round((present / eligible.length) * 100) : 0;
+      const shortLbl = new Date(ds + 'T00:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' });
+      return { ds, shortLbl, present, total: eligible.length, pct };
+    });
+
+    // Batch breakdown
+    const batchRows = batches.map(b => {
+      const mem = allBens.filter(x => x.batch === b.code);
+      const memIds = new Set(mem.map(x => x.id));
+      let exp = 0, pres = 0;
+      for (const m of mem) {
+        const wd = U.workDates(m).filter(ds => ds <= today && !A.isRestDay(ds) && !A.isWorkFromHome(ds) && !A.isHoliday(ds));
+        for (const ds of wd) {
+          const [, st] = A.dayStatus(m.id, ds, ds === today);
+          if (st === 'exc') continue;
+          exp++;
+          if (st === 'full' || st === 'part') pres++;
+        }
+      }
+      const jSub = journals.filter(j => memIds.has(j.userId) && j.status === 'submitted').length;
+      return {
+        name: b.name, code: b.code, members: mem.length,
+        attPct: exp ? Math.round((pres / exp) * 100) : 0,
+        jrnPct: mem.length ? Math.round((jSub / (mem.length * 20)) * 100) : 0
+      };
+    });
+
+    // Most Punctual Top 5
+    const punctualTop = perUser
+      .filter(x => x.checkins > 0 || x.present > 0)
+      .slice()
+      .sort((a, b) => (a.lateMins - b.lateMins) || (b.present - a.present) || (b.checkins - a.checkins))
+      .slice(0, 5);
+
+    // Frequent Late / Absent Alerts
+    const alerts = perUser
+      .filter(x => x.absent >= 2 || x.lateCount >= 2 || x.lateMins >= 30)
+      .slice()
+      .sort((a, b) => (b.absent * 30 + b.lateMins) - (a.absent * 30 + a.lateMins));
+
+    return `<div class="ch">
+        <div>
+          <h1 style="margin:0">Analytics &amp; Attendance Reports</h1>
+          <p class="muted" style="margin:.15rem 0 0">Office Head overview · Daily attendance trends, punctuality, alerts &amp; journal progress.</p>
+        </div>
+        <select data-act="anbatch" style="width:auto;min-width:170px;margin:0">
+          <option value="ALL" ${batchCode === 'ALL' ? 'selected' : ''}>All Batches (${allBens.length})</option>
+          ${batches.map(b => `<option value="${this.esc(b.code)}" ${batchCode === b.code ? 'selected' : ''}>${this.esc(b.name)} (${this.esc(b.code)})</option>`).join('')}
+        </select>
+      </div>
+
+      <div class="stats" style="margin-top:.8rem">
+        <div class="stat hl"><span>Attendance Rate</span><b>${attRate}%</b></div>
+        <div class="stat"><span>On-Time Punctuality</span><b>${punctuality}%</b></div>
+        <div class="stat"><span>Journal Completion</span><b>${journalPct}%</b></div>
+        <div class="stat"><span>Active Beneficiaries</span><b>${scopeBens.length}</b></div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><h3 style="margin:0">Daily Attendance Rate (Last 10 Duty Days)</h3><span class="muted" style="font-size:.82rem">Mon–Thu on-site days</span></div>
+        <div class="an-bars">
+          ${dailySeries.map(d => `<div class="an-col" title="${d.ds}: ${d.present} / ${d.total} present (${d.pct}%)">
+            <span class="an-val">${d.pct}%</span>
+            <div class="an-track"><div class="an-fill ${d.pct >= 80 ? 'ok' : d.pct >= 50 ? 'mid' : 'low'}" style="height:${Math.max(4, d.pct)}%"></div></div>
+            <small class="an-lbl">${d.shortLbl}</small>
+            <small class="an-sub">${d.present}/${d.total}</small>
+          </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="an-grid">
+        <section class="card">
+          <h3>🏆 Most Punctual Beneficiaries</h3>
+          ${punctualTop.length ? `<div class="an-list">${punctualTop.map((x, idx) => `<div class="an-row">
+            <span class="an-rank">${idx + 1}</span>
+            ${this.av(x.user)}
+            <div style="flex:1;min-width:0">
+              <b>${this.esc(x.user.name)}</b>
+              <div class="muted" style="font-size:.78rem">${this.esc(x.user.batch || '')} · ${x.present} day${x.present === 1 ? '' : 's'} present</div>
+            </div>
+            <span class="tag ${x.lateMins === 0 ? 'ok' : 'gold'}">${x.lateMins === 0 ? '100% On-Time' : `${x.lateMins}m late`}</span>
+          </div>`).join('')}</div>` : '<p class="muted">No attendance check-ins recorded yet.</p>'}
+        </section>
+
+        <section class="card">
+          <h3>⚠️ Frequent Late / Absent Alerts</h3>
+          ${alerts.length ? `<div class="an-list">${alerts.map(x => `<div class="an-row">
+            ${this.av(x.user)}
+            <div style="flex:1;min-width:0">
+              <b>${this.esc(x.user.name)}</b>
+              <div class="muted" style="font-size:.78rem">${this.esc(x.user.spesId || '')} · ${this.esc(x.user.batch || '')}</div>
+            </div>
+            <div class="an-badges">
+              ${x.absent >= 2 ? `<span class="tag bad">${x.absent} absent</span>` : ''}
+              ${x.lateCount > 0 ? `<span class="tag gold">${x.lateCount} late (${x.lateMins}m)</span>` : ''}
+            </div>
+          </div>`).join('')}</div>` : '<p class="muted">Great news — no frequent late or absent alerts right now!</p>'}
+        </section>
+      </div>
+
+      <section class="card">
+        <h3>Batch Attendance &amp; Journal Completion</h3>
+        ${batchRows.length ? `<div class="an-batches">${batchRows.map(b => `<div class="an-brow">
+          <div class="row" style="justify-content:space-between;margin-bottom:.3rem">
+            <b>${this.esc(b.name)} <span class="tag gold" style="font-size:.72rem">${this.esc(b.code)}</span></b>
+            <span class="muted" style="font-size:.82rem">${b.members} beneficiary${b.members === 1 ? '' : 'ies'}</span>
+          </div>
+          <div class="an-prog-row"><span>Attendance</span><div class="an-prog"><i style="width:${b.attPct}%"></i></div><b>${b.attPct}%</b></div>
+          <div class="an-prog-row"><span>Journals</span><div class="an-prog jrn"><i style="width:${b.jrnPct}%"></i></div><b>${b.jrnPct}%</b></div>
+        </div>`).join('')}</div>` : '<p class="muted">No batches created yet.</p>'}
+      </section>`;
   }
 });
 Object.assign(SPES.View.ICONS, {
@@ -347,4 +522,5 @@ SPES.View.ICONS.answers = 'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a
 SPES.View.ICONS.messages = 'M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z';
 SPES.View.ICONS.personal = 'M4 5h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V7a2 2 0 012-2zM8 10a2 2 0 100 4 2 2 0 000-4zm5 1h5M13 14h4';
 SPES.View.ICONS.accounts = 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8zm14 14v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75';
+SPES.View.ICONS.analytics = 'M18 20V10M12 20V4M6 20v-6';
 SPES.View.ICONS.qrscan = 'M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z';

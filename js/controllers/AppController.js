@@ -5,7 +5,7 @@ SPES.App = {
   GAME_ACTS: ['open', 'quit', 'cert', 'answer', 'next', 'retry', 'flip', 'cell', 'mute'],
   TABS: {
     beneficiary: ['dashboard', 'attendance', 'journal', 'messages', 'calendar', 'games', 'board', 'badges', 'notifs', 'profile', 'settings'],
-    head: ['dashboard', 'personal', 'accounts', 'journals', 'board', 'answers', 'calendar', 'notifs', 'profile', 'settings'],
+    head: ['dashboard', 'analytics', 'personal', 'accounts', 'journals', 'board', 'answers', 'calendar', 'notifs', 'profile', 'settings'],
     admin: ['dashboard', 'approvals', 'review', 'qrscan', 'journals', 'messages', 'admin', 'announce', 'feedback', 'calendar', 'board', 'notifs', 'profile', 'settings']
   },
 
@@ -195,6 +195,7 @@ SPES.App = {
     root.addEventListener('change', e => {
       const i = e.target, u = this.user();
       if (i.dataset.act === 'board') { this.s.board = i.value; this.render(); }
+      else if (i.dataset.act === 'anbatch') { this.s.anBatch = i.value; this.anim = false; this.render(); }
       else if (i.dataset.act === 'qrslot') { this.s.qrSlot = i.value; }
       else if (i.dataset.act === 'lang') { this.pref('lang', i.value); }
       else if (i.classList.contains('pick')) { i.closest('form').querySelector('.pv').innerHTML = i.files[0] ? `<img class="thumb" src="${URL.createObjectURL(i.files[0])}" alt="Preview">` : ''; }
@@ -1447,6 +1448,7 @@ SPES.App = {
   body(u, tab) {
     const V = SPES.View, s = this.s, G = SPES.GameModel, A = SPES.AttendanceModel, M = SPES.UserModel, N = SPES.NotifModel, names = Object.fromEntries(M.all().map(x => [x.id, x.name]));
     if (tab === 'dashboard') return this.dashboard(u);
+    if (tab === 'analytics') return u.role === 'head' ? V.analytics(SPES.BatchModel.all(), M.all(), A.all(), A.manual(), A.excuses(), SPES.JournalModel.all(), s.anBatch || 'ALL', SPES.DB.get('serverDate') || A.day()) : '<h1>Not authorized</h1>';
     if (tab === 'attendance') { this.attSig = this.attSigNow(); const days = this.days(u, 'att'), n = this.selDay('day', u), d = days[n - 1], today = SPES.DB.get('serverDate') || A.day(), allow = d.today && !A.isRestDay(d.date) && !A.isWorkFromHome(d.date) && !A.isHoliday(d.date); return V.attendance(A.SLOTS, days, n, A.forUser(u.id).filter(a => a.date === d.date), allow, s.m, A.excuseOn(u.id, d.date), today); }
     if (tab === 'journal') {
       const days = this.days(u, 'jr'), n = this.selDay('jday', u), d = days[n - 1], saved = SPES.JournalModel.get(u.id, n);

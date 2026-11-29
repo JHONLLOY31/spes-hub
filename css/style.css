@@ -1128,3 +1128,33 @@ html,body{max-width:100%;overflow-x:hidden}
 body.dark .cd.hol,body.dark .day.hol{background:rgba(159,18,57,.28);border-color:rgba(251,113,133,.5);color:#fecdd3}
 body.dark .day.hol span{color:#fda4af}
 body.dark .tag.hol{background:rgba(159,18,57,.38);color:#fecdd3;border-color:rgba(251,113,133,.5)}
+
+/* ==== Office Head Analytics & Attendance Report Charts ==== */
+.an-bars{display:grid;grid-template-columns:repeat(10,minmax(28px,1fr));gap:.5rem;align-items:end;height:210px;padding:1rem .3rem .2rem;overflow-x:auto}
+.an-col{display:flex;flex-direction:column;align-items:center;gap:.2rem;height:100%}
+.an-val{font-size:.7rem;font-weight:800;color:var(--mute)}
+.an-track{flex:1;width:100%;max-width:36px;background:rgba(0,0,0,.06);border-radius:10px;display:flex;align-items:flex-end;overflow:hidden}
+.an-fill{width:100%;border-radius:10px 10px 4px 4px;transition:height .5s cubic-bezier(.22,1,.36,1);background:var(--k)}
+.an-fill.ok{background:linear-gradient(180deg,#facc15,#eab308)}
+.an-fill.mid{background:linear-gradient(180deg,#fb923c,#ea580c)}
+.an-fill.low{background:linear-gradient(180deg,#f87171,#dc2626)}
+.an-lbl{font-size:.7rem;font-weight:700;white-space:nowrap}
+.an-sub{font-size:.66rem;color:var(--mute)}
+.an-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;margin-bottom:1rem}
+.an-grid .card{margin:0}
+.an-list{display:flex;flex-direction:column;gap:.55rem}
+.an-row{display:flex;align-items:center;gap:.65rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.an-row:last-child{border-bottom:0}
+.an-rank{width:24px;height:24px;border-radius:999px;background:var(--y);color:#111;font-weight:800;font-size:.76rem;display:grid;place-items:center;flex:none}
+.an-badges{display:flex;flex-wrap:wrap;gap:.3rem;justify-content:flex-end}
+.an-batches{display:flex;flex-direction:column;gap:.9rem}
+.an-brow{padding-bottom:.8rem;border-bottom:1px solid var(--line)}
+.an-brow:last-child{border-bottom:0;padding-bottom:0}
+.an-prog-row{display:grid;grid-template-columns:86px 1fr 44px;align-items:center;gap:.6rem;font-size:.82rem;margin-top:.3rem}
+.an-prog{height:10px;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}
+.an-prog i{display:block;height:100%;border-radius:999px;background:var(--k);transition:width .5s ease}
+.an-prog.jrn i{background:#eab308}
+body.dark .an-track,body.dark .an-prog{background:rgba(255,255,255,.1)}
+body.dark .an-prog i{background:#facc15}
+body.dark .an-prog.jrn i{background:#38bdf8}
+@media(max-width:860px){.an-grid{grid-template-columns:1fr}}
