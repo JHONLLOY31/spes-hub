@@ -29,10 +29,10 @@ const appOrigin = req => {
 const fail = (status, msg) => { throw { status, msg }; };
 
 const SLOTS = {
-  AM_IN:  { label: 'Morning Time-In',    open: 360,  close: 720,  lateAfter: 450  }, // opens 6:00 AM; 7:31 AM+ late (-2 pts/min)
-  AM_OUT: { label: 'Morning Time-Out',   open: 720,  close: 751,  lateAfter: null }, // 12:00 PM - 12:30 PM only
-  PM_IN:  { label: 'Afternoon Time-In',  open: 750,  close: 1080, lateAfter: 780  }, // 12:30 PM - 1:00 PM; 1:01 PM+ late (-2 pts/min)
-  PM_OUT: { label: 'Afternoon Time-Out', open: 1080, close: 1440, lateAfter: null }  // 6:00 PM onwards
+  AM_IN:  { label: 'Morning Time-In',    open: 360,  close: 720,  lateAfter: 449  }, // opens 6:00 AM; 7:30 AM+ late (-2 pts/min)
+  AM_OUT: { label: 'Morning Time-Out',   open: 720,  close: 1440, lateAfter: 749  }, // opens 12:00 PM; 12:30 PM+ late (-2 pts/min)
+  PM_IN:  { label: 'Afternoon Time-In',  open: 750,  close: 1080, lateAfter: 780  }, // opens 12:30 PM; 1:01 PM+ late (-2 pts/min)
+  PM_OUT: { label: 'Afternoon Time-Out', open: 1080, close: 1440, lateAfter: null }  // opens 6:00 PM onwards
 };
 
 function clockLabel(mins) {
@@ -966,14 +966,17 @@ route('POST', '/api/attendance/qr-scan', ['admin'], async ({ user, body }) => {
   // Auto-select slot by Manila time if 'AUTO' or omitted, or use Admin-chosen slot
   let slot = body.slot && SLOTS[body.slot] ? body.slot : null;
   if (!slot) {
+    if (now.mins < 360) fail(400, 'Morning Time-In opens at 6:00 AM. Attendance is not open yet.');
     if (now.mins < 720) slot = 'AM_IN';
-    else if (now.mins <= 750) {
+    else if (now.mins < 750) slot = 'AM_OUT';
+    else if (now.mins < 1080) {
       const { data: hasAmOut } = await sb.from('attendance').select('id').eq('user_id', target.id).eq('date', date).eq('slot', 'AM_OUT').maybeSingle();
-      slot = (!hasAmOut || now.mins < 750) ? 'AM_OUT' : 'PM_IN';
-    } else if (now.mins < 1080) slot = 'PM_IN';
-    else slot = 'PM_OUT';
+      slot = !hasAmOut ? 'AM_OUT' : 'PM_IN';
+    } else slot = 'PM_OUT';
   }
   const s = SLOTS[slot];
+  if (now.mins < s.open) fail(400, `${s.label} opens at ${clockLabel(s.open)}. Attendance is not open yet.`);
+  if (now.mins >= s.close) fail(400, `${s.label} is closed for today.`);
 
   const { data: dup } = await sb.from('attendance').select('id').eq('user_id', target.id).eq('date', date).eq('slot', slot).maybeSingle();
   if (dup) fail(409, `${target.name} already recorded ${s.label} for today.`);

@@ -1,10 +1,10 @@
 SPES.AttendanceModel = {
   // open/close are minutes after midnight. A slot is locked until it opens.
   SLOTS: {
-    AM_IN:  { label: 'Morning Time-In',    rule: 'Opens 6:00 AM · Late 7:31 AM+ (−2 pts/min)', open: 360,  close: 720,  lateAfter: 450  },
-    AM_OUT: { label: 'Morning Time-Out',   rule: '12:00 PM – 12:30 PM only', open: 720,  close: 751,  lateAfter: null },
-    PM_IN:  { label: 'Afternoon Time-In',  rule: '12:30 PM – 1:00 PM · Late 1:01 PM+ (−2 pts/min)', open: 750,  close: 1080, lateAfter: 780  },
-    PM_OUT: { label: 'Afternoon Time-Out', rule: '6:00 PM onwards', open: 1080, close: 1440, lateAfter: null }
+    AM_IN:  { label: 'Morning Time-In',    rule: 'Opens 6:00 AM · Late 7:30 AM+ (−2 pts/min)', open: 360,  close: 720,  lateAfter: 449  },
+    AM_OUT: { label: 'Morning Time-Out',   rule: 'Opens 12:00 PM · Late 12:30 PM+ (−2 pts/min)', open: 720,  close: 1440, lateAfter: 749  },
+    PM_IN:  { label: 'Afternoon Time-In',  rule: 'Opens 12:30 PM · Late 1:01 PM+ (−2 pts/min)', open: 750,  close: 1080, lateAfter: 780  },
+    PM_OUT: { label: 'Afternoon Time-Out', rule: 'Opens 6:00 PM onwards', open: 1080, close: 1440, lateAfter: null }
   },
   clock(mins) { const h = Math.floor(mins / 60); return `${h % 12 || 12}:${String(mins % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; },
   windowState(slot, now = new Date()) { const s = this.SLOTS[slot], mins = now.getHours() * 60 + now.getMinutes(); return { open: mins >= s.open && mins < s.close, state: mins < s.open ? 'early' : mins >= s.close ? 'closed' : 'open', opensAt: this.clock(s.open) }; },
