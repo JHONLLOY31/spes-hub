@@ -291,24 +291,6 @@ SPES.App = {
     this.s.as = this.portal();
     window.addEventListener('hashchange', () => { this.s.as = this.portal(); this.s.mode = 'login'; this.render(); });
 
-    // Always-on background voice control for Light/Dark mode (works on Login page AND Dashboard for User, Admin & Office Head)
-    if (SPES.HandLamp && SPES.HandLamp.startAuto) {
-      SPES.HandLamp.startAuto(state => {
-        const cur = this.user();
-        if (!cur) {
-          this.toggleLamp(state);
-        } else {
-          const isDark = ((cur.settings || {}).theme || 'light') === 'dark';
-          const wantLight = state === 'toggle' ? isDark : !!state;
-          const nextTheme = wantLight ? 'light' : 'dark';
-          if (((cur.settings || {}).theme || 'light') !== nextTheme) {
-            SPES.Sound.play(wantLight ? 'lampOn' : 'lampOff');
-            this.pref('theme', nextTheme);
-          }
-        }
-      });
-    }
-
     // Handle Supabase Auth redirects (Google OAuth, Email Verification, Password Reset)
     if (this.portal() === 'user' && (location.hash.includes('access_token=') || location.hash.includes('error'))) {
       const hp = new URLSearchParams(location.hash.slice(1));
@@ -656,10 +638,6 @@ SPES.App = {
     }
     else if (a === 'lamp') {
       this.toggleLamp();
-      return;
-    }
-    else if (a === 'handlamp' && SPES.HandLamp) {
-      SPES.HandLamp.toggle(state => this.toggleLamp(state));
       return;
     }
     else if (a === 'mode') { return this.switchAuthMode(d.m); }
