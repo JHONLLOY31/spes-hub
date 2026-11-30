@@ -582,6 +582,24 @@ SPES.App = {
     }, 2000);
   },
 
+  toggleLamp() {
+    const s = this.s;
+    s.lampOn = !s.lampOn;
+    SPES.Sound.play(s.lampOn ? 'lampOn' : 'lampOff');
+    const auth = document.querySelector('#app > .auth');
+    if (auth) auth.classList.toggle('lamp-on', s.lampOn);
+    const rig = document.querySelector('.lamp-rig');
+    if (rig) {
+      rig.setAttribute('aria-pressed', String(s.lampOn));
+      rig.title = s.lampOn ? 'Pull cord to turn lamp OFF (Dark mode)' : 'Pull cord to turn lamp ON (Light mode)';
+      const hint = rig.querySelector('.lamp-hint');
+      if (hint) hint.textContent = s.lampOn ? 'Lamp ON · Light' : 'Pull lamp · Dark';
+      rig.classList.remove('tug');
+      void rig.offsetWidth;
+      rig.classList.add('tug');
+    }
+  },
+
   async act(a, d, btn) {
     const s = this.s, u = this.user();
     this.anim = !['review', 'reviewexcuse', 'awardjournal', 'delnotif', 'clearnotifs', 'chatpeer', 'chatback', 'chat_react', 'chat_edit', 'chat_edit_cancel', 'chat_unsend', 'editnote', 'closenote', 'answer', 'attday', 'jday', 'flip', 'cell', 'rmpic', 'mute', 'sub', 'theme', 'lang', 'snd', 'markday', 'avborder', 'delnote', 'google', 'markpresent', 'deleteuser', 'canceldel', 'confirmdel', 'keylock', 'keymode', 'approve', 'decline', 'canceldecline', 'confirmdecline', 'reopen'].includes(a);
@@ -617,20 +635,11 @@ SPES.App = {
       return;
     }
     else if (a === 'lamp') {
-      s.lampOn = !s.lampOn;
-      SPES.Sound.play(s.lampOn ? 'lampOn' : 'lampOff');
-      const auth = document.querySelector('#app > .auth');
-      if (auth) auth.classList.toggle('lamp-on', s.lampOn);
-      const rig = document.querySelector('.lamp-rig');
-      if (rig) {
-        rig.setAttribute('aria-pressed', String(s.lampOn));
-        rig.title = s.lampOn ? 'Pull cord to turn lamp OFF (Dark mode)' : 'Pull cord to turn lamp ON (Light mode)';
-        const hint = rig.querySelector('.lamp-hint');
-        if (hint) hint.textContent = s.lampOn ? 'Lamp ON · Light' : 'Pull lamp · Dark';
-        rig.classList.remove('tug');
-        void rig.offsetWidth;
-        rig.classList.add('tug');
-      }
+      this.toggleLamp();
+      return;
+    }
+    else if (a === 'handlamp' && SPES.HandLamp) {
+      SPES.HandLamp.toggle(() => this.toggleLamp());
       return;
     }
     else if (a === 'mode') { return this.switchAuthMode(d.m); }
@@ -1454,6 +1463,10 @@ SPES.App = {
     s.m = null;
     this.applySearch(); this.refreshPresence();
     document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
+    if (SPES.HandLamp) {
+      if (u) SPES.HandLamp.stop();
+      else SPES.HandLamp.syncUi();
+    }
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
   },
 

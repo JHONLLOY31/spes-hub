@@ -29,6 +29,7 @@ SPES.View = {
   },
 
   lamp(on) {
+    const camOn = !!(SPES.HandLamp && SPES.HandLamp.active);
     return `<div class="lamp-beam" aria-hidden="true"></div>
       <button type="button" class="lamp-rig" data-act="lamp" aria-pressed="${!!on}" title="${on ? 'Pull cord to turn lamp OFF (Dark mode)' : 'Pull cord to turn lamp ON (Light mode)'}">
         <span class="lamp-wire"></span>
@@ -37,7 +38,11 @@ SPES.View = {
         <span class="lamp-bulb"></span>
         <span class="lamp-cord"><i></i><b></b></span>
         <span class="lamp-hint">${on ? 'Lamp ON · Light' : 'Pull lamp · Dark'}</span>
-      </button>`;
+      </button>
+      <div class="hand-lamp ${camOn ? 'is-on' : ''}">
+        <button type="button" class="hand-lamp-btn" data-act="handlamp" aria-pressed="${camOn}" title="Wave your hand in front of the camera to toggle the lamp hands-free">✋ <span>${camOn ? 'Wave hand · Stop' : 'Hand Wave'}</span></button>
+        <div class="hand-lamp-pv"><video id="handLampVid" autoplay playsinline muted></video><small>Wave hand!</small></div>
+      </div>`;
   },
 
   auth(mode, m, as, gData, gReset, lampOn, unverifiedEmail, otpState) {
