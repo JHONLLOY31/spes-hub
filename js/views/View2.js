@@ -672,7 +672,7 @@ Object.assign(SPES.View, {
           <div class="sd-ph"><h3>RECENT BENEFICIARY ATTENDANCE</h3><span class="muted" style="font-size:.76rem">Today (${this.esc(ex.today || '')})</span></div>
           <div class="tablewrap">
             <table class="sd-tbl stack">
-              <tr><th>SPES ID</th><th>Beneficiary</th><th>Batch</th><th>Status</th><th>Check In</th><th>Check Out</th></tr>
+              <tr><th>SPES ID</th><th>Beneficiary</th><th>Batch</th><th>Status</th><th>AM In</th><th>AM Out</th><th>PM In</th><th>PM Out</th></tr>
               ${recentRows.map(r => {
                 const stCls = r.status === 'Present' ? 'ok' : r.status === 'Late' ? 'gold' : r.status === 'Excused' ? 'sky' : 'bad';
                 return `<tr>
@@ -680,10 +680,12 @@ Object.assign(SPES.View, {
                   <td data-label="Beneficiary"><div class="sd-who">${this.av(r.user)}<b>${this.esc(r.user.name)}</b></div></td>
                   <td data-label="Batch">${this.esc(r.user.batch || '—')}</td>
                   <td data-label="Status"><span class="tag ${stCls}">${r.status}</span></td>
-                  <td data-label="Check In">${r.checkIn}</td>
-                  <td data-label="Check Out">${r.checkOut}</td>
+                  <td data-label="AM In">${this.esc(r.amIn || '—')}</td>
+                  <td data-label="AM Out">${this.esc(r.amOut || '—')}</td>
+                  <td data-label="PM In">${this.esc(r.pmIn || '—')}</td>
+                  <td data-label="PM Out">${this.esc(r.pmOut || '—')}</td>
                 </tr>`;
-              }).join('') || '<tr><td colspan="6" class="muted">No approved beneficiaries yet.</td></tr>'}
+              }).join('') || '<tr><td colspan="8" class="muted">No approved beneficiaries yet.</td></tr>'}
             </table>
           </div>
         </section>

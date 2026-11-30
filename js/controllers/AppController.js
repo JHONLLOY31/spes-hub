@@ -1537,9 +1537,19 @@ SPES.App = {
       if (ex && ex.status === 'approved') st = 'Excused';
       else if (hasLate) st = 'Late';
       else if (hasValid) st = 'Present';
-      const inRec = dayRecs.find(a => a.slot === 'AM_IN') || dayRecs.find(a => a.slot === 'PM_IN');
-      const outRec = dayRecs.find(a => a.slot === 'PM_OUT') || dayRecs.find(a => a.slot === 'AM_OUT');
-      return { user: b, status: st, checkIn: fmtClock(inRec && inRec.submittedAt), checkOut: fmtClock(outRec && outRec.submittedAt) };
+      const slotTime = (slotKey, period) => {
+        const rec = dayRecs.find(a => a.slot === slotKey);
+        if (rec && rec.submittedAt) return fmtClock(rec.submittedAt);
+        if (A.isManual(b.id, today, 'FULL') || A.isManual(b.id, today, period)) return 'Manual';
+        return '—';
+      };
+      return {
+        user: b, status: st,
+        amIn: slotTime('AM_IN', 'AM'),
+        amOut: slotTime('AM_OUT', 'AM'),
+        pmIn: slotTime('PM_IN', 'PM'),
+        pmOut: slotTime('PM_OUT', 'PM')
+      };
     });
     for (const b of approved) {
       const dayRecs = all.filter(a => a.userId === b.id && a.date === today);
