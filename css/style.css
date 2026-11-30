@@ -1637,3 +1637,78 @@ html[data-theme="dark"] .tag.sky{background:rgba(14,165,233,.25);color:#7dd3fc}
   .sd-kpi-val{font-size:1.5rem}
   .sd-kpi-ic{width:38px;height:38px}
 }
+
+/* ==========================================================================
+   Fix Fixed Sidebar on Scroll + Compact One-Screen Dashboard & UI Scale
+   ========================================================================== */
+html,body{overflow-x:clip!important}
+@media(min-width:961px){
+  .layout{display:block!important;padding-left:var(--side-w);transition:padding-left .24s var(--ease)}
+  .layout.side-mini{padding-left:72px}
+  .side{
+    position:fixed!important;
+    top:0;left:0;bottom:0;
+    width:var(--side-w);
+    height:100vh!important;
+    padding:.7rem .7rem .75rem!important;
+    transition:width .24s var(--ease);
+  }
+  .layout.side-mini .side{width:72px}
+  .side .brand{padding:.2rem .35rem .65rem!important}
+  .side .brand img{width:34px!important;height:34px}
+  .side .brand-txt span{font-size:1.08rem}
+  .nav-sec{padding:.55rem .55rem .2rem;font-size:.6rem}
+  .side nav button{padding:.46rem .68rem;font-size:.82rem;gap:.6rem;border-radius:10px}
+  .side nav button svg.ic{width:16px;height:16px}
+  .side .me{padding-top:.55rem!important;gap:.4rem}
+  .side .out{padding:.42rem .6rem;font-size:.78rem}
+}
+
+/* Compact Global UI Scale (fits cleanly on one page on PC while staying readable) */
+.topbar{min-height:52px;padding:.45rem 1.15rem}
+.tb-menu,.tb-icon-btn{width:34px;height:34px;border-radius:9px}
+.tb-title b{font-size:.94rem}
+.page-wrap{max-width:1440px;padding:.75rem 1.1rem 1.25rem}
+.banner{min-height:84px!important;padding:.85rem 1.25rem!important;border-radius:14px!important;margin-bottom:.65rem!important}
+.banner h1{font-size:1.3rem!important;margin-bottom:.15rem!important}
+.banner p{font-size:.82rem!important;margin:.15rem 0!important}
+.banner .quote{display:none}
+.card,.glass-card{padding:.8rem .95rem;border-radius:14px;margin-bottom:.65rem}
+.stats{gap:.65rem;margin:.65rem 0 .75rem}
+.stat{padding:.75rem .9rem;border-radius:14px}
+.stat span{font-size:.76rem}
+.stat b{font-size:1.45rem;margin-top:.1rem}
+
+/* Compact Staff Glass Dashboard -> One-Screen Fit */
+.sd-kpis{gap:.6rem;margin:.55rem 0 .65rem}
+.sd-kpi{padding:.7rem .85rem}
+.sd-kpi-lbl{font-size:.62rem}
+.sd-kpi-val{font-size:1.45rem;margin:.1rem 0}
+.sd-kpi-sub{font-size:.68rem}
+.sd-kpi-ic{width:36px;height:36px}
+.sd-kpi-ic svg.ic{width:17px;height:17px}
+.sd-mid{gap:.65rem;margin-bottom:.65rem}
+.sd-bot{gap:.65rem;margin-bottom:.65rem}
+.sd-ph{margin-bottom:.4rem}
+.sd-ph h3{font-size:.75rem}
+.sd-leg-row{gap:.55rem;font-size:.68rem;margin-bottom:.25rem}
+.sd-svg{height:122px}
+.sd-donut{width:108px;height:108px}
+.sd-donut-in{width:70px;height:70px}
+.sd-donut-in b{font-size:1.15rem}
+.sd-sum-list{gap:.3rem}
+.sd-sum-list li{font-size:.73rem}
+.sd-q-list{gap:.5rem}
+.sd-q-item{padding:.5rem .7rem;border-radius:10px}
+.sd-q-top{font-size:.78rem;margin-bottom:.3rem}
+.sd-q-top b{font-size:.9rem}
+.sd-q-bar{height:7px}
+.sd-tbl th,.sd-tbl td{padding:.42rem .5rem!important;font-size:.78rem}
+.sd-who .av{width:24px;height:24px;font-size:.68rem}
+.sd-dow-bars{height:135px;gap:.45rem}
+.sd-dow-track{max-width:34px}
+.sd-dow-val,.sd-dow-col small{font-size:.68rem}
+.sd-glass .grid{gap:.65rem}
+.sd-glass .grid .glass-card{padding:.75rem .9rem;margin:0}
+.sd-glass .grid .score{font-size:1.4rem!important}
+.sd-glass .btn{margin-top:.45rem;padding:.48rem .95rem;font-size:.82rem}
