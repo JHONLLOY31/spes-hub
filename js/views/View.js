@@ -40,8 +40,8 @@ SPES.View = {
         <span class="lamp-hint">${on ? 'Lamp ON · Light' : 'Pull lamp · Dark'}</span>
       </button>
       <div class="hand-lamp ${camOn ? 'is-on' : ''}">
-        <button type="button" class="hand-lamp-btn" data-act="handlamp" aria-pressed="${camOn}" title="Wave your hand in front of the camera to toggle the lamp hands-free">✋ <span>${camOn ? 'Wave hand · Stop' : 'Hand Wave'}</span></button>
-        <div class="hand-lamp-pv"><video id="handLampVid" autoplay playsinline muted></video><small>Wave hand!</small></div>
+        <button type="button" class="hand-lamp-btn" data-act="handlamp" aria-pressed="${camOn}" title="Reach up and pull down in the air to toggle the lamp hands-free">✋ <span>${camOn ? 'Air Pull · Stop' : 'Air Pull'}</span></button>
+        <div class="hand-lamp-pv"><video id="handLampVid" autoplay playsinline muted></video><small>Pull air ↓</small></div>
       </div>`;
   },
 
