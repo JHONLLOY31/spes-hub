@@ -1516,10 +1516,94 @@ SPES.App = {
         board: G.leaderboard(u.batch).slice(0, 3).map(r => ({ ...r, me: r.name === u.name })),
         events: SPES.EventModel.all().filter(e => e.date >= (SPES.DB.get('serverDate') || A.day())).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3) });
     }
-    const all = A.all(), today = SPES.DB.get('serverDate') || A.day(), users = M.all().filter(x => x.role === 'beneficiary'), ok = users.filter(x => x.status !== 'pending');
-    const bx = SPES.BatchModel.all().map(b => { const mem = ok.filter(x => x.batch === b.code); return { name: b.name, code: b.code, members: mem.length, present: mem.filter(x => all.some(a => a.userId === x.id && a.date === today && a.status !== 'absent')).length }; });
-    const links = [['approvals', 'Approvals'], ['review', 'Review attendance']].concat(u.role === 'admin' ? [['announce', 'Announcements'], ['admin', 'Batches']] : []);
-    return V.staffDash(u.name, [['Beneficiaries', ok.length], ['Awaiting approval', users.length - ok.length], ['Pending attendance', all.filter(a => a.status === 'pending').length], ['Journals submitted', J.all().filter(j => j.status === 'submitted').length]], links, bx);
+    const all = A.all(), today = SPES.DB.get('serverDate') || A.day(), users = M.all().filter(x => x.role === 'beneficiary');
+    const approved = users.filter(x => x.status === 'approved');
+    const awaitingApproval = users.filter(x => x.status === 'pending').length;
+    const pendingAttendance = all.filter(a => a.status === 'pending').length;
+    const journalsSubmitted = J.all().filter(j => j.status === 'submitted').length;
+    const bx = SPES.BatchModel.all().map(b => { const mem = approved.filter(x => x.batch === b.code); return { name: b.name, code: b.code, members: mem.length, present: mem.filter(x => all.some(a => a.userId === x.id && a.date === today && a.status !== 'absent') || A.isManual(x.id, today)).length }; });
+    const links = (u.role === 'admin' ? [['approvals', 'Approvals'], ['review', 'Review attendance'], ['announce', 'Announcements'], ['admin', 'Batches']] : [['analytics', 'Analytics'], ['personal', 'Personal Info'], ['accounts', 'All Accounts'], ['journals', 'Journals']]);
+
+    // Today's breakdown (Present, Absent, Late, Excused)
+    let presentCnt = 0, lateCnt = 0, excusedCnt = 0, absentCnt = 0;
+    const fmtClock = iso => iso ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)) : '—';
+    const recentRows = approved.slice(0, 8).map(b => {
+      const dayRecs = all.filter(a => a.userId === b.id && a.date === today);
+      const hasMan = A.isManual(b.id, today);
+      const ex = A.excuseOn(b.id, today);
+      const hasLate = dayRecs.some(a => (a.lateMinutes || 0) > 0 && a.status !== 'rejected');
+      const hasValid = hasMan || dayRecs.some(a => a.status === 'approved' || a.status === 'pending');
+      let st = 'Absent';
+      if (ex && ex.status === 'approved') st = 'Excused';
+      else if (hasLate) st = 'Late';
+      else if (hasValid) st = 'Present';
+      const inRec = dayRecs.find(a => a.slot === 'AM_IN') || dayRecs.find(a => a.slot === 'PM_IN');
+      const outRec = dayRecs.find(a => a.slot === 'PM_OUT') || dayRecs.find(a => a.slot === 'AM_OUT');
+      return { user: b, status: st, checkIn: fmtClock(inRec && inRec.submittedAt), checkOut: fmtClock(outRec && outRec.submittedAt) };
+    });
+    for (const b of approved) {
+      const dayRecs = all.filter(a => a.userId === b.id && a.date === today);
+      const ex = A.excuseOn(b.id, today);
+      const hasMan = A.isManual(b.id, today);
+      const hasValid = hasMan || dayRecs.some(a => a.status === 'approved' || a.status === 'pending');
+      const hasLate = dayRecs.some(a => (a.lateMinutes || 0) > 0 && a.status !== 'rejected');
+      if (ex && ex.status === 'approved') excusedCnt++;
+      else if (hasValid) { presentCnt++; if (hasLate) lateCnt++; }
+      else absentCnt++;
+    }
+
+    // 7-day trend (last 7 weekdays)
+    const trend = [];
+    const cur = new Date(today + 'T00:00:00');
+    let guard = 0;
+    while (trend.length < 7 && guard < 25) {
+      guard++;
+      const ds = cur.toLocaleDateString('en-CA');
+      if (!A.isRestDay(ds)) {
+        let p = 0, ab = 0, lt = 0, exC = 0;
+        for (const b of approved) {
+          const dr = all.filter(a => a.userId === b.id && a.date === ds);
+          const ex = A.excuseOn(b.id, ds);
+          const hm = A.isManual(b.id, ds);
+          const hv = hm || dr.some(a => a.status === 'approved' || a.status === 'pending');
+          const hl = dr.some(a => (a.lateMinutes || 0) > 0 && a.status !== 'rejected');
+          if (ex && ex.status === 'approved') exC++;
+          else if (hv || A.isWorkFromHome(ds) || A.isHoliday(ds)) { p++; if (hl) lt++; }
+          else ab++;
+        }
+        const lbl = new Date(ds + 'T00:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' });
+        trend.unshift({ ds, lbl, present: p, absent: ab, late: lt, excused: exC });
+      }
+      cur.setDate(cur.getDate() - 1);
+    }
+
+    // Attendance by Day of Week (Mon - Fri)
+    const dowNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    const dowAcc = dowNames.map(n => ({ name: n, pres: 0, tot: 0 }));
+    const dWalk = new Date(today + 'T00:00:00');
+    for (let k = 0; k < 21; k++) {
+      const ds = dWalk.toLocaleDateString('en-CA');
+      const wd = dWalk.getDay();
+      if (wd >= 1 && wd <= 5 && approved.length) {
+        const slot = dowAcc[wd - 1];
+        if (wd === 5) {
+          slot.pres += approved.length;
+          slot.tot += approved.length;
+        } else if (!A.isHoliday(ds)) {
+          const p = approved.filter(b => A.isManual(b.id, ds) || all.some(a => a.userId === b.id && a.date === ds && (a.status === 'approved' || a.status === 'pending'))).length;
+          slot.pres += p;
+          slot.tot += approved.length;
+        }
+      }
+      dWalk.setDate(dWalk.getDate() - 1);
+    }
+    const byDow = dowAcc.map(x => ({ name: x.name, pct: x.tot ? Math.round((x.pres / x.tot) * 100) : 0, wfh: x.name === 'Fri' }));
+
+    return V.staffDash(u.name, [['Beneficiaries', approved.length], ['Awaiting approval', awaitingApproval], ['Pending attendance', pendingAttendance], ['Journals submitted', journalsSubmitted]], links, bx, {
+      today, role: u.role, total: approved.length, present: presentCnt, absent: absentCnt, late: lateCnt, excused: excusedCnt,
+      awaitingApproval, pendingAttendance, journalsSubmitted, maxJournals: Math.max(1, approved.length * 20),
+      trend, recentRows, byDow
+    });
   },
 
   body(u, tab) {

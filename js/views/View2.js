@@ -546,10 +546,164 @@ Object.assign(SPES.View, {
         <button class="btn">Send announcement</button></form>
       ${ann.map(a => `<div class="card"><b>${this.esc(a.title)}</b> <span class="muted">· ${this.when(a.ts)}</span><p>${this.esc(a.body)}</p></div>`).join('')}`;
   },
-  staffDash(name, stats, links, bx) {
-    return `${this.banner(name, 'Here is your overview for today.')}<div class="stats">${stats.map((s, i) => `<div class="stat ${i === 0 ? 'hl' : ''}"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
-      <h3>Batches</h3><div class="grid">${bx.map(b => `<div class="card tile"><h3>${this.esc(b.name)}</h3><span class="tag gold">${b.code}</span><p class="muted">Present today</p><div class="score" style="font-size:1.9rem">${b.present} / ${b.members}</div></div>`).join('') || '<p class="muted">No batches yet.</p>'}</div>
-      <div class="row">${links.map(([t, l]) => `<button class="btn" data-act="tab" data-t="${t}">${l}</button>`).join('')}</div>`;
+  staffDash(name, stats, links, bx, ex = {}) {
+    const tot = Math.max(1, ex.total || 0);
+    const pct = v => ex.total ? ((v / tot) * 100).toFixed(1) + '%' : '0.0%';
+    const pPct = ex.total ? Math.round((ex.present / tot) * 100) : 0;
+    const aPct = ex.total ? Math.round((ex.absent / tot) * 100) : 0;
+    const lPct = ex.total ? Math.round((ex.late / tot) * 100) : 0;
+    const ePct = ex.total ? Math.round((ex.excused / tot) * 100) : 0;
+
+    // SVG Multi-Line Chart for Attendance Overview
+    const trend = ex.trend || [];
+    const maxY = Math.max(4, ex.total || 1, ...trend.flatMap(t => [t.present, t.absent, t.late, t.excused]));
+    const W = 420, H = 155, padL = 24, padR = 12, padT = 14, padB = 26;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const pt = (i, v) => {
+      const x = padL + (trend.length > 1 ? (i / (trend.length - 1)) * plotW : plotW / 2);
+      const y = padT + plotH - (Math.min(v, maxY) / maxY) * plotH;
+      return [x.toFixed(1), y.toFixed(1)];
+    };
+    const poly = key => trend.map((t, i) => pt(i, t[key]).join(',')).join(' ');
+    const area = key => {
+      if (!trend.length) return '';
+      const pts = trend.map((t, i) => pt(i, t[key]));
+      return `M ${pts[0][0]},${padT + plotH} L ${pts.map(p => p.join(',')).join(' L ')} L ${pts[pts.length - 1][0]},${padT + plotH} Z`;
+    };
+    const svgChart = trend.length ? `<svg class="sd-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="sdGradPres" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e" stop-opacity=".35"/><stop offset="100%" stop-color="#22c55e" stop-opacity="0"/></linearGradient>
+      </defs>
+      ${[0, .5, 1].map(f => {
+        const y = (padT + plotH * (1 - f)).toFixed(1);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="sd-grid-ln"/><text x="2" y="${Number(y) + 3}" class="sd-axis">${Math.round(maxY * f)}</text>`;
+      }).join('')}
+      <path d="${area('present')}" fill="url(#sdGradPres)"/>
+      <polyline fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly('present')}"/>
+      <polyline fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly('absent')}"/>
+      <polyline fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly('late')}"/>
+      <polyline fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly('excused')}"/>
+      ${trend.map((t, i) => {
+        const [x, y] = pt(i, t.present);
+        return `<circle cx="${x}" cy="${y}" r="3.4" fill="#22c55e" stroke="#fff" stroke-width="1.2"/>
+          <text x="${x}" y="${H - 6}" text-anchor="middle" class="sd-axis">${this.esc(t.lbl)}</text>`;
+      }).join('')}
+    </svg>` : '<p class="muted">No attendance trend data yet.</p>';
+
+    // Donut ring stops
+    const s1 = pPct, s2 = Math.min(100, s1 + aPct), s3 = Math.min(100, s2 + lPct), s4 = Math.min(100, s3 + ePct);
+    const donutStyle = ex.total
+      ? `conic-gradient(#22c55e 0% ${s1}%, #ef4444 ${s1}% ${s2}%, #facc15 ${s2}% ${s3}%, #38bdf8 ${s3}% ${s4}%, rgba(148,163,184,.25) ${s4}% 100%)`
+      : 'conic-gradient(rgba(148,163,184,.25) 0% 100%)';
+
+    // Action Queue bars (replacing Department Wise Attendance)
+    const maxPending = Math.max(5, ex.awaitingApproval || 0, ex.pendingAttendance || 0, ex.total || 1);
+    const queueItems = [
+      { label: 'Awaiting approval', val: ex.awaitingApproval || 0, pct: Math.min(100, Math.round(((ex.awaitingApproval || 0) / maxPending) * 100)), cls: 'gold', tab: ex.role === 'admin' ? 'approvals' : 'accounts' },
+      { label: 'Pending attendance', val: ex.pendingAttendance || 0, pct: Math.min(100, Math.round(((ex.pendingAttendance || 0) / maxPending) * 100)), cls: 'rose', tab: ex.role === 'admin' ? 'review' : 'analytics' },
+      { label: 'Journals submitted', val: ex.journalsSubmitted || 0, pct: Math.min(100, Math.round(((ex.journalsSubmitted || 0) / (ex.maxJournals || 1)) * 100)), cls: 'ok', tab: 'journals' }
+    ];
+
+    const kpis = [
+      { label: 'TOTAL BENEFICIARIES', val: ex.total || 0, sub: '100% approved', cls: 'k-gold', ic: 'accounts' },
+      { label: 'PRESENT TODAY', val: ex.present || 0, sub: `${pct(ex.present || 0)} of total`, cls: 'k-ok', ic: 'review' },
+      { label: 'ABSENT TODAY', val: ex.absent || 0, sub: `${pct(ex.absent || 0)} of total`, cls: 'k-bad', ic: 'approvals' },
+      { label: 'LATE TODAY', val: ex.late || 0, sub: `${pct(ex.late || 0)} of total`, cls: 'k-warn', ic: 'attendance' },
+      { label: 'EXCUSED / LEAVE', val: ex.excused || 0, sub: `${pct(ex.excused || 0)} of total`, cls: 'k-sky', ic: 'calendar' }
+    ];
+
+    const recentRows = ex.recentRows || [];
+    const byDow = ex.byDow || [];
+
+    return `<div class="sd-glass">
+      ${this.banner(name, 'Track, analyze & manage SPES beneficiary attendance, approvals, and daily journals.')}
+
+      <div class="sd-kpis">
+        ${kpis.map(k => `<div class="glass-card sd-kpi ${k.cls}">
+          <div class="sd-kpi-info">
+            <span class="sd-kpi-lbl">${k.label}</span>
+            <b class="sd-kpi-val">${k.val}</b>
+            <small class="sd-kpi-sub">${k.sub}</small>
+          </div>
+          <span class="sd-kpi-ic">${this.icon(k.ic)}</span>
+        </div>`).join('')}
+      </div>
+
+      <div class="sd-mid">
+        <section class="glass-card sd-panel">
+          <div class="sd-ph"><h3>ATTENDANCE OVERVIEW</h3><span class="muted" style="font-size:.76rem">Last 7 workdays</span></div>
+          <div class="sd-leg-row">
+            <span><i style="background:#22c55e"></i>Present</span>
+            <span><i style="background:#ef4444"></i>Absent</span>
+            <span><i style="background:#facc15"></i>Late</span>
+            <span><i style="background:#38bdf8"></i>Excused</span>
+          </div>
+          ${svgChart}
+        </section>
+
+        <section class="glass-card sd-panel">
+          <div class="sd-ph"><h3>ATTENDANCE SUMMARY</h3><span class="muted" style="font-size:.76rem">${this.esc(ex.today || '')}</span></div>
+          <div class="sd-donut-wrap">
+            <div class="sd-donut" style="background:${donutStyle}">
+              <div class="sd-donut-in"><b>${ex.total || 0}</b><small>Total</small></div>
+            </div>
+            <ul class="sd-sum-list">
+              <li><i style="background:#22c55e"></i><span>Present</span><b>${pct(ex.present || 0)} (${ex.present || 0})</b></li>
+              <li><i style="background:#ef4444"></i><span>Absent</span><b>${pct(ex.absent || 0)} (${ex.absent || 0})</b></li>
+              <li><i style="background:#facc15"></i><span>Late</span><b>${pct(ex.late || 0)} (${ex.late || 0})</b></li>
+              <li><i style="background:#38bdf8"></i><span>Excused</span><b>${pct(ex.excused || 0)} (${ex.excused || 0})</b></li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="glass-card sd-panel">
+          <div class="sd-ph"><h3>SPES ACTION QUEUE</h3><span class="muted" style="font-size:.76rem">Live status</span></div>
+          <div class="sd-q-list">
+            ${queueItems.map(q => `<button type="button" class="sd-q-item" data-act="tab" data-t="${q.tab}">
+              <div class="sd-q-top"><span>${q.label}</span><b>${q.val}</b></div>
+              <div class="sd-q-bar"><i class="${q.cls}" style="width:${Math.max(q.val ? 12 : 4, q.pct)}%"></i></div>
+            </button>`).join('')}
+          </div>
+        </section>
+      </div>
+
+      <div class="sd-bot">
+        <section class="glass-card sd-panel">
+          <div class="sd-ph"><h3>RECENT BENEFICIARY ATTENDANCE</h3><span class="muted" style="font-size:.76rem">Today (${this.esc(ex.today || '')})</span></div>
+          <div class="tablewrap">
+            <table class="sd-tbl stack">
+              <tr><th>SPES ID</th><th>Beneficiary</th><th>Batch</th><th>Status</th><th>Check In</th><th>Check Out</th></tr>
+              ${recentRows.map(r => {
+                const stCls = r.status === 'Present' ? 'ok' : r.status === 'Late' ? 'gold' : r.status === 'Excused' ? 'sky' : 'bad';
+                return `<tr>
+                  <td data-label="SPES ID"><small>${this.esc(r.user.spesId || '—')}</small></td>
+                  <td data-label="Beneficiary"><div class="sd-who">${this.av(r.user)}<b>${this.esc(r.user.name)}</b></div></td>
+                  <td data-label="Batch">${this.esc(r.user.batch || '—')}</td>
+                  <td data-label="Status"><span class="tag ${stCls}">${r.status}</span></td>
+                  <td data-label="Check In">${r.checkIn}</td>
+                  <td data-label="Check Out">${r.checkOut}</td>
+                </tr>`;
+              }).join('') || '<tr><td colspan="6" class="muted">No approved beneficiaries yet.</td></tr>'}
+            </table>
+          </div>
+        </section>
+
+        <section class="glass-card sd-panel">
+          <div class="sd-ph"><h3>ATTENDANCE BY DAY OF WEEK</h3><span class="muted" style="font-size:.76rem">Mon–Fri</span></div>
+          <div class="sd-dow-bars">
+            ${byDow.map(d => `<div class="sd-dow-col">
+              <span class="sd-dow-val">${d.pct}%</span>
+              <div class="sd-dow-track"><div class="sd-dow-fill ${d.wfh ? 'wfh' : d.pct >= 75 ? 'ok' : d.pct >= 45 ? 'warn' : 'bad'}" style="height:${Math.max(6, d.pct)}%"></div></div>
+              <small>${d.name}${d.wfh ? '<br><em>WFH</em>' : ''}</small>
+            </div>`).join('')}
+          </div>
+        </section>
+      </div>
+
+      <h3 style="margin:1.35rem 0 .65rem">Batches</h3>
+      <div class="grid">${bx.map(b => `<div class="glass-card tile"><h3>${this.esc(b.name)}</h3><span class="tag gold">${b.code}</span><p class="muted">Present today</p><div class="score" style="font-size:1.9rem">${b.present} / ${b.members}</div></div>`).join('') || '<p class="muted">No batches yet.</p>'}</div>
+      <div class="row" style="margin-top:.8rem">${links.map(([t, l]) => `<button class="btn" data-act="tab" data-t="${t}">${l}</button>`).join('')}</div>
+    </div>`;
   },
 
   analytics(batches, users, att, manual, excuses, journals, batchCode = 'ALL', todayStr = null) {
