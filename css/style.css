@@ -1712,3 +1712,142 @@ html,body{overflow-x:clip!important}
 .sd-glass .grid .glass-card{padding:.75rem .9rem;margin:0}
 .sd-glass .grid .score{font-size:1.4rem!important}
 .sd-glass .btn{margin-top:.45rem;padding:.48rem .95rem;font-size:.82rem}
+
+/* ==========================================================================
+   Fix Dark/Light Mode Text Contrast + Smooth Mobile Sidebar Scrolling
+   ========================================================================== */
+/* Mobile & Desktop Sidebar Inner Scroll (so Settings, Profile & all tabs are always reachable) */
+.side{
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+}
+.side .brand{flex:0 0 auto!important}
+.side nav{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding-bottom:1.25rem;
+}
+.side .me{
+  flex:0 0 auto!important;
+  padding-bottom:calc(.4rem + env(safe-area-inset-bottom, 0px))!important;
+}
+@media(max-width:960px){
+  .side{
+    max-height:100dvh!important;
+    height:100dvh!important;
+    touch-action:pan-y;
+  }
+  .side nav{
+    touch-action:pan-y;
+    padding-bottom:2rem;
+  }
+}
+
+/* Crisp Light Mode Contrast */
+html:not([data-theme="dark"]){
+  --k:#0f172a;
+  --mute:#475569;
+  --line:#e2e8f0;
+}
+html:not([data-theme="dark"]) body,
+html:not([data-theme="dark"]) .card,
+html:not([data-theme="dark"]) .glass-card,
+html:not([data-theme="dark"]) .stat,
+html:not([data-theme="dark"]) .topbar,
+html:not([data-theme="dark"]) .mbox{
+  color:#0f172a;
+}
+html:not([data-theme="dark"]) .live-clock{
+  background:#ffffff;
+  color:#0f172a;
+  border-color:#e2e8f0;
+}
+html:not([data-theme="dark"]) .live-clock .clk-date{color:#475569}
+
+/* Crisp Dark Mode Contrast (covers BOTH html[data-theme="dark"] and body.dark) */
+html[data-theme="dark"],body.dark{
+  --k:#f8fafc;
+  --w:#131a2c;
+  --g:#0b1020;
+  --line:#24304a;
+  --mute:#94a3b8;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .content,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .glass-card,
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .mbox,
+html[data-theme="dark"] table,
+html[data-theme="dark"] td,
+html[data-theme="dark"] th,
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] h4,
+html[data-theme="dark"] label,
+html[data-theme="dark"] p,
+html[data-theme="dark"] li{
+  color:#f1f5f9;
+}
+html[data-theme="dark"] .muted,
+html[data-theme="dark"] small.muted,
+html[data-theme="dark"] .act small,
+html[data-theme="dark"] .stat span{
+  color:#94a3b8!important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select{
+  background:#1b243b!important;
+  color:#f8fafc!important;
+  border-color:#334155!important;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder{
+  color:#94a3b8!important;
+}
+html[data-theme="dark"] .mbox{
+  background:#131a2c!important;
+  border:1px solid #2b3856;
+}
+html[data-theme="dark"] .btn.alt,
+html[data-theme="dark"] .back,
+html[data-theme="dark"] .opt,
+html[data-theme="dark"] .day,
+html[data-theme="dark"] .cd,
+html[data-theme="dark"] .pills button{
+  background:#1b243b!important;
+  color:#f1f5f9!important;
+  border-color:#334155!important;
+}
+html[data-theme="dark"] .day span{color:#cbd5e1}
+html[data-theme="dark"] .day.full{background:#facc15!important;color:#0f172a!important;border-color:#facc15!important}
+html[data-theme="dark"] .day.full span{color:#422006!important}
+html[data-theme="dark"] .day.part{background:rgba(250,204,21,.2)!important;color:#fef08a!important}
+html[data-theme="dark"] .day.abs{background:rgba(239,68,68,.16)!important;color:#fca5a5!important}
+html[data-theme="dark"] .pills button.on{background:#facc15!important;color:#0f172a!important;border-color:#facc15!important}
+html[data-theme="dark"] .seg{background:#0f172a!important;border:1px solid #24304a}
+html[data-theme="dark"] .seg button{color:#cbd5e1}
+html[data-theme="dark"] .seg button.on{background:#facc15!important;color:#0f172a!important}
+html[data-theme="dark"] .link{color:#facc15!important}
+html[data-theme="dark"] .tag{background:#1e293b;color:#e2e8f0}
+html[data-theme="dark"] .tag.ok{background:rgba(34,197,94,.22);color:#86efac}
+html[data-theme="dark"] .tag.bad{background:rgba(239,68,68,.24);color:#fca5a5}
+html[data-theme="dark"] .tag.gold{background:#facc15;color:#0f172a}
+html[data-theme="dark"] .donut::before{background:#131a2c}
+html[data-theme="dark"] .me2{background:rgba(250,204,21,.2);color:#fef08a}
+html[data-theme="dark"] .live-clock{background:#1b243b;color:#f8fafc;border-color:#334155}
+html[data-theme="dark"] .live-clock .clk-date{color:#94a3b8}
+html[data-theme="dark"] .theme-toggle{background:#1b243b;color:#f8fafc;border-color:#334155}
+html[data-theme="dark"] .stat.hl,
+html[data-theme="dark"] .stat.hl span,
+html[data-theme="dark"] .stat.hl b,
+html[data-theme="dark"] .btn:not(.alt):not(.bad){color:#0f172a!important}
+html[data-theme="dark"] .btn.bad{color:#ffffff!important}

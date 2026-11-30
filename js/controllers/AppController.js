@@ -397,7 +397,9 @@ SPES.App = {
   },
   applyPrefs(u) {
     const st = (u && u.settings) || {};
-    document.documentElement.dataset.theme = st.theme || 'light';
+    const theme = st.theme || 'light';
+    document.documentElement.dataset.theme = theme;
+    document.body.classList.toggle('dark', theme === 'dark');
     document.body.classList.toggle('font-lg', st.fontSize === 'large');
     document.body.classList.toggle('reduce-motion', !!st.reduceMotion);
     SPES.I18n.lang = st.lang || 'en'; SPES.Sound.on = st.sound !== false;
