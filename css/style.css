@@ -1186,3 +1186,11 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .hand-lamp-pv small{color:#86efac;font-size:.68rem;font-weight:700;letter-spacing:.2px}
 .hand-lamp.wave-hit .hand-lamp-pv{border-color:#facc15;box-shadow:0 0 0 6px rgba(250,204,21,.4);transform:scale(1.08)}
 @media(max-width:520px){.hand-lamp{top:10px;left:10px}.hand-lamp-pv video{width:68px;height:52px}}
+
+/* ==== Voice Lamp Live Pill ==== */
+.voice-pill{display:none;align-items:center;gap:.45rem;padding:.38rem .78rem;border-radius:999px;background:rgba(17,17,17,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid #22c55e;color:#ecfdf5;font-size:.76rem;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,.3);max-width:min(260px,72vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .2s,transform .2s}
+.hand-lamp.is-on .voice-pill{display:inline-flex}
+.auth.lamp-on .voice-pill{background:rgba(255,255,255,.92);color:#111}
+.voice-dot{width:8px;height:8px;border-radius:999px;background:#22c55e;flex:none;animation:voicePulse 1.2s ease-in-out infinite}
+.hand-lamp.wave-hit .voice-pill{border-color:#facc15;box-shadow:0 0 0 5px rgba(250,204,21,.35);transform:scale(1.05)}
+@keyframes voicePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.45);opacity:.45}}

@@ -582,9 +582,11 @@ SPES.App = {
     }, 2000);
   },
 
-  toggleLamp() {
+  toggleLamp(forceState = 'toggle') {
     const s = this.s;
-    s.lampOn = !s.lampOn;
+    const next = forceState === 'toggle' ? !s.lampOn : !!forceState;
+    if (next === s.lampOn && forceState !== 'toggle') return;
+    s.lampOn = next;
     SPES.Sound.play(s.lampOn ? 'lampOn' : 'lampOff');
     const auth = document.querySelector('#app > .auth');
     if (auth) auth.classList.toggle('lamp-on', s.lampOn);
@@ -639,7 +641,7 @@ SPES.App = {
       return;
     }
     else if (a === 'handlamp' && SPES.HandLamp) {
-      SPES.HandLamp.toggle(() => this.toggleLamp());
+      SPES.HandLamp.toggle(state => this.toggleLamp(state));
       return;
     }
     else if (a === 'mode') { return this.switchAuthMode(d.m); }

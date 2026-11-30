@@ -29,7 +29,7 @@ SPES.View = {
   },
 
   lamp(on) {
-    const camOn = !!(SPES.HandLamp && SPES.HandLamp.active);
+    const micOn = !!(SPES.HandLamp && SPES.HandLamp.active);
     return `<div class="lamp-beam" aria-hidden="true"></div>
       <button type="button" class="lamp-rig" data-act="lamp" aria-pressed="${!!on}" title="${on ? 'Pull cord to turn lamp OFF (Dark mode)' : 'Pull cord to turn lamp ON (Light mode)'}">
         <span class="lamp-wire"></span>
@@ -39,9 +39,9 @@ SPES.View = {
         <span class="lamp-cord"><i></i><b></b></span>
         <span class="lamp-hint">${on ? 'Lamp ON · Light' : 'Pull lamp · Dark'}</span>
       </button>
-      <div class="hand-lamp ${camOn ? 'is-on' : ''}">
-        <button type="button" class="hand-lamp-btn" data-act="handlamp" aria-pressed="${camOn}" title="Reach up and pull down in the air to toggle the lamp hands-free">✋ <span>${camOn ? 'Air Pull · Stop' : 'Air Pull'}</span></button>
-        <div class="hand-lamp-pv"><video id="handLampVid" autoplay playsinline muted></video><small>Pull air ↓</small></div>
+      <div class="hand-lamp ${micOn ? 'is-on' : ''}">
+        <button type="button" class="hand-lamp-btn" data-act="handlamp" aria-pressed="${micOn}" title='Use voice command: say "please turn to light mode" or "dark mode"'>🎙️ <span>${micOn ? 'Listening… · Stop' : 'Voice Lamp'}</span></button>
+        <div class="voice-pill"><i class="voice-dot"></i><span class="voice-status">${this.esc((SPES.HandLamp && SPES.HandLamp.statusText) || 'Say "light mode" or "dark mode"')}</span></div>
       </div>`;
   },
 
