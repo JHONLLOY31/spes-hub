@@ -440,7 +440,9 @@ SPES.App = {
   go(tab) {
     if (SPES.QrView) SPES.QrView.stopCamera();
     this.anim = true;
-    Object.assign(this.s, { tab, m: null, play: null, cert: false, room: null, pisBatch: null, pisUser: null, pisQ: '', keyOpen: 0, keyMode: '' });
+    Object.assign(this.s, { tab, sideOpen: false, m: null, play: null, cert: false, room: null, pisBatch: null, pisUser: null, pisQ: '', keyOpen: 0, keyMode: '' });
+    const lay = document.querySelector('#app > .layout');
+    if (lay) lay.classList.remove('side-open');
     this.render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     this.syncBg();
@@ -933,6 +935,23 @@ SPES.App = {
     else if (a === 'pref_att_rem') return this.pref('attReminders', d.v === '1');
     else if (a === 'openbug') { s.bugModal = true; this.anim = false; }
     else if (a === 'closebug') { s.bugModal = false; this.anim = false; }
+    else if (a === 'toggleside') {
+      const lay = document.querySelector('#app > .layout');
+      if (window.innerWidth <= 960) {
+        s.sideOpen = !s.sideOpen;
+        if (lay) lay.classList.toggle('side-open', !!s.sideOpen);
+      } else {
+        s.sideMini = !s.sideMini;
+        if (lay) lay.classList.toggle('side-mini', !!s.sideMini);
+      }
+      return;
+    }
+    else if (a === 'closeside') {
+      s.sideOpen = false;
+      const lay = document.querySelector('#app > .layout');
+      if (lay) lay.classList.remove('side-open');
+      return;
+    }
     else if (a === 'logout_all') {
       await SPES.API.post('/api/logout-all', {});
       SPES.DB.clear();
@@ -1418,10 +1437,7 @@ SPES.App = {
       const existingMain = !forceFull && document.querySelector('#app > .layout > main.content');
       if (existingMain && existingMain.dataset.uid === String(me.id)) {
         // Partial DOM update: keep the sidebar rock-solid (no flicker, no scroll jump)
-        const dark = (me.settings || {}).theme === 'dark';
-        const bugBtn = me.role !== 'admin' ? `<button type="button" class="bug-pill" data-act="openbug" title="Report a bug or issue to the Administrator">🐛 <span>Report bug</span></button>` : '';
-        const topBtn = `<div class="top-actions">${V.liveClock()}${bugBtn}<button class="theme-toggle theme-switch ${dark ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${dark ? 'light' : 'dark'}" title="Switch to ${dark ? 'light' : 'dark'} mode"><span class="theme-icon">${dark ? V.SUN : V.MOON}</span><span>${dark ? 'Light mode' : 'Dark mode'}</span><span class="theme-track"><i></i></span></button></div>`;
-        existingMain.innerHTML = `${topBtn}<div class="content-body${this.anim ? ' enter' : ''}">${body}</div>`;
+        existingMain.innerHTML = `${V.topBar(me, tab, badges)}<div class="page-wrap"><div class="content-body${this.anim ? ' enter' : ''}">${body}</div></div>`;
 
         // Update sidebar active state, badges, and user chip in place
         const side = document.querySelector('#app > .layout > aside.side');
@@ -1446,7 +1462,7 @@ SPES.App = {
         document.querySelectorAll('#app > .modal').forEach(m => m.remove());
         if (modalHtml) document.getElementById('app').insertAdjacentHTML('beforeend', modalHtml);
       } else {
-        V.mount(V.shell(me, tabs, tab, `<div class="content-body${this.anim ? ' enter' : ''}">${body}</div>`, badges) + modalHtml);
+        V.mount(V.shell(me, tabs, tab, `<div class="content-body${this.anim ? ' enter' : ''}">${body}</div>`, badges, { collapsed: !!s.sideMini, mobileOpen: !!s.sideOpen }) + modalHtml);
         const main = document.querySelector('#app > .layout > main.content');
         if (main) main.dataset.uid = String(me.id);
       }

@@ -59,13 +59,81 @@ Object.assign(SPES.View, {
     return `<div class="live-clock" title="Philippine Standard Time (Asia/Manila)"><span class="clk-dot" aria-hidden="true"></span><b class="clk-time" data-clk-time>${time}</b><span class="clk-date" data-clk-date>${date}</span></div>`;
   },
 
-  shell(user, tabs, tab, body, bd = {}) {
-    const T = k => SPES.I18n.t(k), role = { beneficiary: 'SPES Beneficiary', head: 'Office Head', admin: 'Administrator' }[user.role];
+  NAV_GROUPS: {
+    beneficiary: [
+      ['', ['dashboard']],
+      ['Daily Work', ['attendance', 'journal', 'calendar']],
+      ['Community & Learning', ['messages', 'games', 'board', 'badges']],
+      ['Account', ['notifs', 'profile', 'settings']]
+    ],
+    admin: [
+      ['', ['dashboard']],
+      ['Management', ['approvals', 'review', 'qrscan', 'journals', 'admin']],
+      ['Communication', ['messages', 'announce', 'feedback', 'calendar']],
+      ['Reports & Account', ['board', 'notifs', 'profile', 'settings']]
+    ],
+    head: [
+      ['', ['dashboard']],
+      ['Reports & Oversight', ['analytics', 'personal', 'accounts', 'journals', 'board', 'answers']],
+      ['Workspace', ['calendar', 'notifs', 'profile', 'settings']]
+    ]
+  },
+
+  topBar(user, tab, bd = {}) {
+    const T = k => SPES.I18n.t(k), role = { beneficiary: 'Beneficiary', head: 'Office Head', admin: 'Administrator' }[user.role];
+    const dark = (user.settings || {}).theme === 'dark';
     const bugBtn = user.role !== 'admin' ? `<button type="button" class="bug-pill" data-act="openbug" title="Report a bug or issue to the Administrator">🐛 <span>Report bug</span></button>` : '';
-    return `<div class="layout"><aside class="side"><div class="brand"><img src="img/logo.png" alt="SPES logo"><span>SPES<i>Hub</i></span><small>Learn · Earn · Grow</small></div>
-      <nav>${tabs.map(k => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}">${this.icon(k)}<span>${T(k)}</span>${bd[k] ? `<em class="nb">${bd[k]}</em>` : ''}</button>`).join('')}</nav>
-      <div class="me"><div class="who">${this.av(user)}<div><b>${this.esc(user.name)}</b><small>${role}</small></div></div>
-      <button class="out" data-act="askout">${this.icon('logout')}${T('logout')}</button></div></aside><main class="content"><div class="top-actions">${this.liveClock()}${bugBtn}<button class="theme-toggle theme-switch ${(user.settings||{}).theme === 'dark' ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${(user.settings||{}).theme === 'dark' ? 'light' : 'dark'}" title="Switch to ${(user.settings||{}).theme === 'dark' ? 'light' : 'dark'} mode"><span class="theme-icon">${(user.settings||{}).theme === 'dark' ? this.SUN : this.MOON}</span><span>${(user.settings||{}).theme === 'dark' ? 'Light mode' : 'Dark mode'}</span><span class="theme-track"><i></i></span></button></div>${body}</main></div>`;
+    const menuSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
+    return `<header class="topbar">
+      <div class="tb-left">
+        <button type="button" class="tb-menu" data-act="toggleside" aria-label="Toggle navigation menu">${menuSvg}</button>
+        <div class="tb-title"><b>${this.esc(T(tab || 'dashboard'))}</b></div>
+      </div>
+      <div class="tb-right">
+        ${this.liveClock()}
+        ${bugBtn}
+        <button type="button" class="tb-icon-btn" data-act="tab" data-t="notifs" title="Notifications" aria-label="Notifications">
+          ${this.icon('notifs')}${bd.notifs ? `<em class="tb-dot">${bd.notifs > 99 ? '99+' : bd.notifs}</em>` : ''}
+        </button>
+        <button class="theme-toggle theme-switch ${dark ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${dark ? 'light' : 'dark'}" title="Switch to ${dark ? 'light' : 'dark'} mode">
+          <span class="theme-icon">${dark ? this.SUN : this.MOON}</span><span class="th-lbl">${dark ? 'Light' : 'Dark'}</span><span class="theme-track"><i></i></span>
+        </button>
+        <button type="button" class="tb-user" data-act="tab" data-t="profile" title="Open profile">
+          ${this.av(user)}
+          <span class="tb-uinfo"><b>${this.esc(user.name)}</b><small>${role}</small></span>
+        </button>
+      </div>
+    </header>`;
+  },
+
+  shell(user, tabs, tab, body, bd = {}, sideState = {}) {
+    const T = k => SPES.I18n.t(k), role = { beneficiary: 'SPES Beneficiary', head: 'Office Head', admin: 'Administrator' }[user.role];
+    const groups = this.NAV_GROUPS[user.role] || [['', tabs]];
+    const navHtml = groups.map(([label, keys]) => {
+      const valid = keys.filter(k => tabs.includes(k));
+      if (!valid.length) return '';
+      return `${label ? `<div class="nav-sec">${this.esc(label)}</div>` : ''}${valid.map(k => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}" title="${this.esc(T(k))}">${this.icon(k)}<span>${T(k)}</span>${bd[k] ? `<em class="nb">${bd[k]}</em>` : ''}</button>`).join('')}`;
+    }).join('');
+    const cls = `layout${sideState.collapsed ? ' side-mini' : ''}${sideState.mobileOpen ? ' side-open' : ''}`;
+    return `<div class="${cls}">
+      <div class="side-backdrop" data-act="closeside" aria-hidden="true"></div>
+      <aside class="side">
+        <div class="brand">
+          <img src="img/logo.png" alt="SPES logo">
+          <div class="brand-txt"><span>SPES<i>Hub</i></span><small>Learn · Earn · Grow</small></div>
+          <button type="button" class="side-close" data-act="closeside" aria-label="Close menu">✕</button>
+        </div>
+        <nav>${navHtml}</nav>
+        <div class="me">
+          <div class="who">${this.av(user)}<div><b>${this.esc(user.name)}</b><small>${role}</small></div></div>
+          <button class="out" data-act="askout" title="${T('logout')}">${this.icon('logout')}<span>${T('logout')}</span></button>
+        </div>
+      </aside>
+      <main class="content">
+        ${this.topBar(user, tab, bd)}
+        <div class="page-wrap">${body}</div>
+      </main>
+    </div>`;
   },
   bugModal() {
     return `<div class="modal" role="dialog" aria-modal="true"><div class="mbox bug-mbox">
