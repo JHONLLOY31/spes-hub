@@ -8,6 +8,7 @@ const {
   nowInTz, photoUrl, extractStoragePath, uploadDataUrl, seedDemo
 } = require('./supabase');
 const mailer = require('./mailer');
+const { buildOrganizedBackup } = require('./backupBuilder');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ljilybiftodjlicnrxta.supabase.co';
 
 const ROOT = path.join(__dirname, '..');
@@ -1526,18 +1527,26 @@ route('GET', '/api/backup', ['head'], async ({ user, res, url }) => {
   if (includePhotos) {
     const jsonBuf = Buffer.from(JSON.stringify(payload, null, 2), 'utf8');
     const entries = [{ name: `spes-hub-backup-${dateTag}.json`, data: jsonBuf }];
-    let totalBytes = jsonBuf.length;
+    const { textEntries, photoJobs } = buildOrganizedBackup(payload);
+    for (const te of textEntries) {
+      entries.push({ name: te.name, data: Buffer.from(te.data, 'utf8') });
+    }
+    let totalBytes = entries.reduce((s, e) => s + e.data.length, 0);
     const MAX_ZIP_BYTES = 3.8 * 1024 * 1024; // stay safely under Vercel 4.5MB response limit
-    const photoPaths = await listAllStoragePhotos('');
     let included = 0, skipped = 0;
-    for (const p of photoPaths) {
+    const photoCache = new Map();
+    for (const job of photoJobs) {
       if (totalBytes >= MAX_ZIP_BYTES) { skipped++; continue; }
       try {
-        const { data, error } = await sb.storage.from('photos').download(p);
-        if (error || !data) { skipped++; continue; }
-        const buf = Buffer.from(await data.arrayBuffer());
+        let buf = photoCache.get(job.storagePath);
+        if (!buf) {
+          const { data, error } = await sb.storage.from('photos').download(job.storagePath);
+          if (error || !data) { skipped++; continue; }
+          buf = Buffer.from(await data.arrayBuffer());
+          photoCache.set(job.storagePath, buf);
+        }
         if (totalBytes + buf.length > MAX_ZIP_BYTES) { skipped++; continue; }
-        entries.push({ name: `photos/${p}`, data: buf });
+        entries.push({ name: job.destPath, data: buf });
         totalBytes += buf.length;
         included++;
       } catch { skipped++; }
@@ -1548,7 +1557,7 @@ route('GET', '/api/backup', ['head'], async ({ user, res, url }) => {
         data: Buffer.from(`Included ${included} photos in this instant browser download.\n${skipped} additional photo(s) exceeded the 4 MB serverless download limit — download the unlimited full archive anytime from GitHub Actions -> SPES Hub Automatic Backup.\n`, 'utf8')
       });
     }
-    await logActivity(user.id, `Downloaded full backup ZIP (${included} photos)`);
+    await logActivity(user.id, `Downloaded organized full backup ZIP (${included} photos)`);
     const zipBuf = buildZip(entries);
     res.writeHead(200, {
       'Content-Type': 'application/zip',

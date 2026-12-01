@@ -1,9 +1,13 @@
-// Automatic Supabase database + private Storage photos backup script for SPES Hub.
-// Exports all 16 data tables to backups/spes-hub-backup-YYYY-MM-DD.json
-// AND downloads all files from the private `photos` bucket into backups/photos/.
+// Automatic Supabase database + organized Batch/User folders + photos backup script for SPES Hub.
+// Folder layout inside backups/:
+//   - spes-hub-backup-YYYY-MM-DD.json
+//   - Batches/<Batch Code - Name>/<Beneficiary Name (SPES-ID)>/
+//       personal-information.txt, personal-information.json, history.txt, history.json, photos/
+//   - Staff/<Staff Name (role)>/
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
+const { buildOrganizedBackup } = require('../server/backupBuilder');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ljilybiftodjlicnrxta.supabase.co';
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || '';
@@ -23,31 +27,12 @@ const TABLES = [
   'feedback', 'bug_reports', 'game_progress', 'points', 'presence', 'messages'
 ];
 
-async function listPhotos(prefix = '') {
-  const files = [];
-  const { data, error } = await sb.storage.from('photos').list(prefix, { limit: 1000 });
-  if (error || !data) return files;
-  for (const item of data) {
-    if (!item || !item.name) continue;
-    const full = prefix ? `${prefix}/${item.name}` : item.name;
-    // Supabase Storage folders have id === null (or metadata === null)
-    if (!item.id && !item.metadata) {
-      const nested = await listPhotos(full);
-      files.push(...nested);
-    } else {
-      files.push(full);
-    }
-  }
-  return files;
-}
-
 async function run() {
   const out = {
     project: 'SPES Hub',
     exportedAt: new Date().toISOString(),
     counts: {},
-    tables: {},
-    photos: []
+    tables: {}
   };
 
   for (const t of TABLES) {
@@ -63,26 +48,34 @@ async function run() {
   }
 
   const dir = path.join(__dirname, '..', 'backups');
-  const photosDir = path.join(dir, 'photos');
-  fs.mkdirSync(photosDir, { recursive: true });
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
 
-  // Download all photos from the private `photos` bucket
-  const photoPaths = await listPhotos('');
+  // Build organized Batch -> User Name -> PIS + History + Photos folders
+  const { textEntries, photoJobs } = buildOrganizedBackup(out);
+  for (const e of textEntries) {
+    const dest = path.join(dir, e.name);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, e.data, 'utf8');
+  }
+
   let savedPhotos = 0;
-  for (const p of photoPaths) {
+  const photoCache = new Map();
+  for (const job of photoJobs) {
     try {
-      const { data, error } = await sb.storage.from('photos').download(p);
-      if (error || !data) {
-        console.warn(`Skipped photo ${p}:`, error && error.message);
-        continue;
+      let buf = photoCache.get(job.storagePath);
+      if (!buf) {
+        const { data, error } = await sb.storage.from('photos').download(job.storagePath);
+        if (error || !data) continue;
+        buf = Buffer.from(await data.arrayBuffer());
+        photoCache.set(job.storagePath, buf);
       }
-      const dest = path.join(photosDir, p);
+      const dest = path.join(dir, job.destPath);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, Buffer.from(await data.arrayBuffer()));
-      out.photos.push(p);
+      fs.writeFileSync(dest, buf);
       savedPhotos++;
     } catch (e) {
-      console.warn(`Error downloading photo ${p}:`, e.message);
+      console.warn(`Skipped photo ${job.storagePath}:`, e.message);
     }
   }
   out.counts.photos = savedPhotos;
@@ -90,8 +83,8 @@ async function run() {
   const dateTag = new Date().toISOString().slice(0, 10);
   const file = path.join(dir, `spes-hub-backup-${dateTag}.json`);
   fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
-  console.log('Database backup saved:', file);
-  console.log(`Photos backed up: ${savedPhotos} / ${photoPaths.length}`);
+  console.log('Organized backup saved to:', dir);
+  console.log(`Files created: ${textEntries.length} text/json + ${savedPhotos} photos`);
   console.log('Counts:', JSON.stringify(out.counts));
 }
 
