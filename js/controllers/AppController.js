@@ -949,6 +949,11 @@ SPES.App = {
     else if (a === 'pref_motion') return this.pref('reduceMotion', d.v === '1');
     else if (a === 'pref_email_ann') return this.pref('emailAnnouncements', d.v === '1');
     else if (a === 'pref_att_rem') return this.pref('attReminders', d.v === '1');
+    else if (a === 'ai_toggle' && SPES.Assistant) { SPES.Assistant.open = !SPES.Assistant.open; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_clear' && SPES.Assistant) { SPES.Assistant._uid = null; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_quick' && SPES.Assistant) { SPES.Assistant.send(u, d.q); return; }
+    else if (a === 'ai_nav' && SPES.Assistant) { SPES.Assistant.open = false; return this.go(d.t); }
     else if (a === 'openbug') { s.bugModal = true; this.anim = false; }
     else if (a === 'closebug') { s.bugModal = false; this.anim = false; }
     else if (a === 'toggleside') {
@@ -1094,7 +1099,7 @@ SPES.App = {
   async submit(form, el, mode, submitter) {
     const f = Object.fromEntries(new FormData(el).entries()), s = this.s, u = this.user(), M = SPES;
     const btn = submitter || el.querySelector('button[type=submit], button:not([type])');
-    const needsNet = !['attend', 'gtype', 'chatmsg', 'chatedit'].includes(form);
+    const needsNet = !['attend', 'gtype', 'chatmsg', 'chatedit', 'ai_chat'].includes(form);
     if (needsNet) this.setBusy(btn, true);
 
     try {
@@ -1279,6 +1284,10 @@ SPES.App = {
         await this.submitQrScan(f.code);
         return;
       } else if (form === 'gtype') { M.Games.type(f.val || '');
+      } else if (form === 'ai_chat' && SPES.Assistant) {
+        const q = (f.q || '').trim();
+        if (q) SPES.Assistant.send(u, q);
+        return;
       } else if (form === 'name') {
         if (f.name.trim()) {
           const r = await M.API.patch('/api/profile', { name: f.name.trim(), ...(f.gender ? { gender: f.gender } : {}) });
@@ -1495,6 +1504,7 @@ SPES.App = {
     s.m = null;
     this.applySearch(); this.refreshPresence();
     if (this._justAnimated) { this._justAnimated = false; this.animateDash(); }
+    if (SPES.Assistant) SPES.Assistant.mountWidget(u && (u.role !== 'beneficiary' || u.pis) ? u : null);
     document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
   },
