@@ -2253,3 +2253,50 @@ html[data-theme="dark"] .an-sub{
 }
 html[data-theme="dark"] .sd-axis{fill:#cbd5e1!important}
 html[data-theme="dark"] .sd-donut-in{background:#0f1524!important}
+
+/* ==========================================================================
+   Smooth Staggered Dashboard Transitions & Live Data Animations (All Roles)
+   ========================================================================== */
+.dash-rise{
+  opacity:0;
+  transform:translateY(16px) scale(.975);
+  animation:dashRise .55s cubic-bezier(.22,1,.36,1) var(--stagger,0ms) forwards;
+}
+@keyframes dashRise{
+  to{opacity:1;transform:none}
+}
+/* Vertical bars rise smoothly from 0 */
+.content-body.enter .sd-dow-fill,
+.content-body.enter .an-fill{
+  transform-origin:bottom center;
+  animation:barGrowY .78s cubic-bezier(.22,1,.36,1) .2s backwards;
+}
+@keyframes barGrowY{
+  from{transform:scaleY(0);opacity:.3}
+  to{transform:scaleY(1);opacity:1}
+}
+/* Horizontal progress bars sweep left-to-right */
+.content-body.enter .sd-q-bar i,
+.content-body.enter .bar i,
+.content-body.enter .an-prog i,
+.content-body.enter .bd-prog-bar i{
+  transform-origin:left center;
+  animation:barGrowX .82s cubic-bezier(.22,1,.36,1) .24s backwards;
+}
+@keyframes barGrowX{
+  from{transform:scaleX(0)}
+  to{transform:scaleX(1)}
+}
+/* Donut rings spin & pop smoothly into view */
+.content-body.enter .sd-donut,
+.content-body.enter .donut{
+  animation:donutReveal .72s cubic-bezier(.22,1,.36,1) .18s backwards;
+}
+@keyframes donutReveal{
+  from{transform:scale(.82) rotate(-28deg);opacity:0}
+  to{transform:scale(1) rotate(0deg);opacity:1}
+}
+/* SVG Area glow fades in right behind the line draw */
+.content-body.enter .sd-svg path{
+  animation:fade .9s ease .35s backwards;
+}

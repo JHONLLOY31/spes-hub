@@ -1506,12 +1506,61 @@ SPES.App = {
     const nav = document.querySelector('.side nav'), on = nav && nav.querySelector('button.on');
     if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
     if (this.anim && !u) { const el = document.querySelector('.panel'); if (el) el.classList.add('enter'); }
+    this._justAnimated = !!(this.anim && u);
     this.anim = false;
     const af = document.querySelector('input[autofocus]'); if (af) af.focus();
     s.m = null;
     this.applySearch(); this.refreshPresence();
+    if (this._justAnimated) { this._justAnimated = false; this.animateDash(); }
     document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
+  },
+
+  animateDash() {
+    if (document.body.classList.contains('reduce-motion')) return;
+    const scope = document.querySelector('.content-body');
+    if (!scope) return;
+
+    // 1. Staggered reveal on every visible dashboard / analytics card, stat, panel, and row
+    const items = scope.querySelectorAll('.banner, .stats .stat, .sd-kpis .sd-kpi, .dgrid > .card, .sd-mid > .sd-panel, .sd-bot > .sd-panel, .sd-glass .grid > .glass-card, .an-grid > .card, .sd-tbl tr:not(:first-child), .lb-pod, .bd-card');
+    items.forEach((el, idx) => {
+      el.style.setProperty('--stagger', `${Math.min(idx * 55, 620)}ms`);
+      el.classList.add('dash-rise');
+    });
+
+    // 2. Smooth count-up animation for KPI & Stat numbers (e.g. 24, 85%, 12 / 20, 420 pts)
+    const nums = scope.querySelectorAll('.stat b, .sd-kpi-val, .sd-donut-in b, .sd-q-top b, .sd-glass .grid .score');
+    nums.forEach(el => {
+      const raw = (el.textContent || '').trim();
+      const m = /^(\d+(?:\.\d+)?)(.*)$/.exec(raw);
+      if (!m) return;
+      const target = parseFloat(m[1]), suffix = m[2] || '';
+      if (!target || target <= 0) return;
+      const isFloat = m[1].includes('.');
+      const start = performance.now(), dur = 680;
+      const tick = now => {
+        const t = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const cur = target * eased;
+        el.textContent = (isFloat ? cur.toFixed(1) : Math.round(cur)) + suffix;
+        if (t < 1) requestAnimationFrame(tick);
+        else el.textContent = raw;
+      };
+      el.textContent = (isFloat ? '0.0' : '0') + suffix;
+      requestAnimationFrame(tick);
+    });
+
+    // 3. Draw SVG trend polylines smoothly left-to-right
+    scope.querySelectorAll('.sd-svg polyline').forEach((pl, i) => {
+      try {
+        const len = pl.getTotalLength();
+        if (!len) return;
+        pl.style.strokeDasharray = `${len}`;
+        pl.style.strokeDashoffset = `${len}`;
+        pl.style.transition = `stroke-dashoffset .95s cubic-bezier(.22,1,.36,1) ${180 + i * 90}ms`;
+        requestAnimationFrame(() => { pl.style.strokeDashoffset = '0'; });
+      } catch {}
+    });
   },
 
   ctx(u) { const dates = SPES.UserModel.workDates(u), today = SPES.DB.get('serverDate') || SPES.AttendanceModel.day(); return { dates, today, idx: dates.indexOf(today) + 1 }; },
