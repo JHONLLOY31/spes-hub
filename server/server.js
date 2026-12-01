@@ -1417,8 +1417,91 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
   return [200, { message: mapMessage(data) }];
 });
 
-// ---- Office Head 1-Click Full Backup Export ----
-route('GET', '/api/backup', ['head'], async ({ user }) => {
+// ---- Office Head 1-Click Full Backup Export (Database JSON or Database + Photos ZIP) ----
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function buildZip(entries) {
+  const locals = [], centrals = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const dataBuf = Buffer.isBuffer(e.data) ? e.data : Buffer.from(e.data);
+    const crc = crc32(dataBuf);
+    const loc = Buffer.alloc(30 + nameBuf.length);
+    loc.writeUInt32LE(0x04034b50, 0);
+    loc.writeUInt16LE(20, 4);
+    loc.writeUInt16LE(0, 6);
+    loc.writeUInt16LE(0, 8);
+    loc.writeUInt16LE(0, 10);
+    loc.writeUInt16LE(0, 12);
+    loc.writeUInt32LE(crc, 14);
+    loc.writeUInt32LE(dataBuf.length, 18);
+    loc.writeUInt32LE(dataBuf.length, 22);
+    loc.writeUInt16LE(nameBuf.length, 26);
+    loc.writeUInt16LE(0, 28);
+    nameBuf.copy(loc, 30);
+    locals.push(loc, dataBuf);
+
+    const cen = Buffer.alloc(46 + nameBuf.length);
+    cen.writeUInt32LE(0x02014b50, 0);
+    cen.writeUInt16LE(20, 4);
+    cen.writeUInt16LE(20, 6);
+    cen.writeUInt16LE(0, 8);
+    cen.writeUInt16LE(0, 10);
+    cen.writeUInt16LE(0, 12);
+    cen.writeUInt16LE(0, 14);
+    cen.writeUInt32LE(crc, 16);
+    cen.writeUInt32LE(dataBuf.length, 20);
+    cen.writeUInt32LE(dataBuf.length, 24);
+    cen.writeUInt16LE(nameBuf.length, 28);
+    cen.writeUInt16LE(0, 30);
+    cen.writeUInt16LE(0, 32);
+    cen.writeUInt16LE(0, 34);
+    cen.writeUInt16LE(0, 36);
+    cen.writeUInt32LE(0, 38);
+    cen.writeUInt32LE(offset, 42);
+    nameBuf.copy(cen, 46);
+    centrals.push(cen);
+    offset += loc.length + dataBuf.length;
+  }
+  const cenSize = centrals.reduce((s, b) => s + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cenSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([...locals, ...centrals, eocd]);
+}
+async function listAllStoragePhotos(prefix = '') {
+  const out = [];
+  const { data, error } = await sb.storage.from('photos').list(prefix, { limit: 1000 });
+  if (error || !data) return out;
+  for (const item of data) {
+    if (!item || !item.name) continue;
+    const full = prefix ? `${prefix}/${item.name}` : item.name;
+    if (!item.id && !item.metadata) out.push(...(await listAllStoragePhotos(full)));
+    else out.push(full);
+  }
+  return out;
+}
+
+route('GET', '/api/backup', ['head'], async ({ user, res, url }) => {
   const tables = [
     'batches', 'profiles', 'attendance', 'attendance_manual', 'attendance_excuses',
     'journals', 'events', 'announcements', 'notifications', 'activity',
@@ -1437,8 +1520,47 @@ route('GET', '/api/backup', ['head'], async ({ user }) => {
     payload.tables[t] = rows;
     payload.counts[t] = rows.length;
   });
-  await logActivity(user.id, 'Downloaded full database backup');
   const dateTag = nowInTz().date;
+  const includePhotos = url.searchParams.get('photos') === '1';
+
+  if (includePhotos) {
+    const jsonBuf = Buffer.from(JSON.stringify(payload, null, 2), 'utf8');
+    const entries = [{ name: `spes-hub-backup-${dateTag}.json`, data: jsonBuf }];
+    let totalBytes = jsonBuf.length;
+    const MAX_ZIP_BYTES = 3.8 * 1024 * 1024; // stay safely under Vercel 4.5MB response limit
+    const photoPaths = await listAllStoragePhotos('');
+    let included = 0, skipped = 0;
+    for (const p of photoPaths) {
+      if (totalBytes >= MAX_ZIP_BYTES) { skipped++; continue; }
+      try {
+        const { data, error } = await sb.storage.from('photos').download(p);
+        if (error || !data) { skipped++; continue; }
+        const buf = Buffer.from(await data.arrayBuffer());
+        if (totalBytes + buf.length > MAX_ZIP_BYTES) { skipped++; continue; }
+        entries.push({ name: `photos/${p}`, data: buf });
+        totalBytes += buf.length;
+        included++;
+      } catch { skipped++; }
+    }
+    if (skipped > 0) {
+      entries.push({
+        name: 'NOTES.txt',
+        data: Buffer.from(`Included ${included} photos in this instant browser download.\n${skipped} additional photo(s) exceeded the 4 MB serverless download limit — download the unlimited full archive anytime from GitHub Actions -> SPES Hub Automatic Backup.\n`, 'utf8')
+      });
+    }
+    await logActivity(user.id, `Downloaded full backup ZIP (${included} photos)`);
+    const zipBuf = buildZip(entries);
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="spes-hub-full-backup-${dateTag}.zip"`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.end(zipBuf);
+    return null;
+  }
+
+  await logActivity(user.id, 'Downloaded database backup JSON');
   return [200, payload, { 'Content-Disposition': `attachment; filename="spes-hub-backup-${dateTag}.json"` }];
 });
 
@@ -1519,7 +1641,9 @@ async function api(req, res, url) {
     if (r.roles !== 'any' && !r.roles.includes(user.role)) fail(403, 'You do not have permission to do that.');
   }
   const body = writes ? await readJson(req) : {};
-  const [status, data, headers] = await r.handler({ req, res, url, body, user, params: url.pathname.match(r.re).groups || {} });
+  const result = await r.handler({ req, res, url, body, user, params: url.pathname.match(r.re).groups || {} });
+  if (!result) return;
+  const [status, data, headers] = result;
   send(res, status, data, headers);
 }
 

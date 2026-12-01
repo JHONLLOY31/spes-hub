@@ -262,9 +262,12 @@ Object.assign(SPES.View, {
           <button type="button" class="btn bad" style="margin-top:.65rem" data-act="logout_all">Log out from all devices</button>
         </div>
         ${u.role === 'head' ? `<div class="card">
-          <h3>💾 Full Database Backup (Office Head)</h3>
-          <p class="muted" style="margin:.2rem 0 .6rem">Download a complete snapshot of all SPES Hub batches, beneficiaries, Personal Information Sheets, attendance records, journals, messages, and events to your computer or flash drive.</p>
-          <a class="btn" href="/api/backup" download style="display:inline-block;text-decoration:none">💾 Download Full Backup (.json)</a>
+          <h3>💾 Full Backup (Office Head)</h3>
+          <p class="muted" style="margin:.2rem 0 .6rem">Download a complete snapshot of all SPES Hub batches, beneficiaries, Personal Information Sheets, attendance records, journals, messages, events, and uploaded photos to your computer or flash drive.</p>
+          <div class="row" style="gap:.55rem">
+            <a class="btn" href="/api/backup?photos=1" download style="display:inline-block;text-decoration:none;margin:0">📦 Download Database + Photos (.zip)</a>
+            <a class="btn alt" href="/api/backup" download style="display:inline-block;text-decoration:none;margin:0">💾 Database Only (.json)</a>
+          </div>
         </div>` : ''}
         <form class="card" data-form="name"><h3>Change display name</h3><input name="name" value="${e(u.name)}" required><button class="btn">Save name</button></form>
         ${u.role === 'beneficiary' ? `<form class="card" data-form="contact">
