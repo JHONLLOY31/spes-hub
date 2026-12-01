@@ -21,15 +21,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Export SPES Hub Supabase database
+      - name: Export SPES Hub database and photos
         env:
           SUPABASE_URL: https://ljilybiftodjlicnrxta.supabase.co
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: node scripts/backup.js
 
-      - name: Upload backup artifact (kept 90 days)
+      - name: Upload database + photos backup artifact (kept 90 days)
         uses: actions/upload-artifact@v4
         with:
-          name: spes-hub-backup-${{ github.run_id }}
-          path: backups/spes-hub-backup-*.json
+          name: spes-hub-full-backup-${{ github.run_id }}
+          path: backups/
           retention-days: 90
