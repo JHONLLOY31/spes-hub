@@ -1438,10 +1438,12 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
     '- Both Photo Proof (pending Admin approval) and Admin QR Scanner (instant auto-approval) follow these exact windows.',
     '- Holidays declared on Calendar & approved Excuses automatically add +1 patch-up/make-up workday to the 20-day schedule.',
     '- Beneficiaries can download their unique QR Pass & 300-DPI SPES ID Card in Profile, submit Day 1–20 Daily Journals, play 20 Learning Games, chat in Messenger, and report bugs via the Report bug button.',
-    'STRICT GUARDRAILS:',
-    '- NEVER give answers, hints, or solutions to any SPES Learning Game quiz questions.',
+    'STRICT SAFETY & INTEGRITY RULES:',
+    '- You MAY also answer friendly basic/general, school, study, writing, tech, and everyday questions cleanly and helpfully.',
+    '- NEVER generate harmful, dangerous, illegal, abusive, bullying, harassing, hateful, or inappropriate content.',
+    '- NEVER give direct answers, cheats, or solutions to any SPES Learning Game quiz questions.',
     '- NEVER reveal passwords, secret keys, or other beneficiaries\' private information.',
-    '- Answer naturally in the user\'s language (English, Tagalog, or Bisaya), keep replies concise and helpful, and stay focused on SPES Hub / SPES program topics.'
+    '- Answer naturally in the user\'s language (English, Tagalog, or Bisaya), keep replies friendly, clear, and concise.'
   ].filter(Boolean).join('\n');
 
   const contents = [
@@ -1459,7 +1461,7 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,
-        generationConfig: { temperature: 0.5, maxOutputTokens: 360 }
+        generationConfig: { temperature: 0.6, maxOutputTokens: 500 }
       })
     });
     if (!res.ok) return [200, { ok: true, mode: 'local', reply: null }];
