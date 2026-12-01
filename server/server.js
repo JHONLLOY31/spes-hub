@@ -1405,7 +1405,7 @@ route('POST', '/api/messages/:id/unsend', ['beneficiary', 'admin'], async ({ use
 
 route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user, params, body }) => {
   const emoji = str(body.emoji, 10);
-  const ALLOWED = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+  const ALLOWED = ['👍', '❤️', '😂', '😮', '😢', '😠', '🙏'];
   if (!ALLOWED.includes(emoji)) fail(400, 'Invalid reaction.');
   const { data: cur } = await sb.from('messages').select('*').eq('id', params.id).maybeSingle();
   if (!cur || (cur.sender_id !== user.id && cur.receiver_id !== user.id)) fail(403, 'Not allowed.');

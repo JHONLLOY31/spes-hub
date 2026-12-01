@@ -2300,3 +2300,78 @@ html[data-theme="dark"] .sd-donut-in{background:#0f1524!important}
 .content-body.enter .sd-svg path{
   animation:fade .9s ease .35s backwards;
 }
+
+/* ==========================================================================
+   Smooth Dark <-> Light Cross-Fade + Sidebar Motion + Messenger Bubble React
+   ========================================================================== */
+html.theme-xfade,
+html.theme-xfade body,
+html.theme-xfade .layout,
+html.theme-xfade .topbar,
+html.theme-xfade .card,
+html.theme-xfade .glass-card,
+html.theme-xfade .stat,
+html.theme-xfade .side,
+html.theme-xfade input,
+html.theme-xfade select,
+html.theme-xfade textarea,
+html.theme-xfade .btn,
+html.theme-xfade .tag,
+html.theme-xfade .day,
+html.theme-xfade .cd,
+html.theme-xfade .live-clock,
+html.theme-xfade .theme-toggle{
+  transition:background-color .42s ease,background .42s ease,color .35s ease,border-color .38s ease,box-shadow .38s ease!important;
+}
+
+/* Smooth Sidebar Nav Spring & Active Pulse */
+.side nav button{
+  transition:background .22s var(--ease),color .22s var(--ease),transform .22s cubic-bezier(.22,1,.36,1),box-shadow .25s ease!important;
+}
+.side nav button:active{transform:scale(.96)!important}
+.side nav button.on svg.ic{animation:navIconPop .38s cubic-bezier(.22,1,.36,1)}
+@keyframes navIconPop{0%{transform:scale(.8) rotate(-8deg)}60%{transform:scale(1.16) rotate(4deg)}100%{transform:none}}
+
+/* Messenger-Style Inline Reaction Smiley Trigger + Animated Bouncing Emoji Pill */
+.bub-line{display:flex;align-items:center;gap:.35rem;max-width:100%}
+.bub-row.mine .bub-line{justify-content:flex-end}
+.bub-row.theirs .bub-line{justify-content:flex-start}
+.msg-rx-trig{
+  width:28px;height:28px;border-radius:999px;
+  border:0;background:rgba(148,163,184,.16);
+  color:var(--mute);
+  display:grid;place-items:center;
+  cursor:pointer;flex:none;
+  opacity:.72;
+  transition:opacity .16s,transform .16s,background .16s,color .16s;
+}
+.msg-rx-trig:hover,.bub-row.menu-open .msg-rx-trig{
+  opacity:1;
+  background:rgba(250,204,21,.22);
+  color:#facc15;
+  transform:scale(1.12);
+}
+.msg-rx-pill{
+  border-radius:999px!important;
+  padding:.32rem .45rem!important;
+  min-width:0!important;
+  background:rgba(255,255,255,.96)!important;
+  border:1px solid rgba(15,23,42,.1)!important;
+  box-shadow:0 12px 30px rgba(0,0,0,.22)!important;
+  animation:rxPopIn .22s cubic-bezier(.22,1,.36,1)!important;
+}
+html[data-theme="dark"] .msg-rx-pill{
+  background:rgba(24,28,40,.96)!important;
+  border-color:rgba(255,255,255,.14)!important;
+}
+.msg-rx-pill .rx-bar{gap:.12rem!important}
+.msg-rx-pill .rx-btn{
+  font-size:1.38rem!important;
+  width:36px!important;height:36px!important;
+  transition:transform .16s cubic-bezier(.22,1,.36,1)!important;
+  animation:rxEmojiRise .28s cubic-bezier(.22,1,.36,1) calc(var(--ri, 0) * 32ms) backwards;
+}
+.msg-rx-pill .rx-btn:hover{transform:scale(1.36) translateY(-5px)!important;background:transparent!important}
+.msg-rx-pill .bub-sheet-acts{border-top:1px solid var(--border-soft);padding:.3rem .3rem .05rem;margin-top:.2rem;border-radius:0 0 14px 14px}
+@keyframes rxPopIn{from{opacity:0;transform:scale(.85) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rxEmojiRise{from{opacity:0;transform:translateY(8px) scale(.6)}to{opacity:1;transform:none}}

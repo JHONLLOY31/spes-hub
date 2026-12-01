@@ -41,15 +41,8 @@ SPES.App = {
       if (this.s.notifMenuId && !e.target.closest('.ndots-wrap')) {
         this.s.notifMenuId = null; this.anim = false; this.render();
       }
-      if (this.s.chatMenuId && !e.target.closest('.bub-sheet') && !e.target.closest('[data-msg-hold]')) {
+      if (this.s.chatMenuId && !e.target.closest('.bub-sheet') && !e.target.closest('[data-msg-hold]') && !e.target.closest('.msg-rx-trig')) {
         this.s.chatMenuId = null; this.anim = false; this.render();
-      }
-      if (this.s.chatEmojiOpen && !e.target.closest('.emoji-tray') && !e.target.closest('[data-act="chat_emoji_toggle"]')) {
-        this.s.chatEmojiOpen = false;
-        const inp = document.getElementById('chatInput');
-        const draft = inp ? inp.value : '';
-        this.anim = false; this.render();
-        const ni = document.getElementById('chatInput'); if (ni && draft) ni.value = draft;
       }
     });
 
@@ -248,7 +241,7 @@ SPES.App = {
     });
     root.addEventListener('submit', e => { e.preventDefault(); this.submit(e.target.dataset.form, e.target, e.submitter && e.submitter.value, e.submitter); });
     root.addEventListener('reset', e => { const pv = e.target.querySelector('.pv'); if (pv) pv.innerHTML = ''; });
-    // Fast 2.5s live Messenger polling (pauses automatically when tab is hidden)
+    // Real-time ~0.9s live Messenger sync (pauses automatically when tab is hidden)
     setInterval(async () => {
       if (document.hidden) return;
       const u = this.user();
@@ -257,9 +250,11 @@ SPES.App = {
       try {
         const r = await SPES.API.get('/api/messages');
         if (r.ok && r.data) {
-          const prevSig = JSON.stringify(SPES.DB.get('messages', []));
+          const prevList = SPES.DB.get('messages', []);
+          const prevSig = JSON.stringify(prevList);
           const prevTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
           const next = r.data.messages || [];
+          const gotIncoming = next.length > prevList.length && next.some(m => m.to === u.id && !prevList.some(p => p.id === m.id));
           SPES.DB.set('presence', r.data.presence || SPES.DB.get('presence', {}));
           if (r.data.peers) {
             const me = this.user();
@@ -270,6 +265,7 @@ SPES.App = {
           const nextTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
           const changed = prevSig !== JSON.stringify(next) || prevTyping !== nextTyping;
           if (changed) {
+            if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('ok');
             const input = document.getElementById('chatInput');
             const draft = input ? input.value : '';
             const focused = input && document.activeElement === input;
@@ -286,7 +282,7 @@ SPES.App = {
           }
         }
       } finally { this._chatPollBusy = false; }
-    }, 2500);
+    }, 900);
 
     setInterval(() => this.tickClock(), 1000);
     setInterval(() => {
@@ -396,6 +392,11 @@ SPES.App = {
   pref(k, v) {
     const u = this.user();
     if (!u) return;
+    if (k === 'theme') {
+      document.documentElement.classList.add('theme-xfade');
+      clearTimeout(this._xfadeT);
+      this._xfadeT = setTimeout(() => document.documentElement.classList.remove('theme-xfade'), 480);
+    }
     const settings = { ...(u.settings || {}), [k]: v };
     SPES.UserModel.updateLocal(u.id, { settings });
     this.anim = false;
@@ -874,32 +875,14 @@ SPES.App = {
       }, imgSrc);
       return;
     }
-    else if (a === 'chat_emoji_toggle' || a === 'chat_emoji_close') {
-      const inp = document.getElementById('chatInput');
-      const draft = inp ? inp.value : '';
-      s.chatEmojiOpen = a === 'chat_emoji_toggle' ? !s.chatEmojiOpen : false;
+    else if (a === 'chat_msg_menu') {
+      s.chatMenuId = String(s.chatMenuId) === String(d.mid) ? null : d.mid;
       this.anim = false;
       this.render();
-      const ni = document.getElementById('chatInput');
-      if (ni) { ni.value = draft; ni.focus(); }
-      const box = document.getElementById('chatMsgs');
-      if (box) box.scrollTop = box.scrollHeight;
-      return;
-    }
-    else if (a === 'chat_pick_emoji') {
-      const inp = document.getElementById('chatInput');
-      if (inp) {
-        const start = inp.selectionStart != null ? inp.selectionStart : inp.value.length;
-        const end = inp.selectionEnd != null ? inp.selectionEnd : inp.value.length;
-        inp.value = inp.value.slice(0, start) + (d.emoji || '') + inp.value.slice(end);
-        const pos = start + (d.emoji || '').length;
-        inp.focus();
-        try { inp.setSelectionRange(pos, pos); } catch {}
-      }
       return;
     }
     else if (a === 'chatpeer') {
-      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; s.chatEmojiOpen = false; this.pendingChatImg = null;
+      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null;
       const now = new Date().toISOString();
       const hadUnread = SPES.ChatView.unreadFrom(u, d.id) > 0;
       if (hadUnread) {
@@ -1521,10 +1504,10 @@ SPES.App = {
     const scope = document.querySelector('.content-body');
     if (!scope) return;
 
-    // 1. Staggered reveal on every visible dashboard / analytics card, stat, panel, and row
-    const items = scope.querySelectorAll('.banner, .stats .stat, .sd-kpis .sd-kpi, .dgrid > .card, .sd-mid > .sd-panel, .sd-bot > .sd-panel, .sd-glass .grid > .glass-card, .an-grid > .card, .sd-tbl tr:not(:first-child), .lb-pod, .bd-card');
+    // 1. Staggered reveal on EVERY section's cards, stats, panels, tiles, and rows
+    const items = scope.querySelectorAll('.banner, .stats .stat, .sd-kpis .sd-kpi, .dgrid > .card, .sd-mid > .sd-panel, .sd-bot > .sd-panel, .sd-glass .grid > .glass-card, .an-grid > .card, .sd-tbl tr:not(:first-child), .lb-pod, .lb-row, .bd-card, .bd-prog-card, .jrn-card, .jrn-ben-row, .jrn-day-tile, .nswipe, .grid > .card, .days > .day, .pills > button, .content-body > .card, .content-body > form.card, .content-body > section.card');
     items.forEach((el, idx) => {
-      el.style.setProperty('--stagger', `${Math.min(idx * 55, 620)}ms`);
+      el.style.setProperty('--stagger', `${Math.min(idx * 42, 520)}ms`);
       el.classList.add('dash-rise');
     });
 
@@ -1711,7 +1694,7 @@ SPES.App = {
       const en = this.draft ? { ...(saved || { status: 'draft' }), text: this.draft.text, event: this.draft.event } : saved; this.draft = null;
       return V.journal(days, n, en, SPES.EventModel.on(d.date), this.jpics, s.m);
     }
-    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg, !!s.chatEmojiOpen);
+    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg);
     if (tab === 'journals') return V.journalsBrowser(SPES.BatchModel.all(), M.all(), SPES.JournalModel.all(), s.jrn || {}, u.role === 'admin');
     if (tab === 'personal' && SPES.PisView) return u.role === 'head' ? SPES.PisView.adminIndex(SPES.BatchModel.all(), M.all(), s.pisBatch, s.pisUser, s.pisQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'accounts') return u.role === 'head' ? V.accountsList(M.all(), s.acctQ || '') : '<h1>Not authorized</h1>';

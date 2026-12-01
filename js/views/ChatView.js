@@ -3,15 +3,7 @@
 window.SPES = window.SPES || {};
 
 SPES.ChatView = {
-  EMOJIS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-  PICKER_EMOJIS: [
-    '😀','😁','😂','🤣','😊','😍','🥰','😘','😎','🤩','🥳','😇',
-    '😅','😉','😌','🤔','🤨','😮','😲','😢','😭','😤','😡','🤯',
-    '🥺','😴','🤒','🤗','🤭','🤫','🫡','🫶','👍','👎','👏','🙌',
-    '🙏','🤝','💪','✌️','🤞','👋','👌','✍️','❤️','🧡','💛','💚',
-    '💙','💜','🖤','🤍','💔','🔥','✨','⭐','🎉','🎊','🏆','🥇',
-    '✅','❌','⚠️','📌','📅','⏰','📝','💻','📱','📷','☕','🚀'
-  ],
+  EMOJIS: ['❤️', '😂', '😮', '😢', '😠', '👍'],
   e(s) { return SPES.View.esc(s || ''); },
   all() { return SPES.DB.get('messages', []); },
   peersOf(u) {
@@ -43,7 +35,7 @@ SPES.ChatView = {
     return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
   },
 
-  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null, emojiOpen = false) {
+  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null) {
     const V = SPES.View, P = SPES.PresenceModel;
     const peers = this.peersOf(u);
     const msgs = this.all();
@@ -132,32 +124,32 @@ SPES.ChatView = {
             const isEditing = editingId === m.id;
             const isMenu = String(menuMid) === String(m.id);
             const hasText = !!(m.body && m.body.trim());
+            const smileSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/></svg>';
             return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''}">
-              <div class="bub-wrap" ${!m.unsent && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
-                ${isEditing
-                  ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
-                  : `<div class="bubble ${m.image && !hasText ? 'img-only' : ''}">
-                      ${m.unsent ? '<em>Message unsent</em>' : `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`}
-                    </div>`}
-                ${isMenu && !m.unsent && !isEditing ? `<div class="bub-sheet" role="menu">
-                  <div class="rx-bar">${this.EMOJIS.map(em => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
-                  ${mine ? `<div class="bub-sheet-acts">${hasText ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}">✏️ Edit</button>` : ''}<button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}">🗑️ Unsend</button></div>` : ''}
-                </div>` : ''}
+              <div class="bub-line">
+                ${mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React, edit, or unsend" aria-label="Message reactions">${smileSvg}</button>` : ''}
+                <div class="bub-wrap" ${!m.unsent && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
+                  ${isEditing
+                    ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
+                    : `<div class="bubble ${m.image && !hasText ? 'img-only' : ''}">
+                        ${m.unsent ? '<em>Message unsent</em>' : `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`}
+                      </div>`}
+                  ${isMenu && !m.unsent && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
+                    <div class="rx-bar">${this.EMOJIS.map((em, idx) => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" style="--ri:${idx}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
+                    ${mine ? `<div class="bub-sheet-acts">${hasText ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}">✏️ Edit</button>` : ''}<button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}">🗑️ Unsend</button></div>` : ''}
+                  </div>` : ''}
+                </div>
+                ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
               </div>
               ${reactBadges ? `<div class="rx-list">${reactBadges}</div>` : ''}
               <small class="bub-meta">${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id && m.readAt ? ' · <b>Seen</b>' : ''}</small>
             </div>`;
-          }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}! <br><small>Tip: Long-press any message to react, edit, or unsend.</small></p>`}
+          }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}!</p>`}
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}
         </div>
         ${pendingImg ? `<div class="chat-img-pv"><img src="${pendingImg}" alt="Preview"><span class="muted">Photo ready to send</span><button type="button" class="x-btn" data-act="chat_rm_img" aria-label="Remove image">✕</button></div>` : ''}
-        ${emojiOpen ? `<div class="emoji-tray" role="dialog" aria-label="Emoji picker">
-          <div class="emoji-tray-hd"><span>Emojis</span><button type="button" class="x-btn" data-act="chat_emoji_close" aria-label="Close">✕</button></div>
-          <div class="emoji-grid">${this.PICKER_EMOJIS.map(em => `<button type="button" class="em-item" data-act="chat_pick_emoji" data-emoji="${em}">${em}</button>`).join('')}</div>
-        </div>` : ''}
         <form class="chat-bar" data-form="chatmsg" data-to="${active.id}">
           <label class="chat-img-btn" title="Attach image">${camSvg}<input type="file" class="chatpick" accept="image/*" hidden></label>
-          <button type="button" class="chat-img-btn chat-em-btn ${emojiOpen ? 'on' : ''}" data-act="chat_emoji_toggle" title="Insert emoji" aria-label="Insert emoji">😊</button>
           <input name="body" id="chatInput" maxlength="1000" autocomplete="off" placeholder="${pendingImg ? 'Add caption...' : `Message ${this.e(active.name.split(' ')[0])}...`}">
           <button class="btn chat-send-btn" type="submit" style="margin:0">Send</button>
         </form>`;
