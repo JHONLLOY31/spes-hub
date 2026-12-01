@@ -18,32 +18,30 @@ SPES.Assistant = {
       this.msgs = [{
         from: 'bot',
         text: u.role === 'beneficiary'
-          ? `Hi ${u.name.split(' ')[0]}! I'm **Spes Hub Assistant** 🤖\nAsk me anything about your attendance, schedule, QR pass, journals, holidays, or SPES Hub!`
-          : `Hello ${u.name}! I'm **Spes Hub Assistant** 🤖\nAsk me for today's live attendance summary, pending approvals, absent list, holiday rules, backup guide, or announcement drafts.`,
+          ? `Hi ${u.name.split(' ')[0]}! I'm **Spes Hub Assistant** 🤖\nChat with me naturally about your attendance, schedule, QR pass, journals, holidays, or anything in SPES Hub!`
+          : `Hello ${u.name}! I'm **Spes Hub Assistant** 🤖\nChat with me anytime for today's live attendance summary, absent list, pending approvals, holiday/backup help, or announcement drafts.`,
         ts: Date.now()
       }];
     }
   },
 
-  quickPrompts(u) {
+  buildContext(u) {
+    const A = SPES.AttendanceModel, J = SPES.JournalModel, G = SPES.GameModel, U = SPES.UserModel;
+    const today = SPES.DB.get('serverDate') || A.day();
     if (u.role === 'beneficiary') {
-      return [
-        'My attendance status',
-        'Attendance schedule',
-        'How to get QR & ID?',
-        'My journals & points',
-        'Holiday & excuse rules',
-        'Journal writing tip'
-      ];
+      const dates = U.workDates(u);
+      const presentDays = dates.filter(ds => A.dayStatus(u.id, ds, ds >= today)[1] === 'full').length;
+      const subJ = J.forUser(u.id).filter(j => j.status === 'submitted').length;
+      return `Today: ${today}. Days present: ${presentDays}/20 (total scheduled workdays incl. make-up/holidays: ${dates.length}). Journals submitted: ${subJ}/20. Game points: ${G.total(u.id)} (${G.completed(u.id)}/20 rooms).`;
     }
-    return [
-      "Today's summary",
-      'Who is absent today?',
-      'Pending approvals',
-      'How to set Holiday',
-      'How to backup',
-      'Draft announcement'
-    ];
+    const bens = U.all().filter(x => x.role === 'beneficiary');
+    const approved = bens.filter(x => x.status === 'approved');
+    const pendingU = bens.filter(x => x.status === 'pending').length;
+    const allAtt = A.all();
+    const pendAtt = allAtt.filter(a => a.status === 'pending').length;
+    const presentToday = approved.filter(b => A.isManual(b.id, today) || allAtt.some(a => a.userId === b.id && a.date === today && (a.status === 'approved' || a.status === 'pending'))).length;
+    const jSub = J.all().filter(j => j.status === 'submitted').length;
+    return `Today: ${today}. Approved beneficiaries: ${approved.length}. Present today: ${presentToday}. Awaiting approval: ${pendingU}. Pending attendance proofs: ${pendAtt}. Submitted journals: ${jSub}.`;
   },
 
   fmt(text) {
@@ -66,10 +64,32 @@ SPES.Assistant = {
       };
     }
 
-    // 2. Greetings
-    if (/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|musta|yo|sup)\b/.test(q) && q.length < 28) {
+    // 2. Greetings, thanks & identity
+    if (/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|musta|yo|sup|maayong)\b/.test(q) && q.length < 32) {
       return {
-        text: `Hello **${u.name.split(' ')[0]}**! 👋 How can I help you with **SPES Hub** today? Tap any quick button below or type your question!`
+        text: `Hello **${u.name.split(' ')[0]}**! 👋 How can I help you with **SPES Hub** today? Just type your question!`
+      };
+    }
+    if (/(thank|salamat|ty|thx|appreciate)/.test(q)) {
+      return { text: `You're welcome, **${u.name.split(' ')[0]}**! 😊 Let me know anytime if you need help with SPES Hub.` };
+    }
+    if (/(who are you|what are you|your name|what is spes|about spes)/.test(q)) {
+      return {
+        text: `I'm **Spes Hub Assistant** 🤖 — your guide for **SPES Hub** (*Special Program for Employment of Students*, Davao Oriental Provincial Capitol / PESO). I can check your live SPES status and answer questions about attendance, schedules, QR passes, journals, holidays, and more!`
+      };
+    }
+    if (/(dark mode|light mode|theme|language|sound|font|profile photo|avatar|change name)/.test(q)) {
+      return {
+        text: `🎨 **Personalize SPES Hub:**\n• Switch **Dark / Light mode** using the toggle at the top-right bar.\n• Change **Language** (English / Filipino / Bisaya), **Text Size**, **Reduced Motion**, **Email Preferences**, or **Name/Contact** inside **Settings**.\n• Update your **Profile Photo**, **24h Note**, **QR Pass**, and **SPES ID** in **Profile**.`,
+        action: ['settings', 'Open Settings']
+      };
+    }
+    if (/(last day|end date|when.*finish|20 days|day 20)/.test(q) && !staff) {
+      const dates = U.workDates(u);
+      const last = dates[dates.length - 1] || '—';
+      return {
+        text: `📅 Your Day 1 is **${dates[0] || '—'}** and your scheduled final workday (Day ${dates.length}) is **${last}** (automatically adjusted for weekends, Holidays, and approved make-up days).`,
+        action: ['attendance', 'Open Attendance']
       };
     }
 
@@ -231,31 +251,48 @@ SPES.Assistant = {
     };
   },
 
-  send(u, text) {
+  async send(u, text) {
     const clean = String(text || '').trim();
-    if (!clean || !u) return;
+    if (!clean || !u || this.typing) return;
     this.ensureWelcome(u);
+    const history = this.msgs.slice(-8).map(m => ({ from: m.from, text: m.text }));
     this.msgs.push({ from: 'user', text: clean, ts: Date.now() });
     this.typing = true;
     this.mountWidget(u);
-    setTimeout(() => {
-      this.typing = false;
-      const ans = this.reply(u, clean);
-      this.msgs.push({ from: 'bot', text: ans.text, action: ans.action || null, ts: Date.now() });
-      if (this.msgs.length > 40) this.msgs = this.msgs.slice(-40);
-      this.mountWidget(u);
-    }, 320);
+
+    let botReply = null;
+    try {
+      const r = await SPES.API.post('/api/ai/chat', {
+        message: clean,
+        history,
+        context: this.buildContext(u)
+      });
+      if (r.ok && r.data && r.data.reply) {
+        botReply = { text: r.data.reply, action: null };
+      }
+    } catch {}
+
+    if (!botReply) {
+      await new Promise(ok => setTimeout(ok, 240));
+      botReply = this.reply(u, clean);
+    }
+
+    this.typing = false;
+    this.msgs.push({ from: 'bot', text: botReply.text, action: botReply.action || null, ts: Date.now() });
+    if (this.msgs.length > 40) this.msgs = this.msgs.slice(-40);
+    this.mountWidget(u);
+    const inp = document.getElementById('aiInput');
+    if (inp) inp.focus();
   },
 
   html(u) {
     if (!u) return '';
     this.ensureWelcome(u);
-    const chips = this.quickPrompts(u);
     return `<div class="ai-widget ${this.open ? 'is-open' : ''}" id="spesAiWidget">
       ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Spes Hub Assistant">
         <div class="ai-head">
           <img class="ai-bot-img" src="img/spes-bot.png" alt="Spes Hub Assistant">
-          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>Online · SPES Guide</small></div>
+          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>Online · Ask me anything</small></div>
           <button type="button" class="ai-hbtn" data-act="ai_clear" title="Clear chat">↺</button>
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
         </div>
@@ -269,11 +306,8 @@ SPES.Assistant = {
           </div>`).join('')}
           ${this.typing ? `<div class="ai-row bot"><img class="ai-mini-bot" src="img/spes-bot.png" alt=""><div class="ai-bub ai-typing"><i></i><i></i><i></i></div></div>` : ''}
         </div>
-        <div class="ai-chips">
-          ${chips.map(c => `<button type="button" class="ai-chip" data-act="ai_quick" data-q="${this.esc(c)}">${this.esc(c)}</button>`).join('')}
-        </div>
         <form class="ai-bar" data-form="ai_chat">
-          <input name="q" id="aiInput" maxlength="300" autocomplete="off" placeholder="Ask Spes Hub Assistant...">
+          <input name="q" id="aiInput" maxlength="500" autocomplete="off" placeholder="Type your question to Spes Hub Assistant...">
           <button type="submit" class="btn ai-send" style="margin:0">Send</button>
         </form>
       </div>` : ''}

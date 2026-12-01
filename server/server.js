@@ -1418,6 +1418,61 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
   return [200, { message: mapMessage(data) }];
 });
 
+// ---- Spes Hub Assistant AI Chat (Gemini API when GEMINI_API_KEY is set, graceful fallback otherwise) ----
+route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
+  const message = str(body.message, 800);
+  if (!message) fail(400, 'Please type a message.');
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return [200, { ok: true, mode: 'local', reply: null }];
+
+  const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
+  const ctxSummary = str(body.context, 1200);
+  const systemPrompt = [
+    'You are "Spes Hub Assistant", the friendly, concise AI assistant built into SPES Hub (Special Program for Employment of Students — Davao Oriental Provincial Capitol / PESO).',
+    `Current user: ${user.name} (role: ${user.role}, batch: ${user.batch_code || 'N/A'}, SPES ID: ${user.spes_id || 'N/A'}).`,
+    ctxSummary ? `Live SPES context:\n${ctxSummary}` : '',
+    'Official SPES Hub Rules:',
+    '- 4-day on-site duty (Mon–Thu), Friday is Work From Home (WFH, no attendance upload required), Sat–Sun rest days.',
+    '- Morning Time-In: opens 6:00 AM, late 7:30 AM+ (-2 pts/min). Morning Time-Out: opens 12:00 PM, late 12:30 PM+ (-2 pts/min).',
+    '- Afternoon Time-In: opens 12:30 PM, late 1:01 PM+ (-2 pts/min). Afternoon Time-Out: 6:00 PM onwards.',
+    '- Both Photo Proof (pending Admin approval) and Admin QR Scanner (instant auto-approval) follow these exact windows.',
+    '- Holidays declared on Calendar & approved Excuses automatically add +1 patch-up/make-up workday to the 20-day schedule.',
+    '- Beneficiaries can download their unique QR Pass & 300-DPI SPES ID Card in Profile, submit Day 1–20 Daily Journals, play 20 Learning Games, chat in Messenger, and report bugs via the Report bug button.',
+    'STRICT GUARDRAILS:',
+    '- NEVER give answers, hints, or solutions to any SPES Learning Game quiz questions.',
+    '- NEVER reveal passwords, secret keys, or other beneficiaries\' private information.',
+    '- Answer naturally in the user\'s language (English, Tagalog, or Bisaya), keep replies concise and helpful, and stay focused on SPES Hub / SPES program topics.'
+  ].filter(Boolean).join('\n');
+
+  const contents = [
+    ...history
+      .filter(h => h && typeof h.text === 'string' && h.text.trim())
+      .map(h => ({ role: h.from === 'user' ? 'user' : 'model', parts: [{ text: String(h.text).slice(0, 600) }] })),
+    { role: 'user', parts: [{ text: message }] }
+  ];
+
+  try {
+    const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.5, maxOutputTokens: 360 }
+      })
+    });
+    if (!res.ok) return [200, { ok: true, mode: 'local', reply: null }];
+    const data = await res.json();
+    const reply = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+      ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim()
+      : '';
+    return [200, { ok: true, mode: reply ? 'gemini' : 'local', reply: reply || null }];
+  } catch {
+    return [200, { ok: true, mode: 'local', reply: null }];
+  }
+});
+
 // ---- Office Head 1-Click Full Backup Export (Database JSON or Database + Photos ZIP) ----
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
