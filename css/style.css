@@ -2214,3 +2214,42 @@ html[data-theme="dark"] .bd-state{color:#86efac}
   .bug-pill{padding:.32rem .5rem!important;min-height:32px!important}
   .tb-user .av{width:28px!important;height:28px!important}
 }
+
+/* ==== Fix Dark Mode .stat.hl (Attendance Rate) & Office Head Dashboard/Analytics Text Contrast ==== */
+html[data-theme="dark"] .stat.hl,
+body.dark .stat.hl{
+  background:linear-gradient(135deg,#facc15 0%,#f59e0b 100%)!important;
+  border-color:rgba(250,204,21,.6)!important;
+  color:#0f172a!important;
+  box-shadow:0 8px 24px rgba(245,158,11,.28)!important;
+}
+html[data-theme="dark"] .stat.hl span,
+body.dark .stat.hl span{color:#422006!important}
+html[data-theme="dark"] .stat.hl b,
+body.dark .stat.hl b{color:#0f172a!important}
+
+html[data-theme="dark"] .stat:not(.hl) b,
+html[data-theme="dark"] .sd-kpi-val,
+html[data-theme="dark"] .sd-donut-in b,
+html[data-theme="dark"] .sd-sum-list li,
+html[data-theme="dark"] .sd-sum-list b,
+html[data-theme="dark"] .sd-q-top,
+html[data-theme="dark"] .sd-q-top b,
+html[data-theme="dark"] .sd-dow-val,
+html[data-theme="dark"] .sd-dow-col small,
+html[data-theme="dark"] .sd-leg-row,
+html[data-theme="dark"] .an-val,
+html[data-theme="dark"] .an-lbl,
+html[data-theme="dark"] .an-prog-row,
+html[data-theme="dark"] .an-prog-row b,
+html[data-theme="dark"] .score{
+  color:#f8fafc!important;
+}
+html[data-theme="dark"] .sd-kpi-lbl,
+html[data-theme="dark"] .sd-kpi-sub,
+html[data-theme="dark"] .sd-donut-in small,
+html[data-theme="dark"] .an-sub{
+  color:#cbd5e1!important;
+}
+html[data-theme="dark"] .sd-axis{fill:#cbd5e1!important}
+html[data-theme="dark"] .sd-donut-in{background:#0f1524!important}
