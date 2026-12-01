@@ -4,6 +4,14 @@ window.SPES = window.SPES || {};
 
 SPES.ChatView = {
   EMOJIS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
+  PICKER_EMOJIS: [
+    '😀','😁','😂','🤣','😊','😍','🥰','😘','😎','🤩','🥳','😇',
+    '😅','😉','😌','🤔','🤨','😮','😲','😢','😭','😤','😡','🤯',
+    '🥺','😴','🤒','🤗','🤭','🤫','🫡','🫶','👍','👎','👏','🙌',
+    '🙏','🤝','💪','✌️','🤞','👋','👌','✍️','❤️','🧡','💛','💚',
+    '💙','💜','🖤','🤍','💔','🔥','✨','⭐','🎉','🎊','🏆','🥇',
+    '✅','❌','⚠️','📌','📅','⏰','📝','💻','📱','📷','☕','🚀'
+  ],
   e(s) { return SPES.View.esc(s || ''); },
   all() { return SPES.DB.get('messages', []); },
   peersOf(u) {
@@ -35,7 +43,7 @@ SPES.ChatView = {
     return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
   },
 
-  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null) {
+  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null, emojiOpen = false) {
     const V = SPES.View, P = SPES.PresenceModel;
     const peers = this.peersOf(u);
     const msgs = this.all();
@@ -143,14 +151,20 @@ SPES.ChatView = {
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}
         </div>
         ${pendingImg ? `<div class="chat-img-pv"><img src="${pendingImg}" alt="Preview"><span class="muted">Photo ready to send</span><button type="button" class="x-btn" data-act="chat_rm_img" aria-label="Remove image">✕</button></div>` : ''}
+        ${emojiOpen ? `<div class="emoji-tray" role="dialog" aria-label="Emoji picker">
+          <div class="emoji-tray-hd"><span>Emojis</span><button type="button" class="x-btn" data-act="chat_emoji_close" aria-label="Close">✕</button></div>
+          <div class="emoji-grid">${this.PICKER_EMOJIS.map(em => `<button type="button" class="em-item" data-act="chat_pick_emoji" data-emoji="${em}">${em}</button>`).join('')}</div>
+        </div>` : ''}
         <form class="chat-bar" data-form="chatmsg" data-to="${active.id}">
           <label class="chat-img-btn" title="Attach image">${camSvg}<input type="file" class="chatpick" accept="image/*" hidden></label>
-          <input name="body" id="chatInput" maxlength="1000" autocomplete="off" placeholder="${pendingImg ? 'Add a caption (optional)...' : `Write a message to ${this.e(active.name.split(' ')[0])}...`}">
-          <button class="btn" type="submit" style="margin:0">Send</button>
+          <button type="button" class="chat-img-btn chat-em-btn ${emojiOpen ? 'on' : ''}" data-act="chat_emoji_toggle" title="Insert emoji" aria-label="Insert emoji">😊</button>
+          <input name="body" id="chatInput" maxlength="1000" autocomplete="off" placeholder="${pendingImg ? 'Add caption...' : `Message ${this.e(active.name.split(' ')[0])}...`}">
+          <button class="btn chat-send-btn" type="submit" style="margin:0">Send</button>
         </form>`;
     }
 
-    return `<div class="ch"><div><h1 style="margin:0">Message</h1><p class="muted" style="margin:.15rem 0 0">${u.role === 'admin' ? `All Beneficiaries · ${onlineCnt} online` : `Batch <b>${this.e(u.batch || '')}</b> &amp; Admin · ${onlineCnt} online`}</p></div></div>
+    return `<div class="chat-shell ${active ? 'has-active' : ''}">
+      <div class="ch chat-top-hd"><div><h1 style="margin:0;font-size:1.2rem">Message</h1><p class="muted" style="margin:.1rem 0 0;font-size:.78rem">${u.role === 'admin' ? `All Beneficiaries · ${onlineCnt} online` : `Batch <b>${this.e(u.batch || '')}</b> &amp; Admin · ${onlineCnt} online`}</p></div></div>
       ${noteStrip}
       <div class="card chat-wrap ${active ? 'has-active' : ''}">
         <aside class="chat-list">
@@ -158,6 +172,7 @@ SPES.ChatView = {
           <div class="chat-list-items">${listHtml}</div>
         </aside>
         <section class="chat-pane">${paneHtml}</section>
-      </div>`;
+      </div>
+    </div>`;
   }
 };

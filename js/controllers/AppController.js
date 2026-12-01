@@ -44,6 +44,13 @@ SPES.App = {
       if (this.s.chatMenuId && !e.target.closest('.bub-sheet') && !e.target.closest('[data-msg-hold]')) {
         this.s.chatMenuId = null; this.anim = false; this.render();
       }
+      if (this.s.chatEmojiOpen && !e.target.closest('.emoji-tray') && !e.target.closest('[data-act="chat_emoji_toggle"]')) {
+        this.s.chatEmojiOpen = false;
+        const inp = document.getElementById('chatInput');
+        const draft = inp ? inp.value : '';
+        this.anim = false; this.render();
+        const ni = document.getElementById('chatInput'); if (ni && draft) ni.value = draft;
+      }
     });
 
     // Touch swipe-left to reveal Delete on Notifications + Long-press on Chat messages
@@ -867,8 +874,32 @@ SPES.App = {
       }, imgSrc);
       return;
     }
+    else if (a === 'chat_emoji_toggle' || a === 'chat_emoji_close') {
+      const inp = document.getElementById('chatInput');
+      const draft = inp ? inp.value : '';
+      s.chatEmojiOpen = a === 'chat_emoji_toggle' ? !s.chatEmojiOpen : false;
+      this.anim = false;
+      this.render();
+      const ni = document.getElementById('chatInput');
+      if (ni) { ni.value = draft; ni.focus(); }
+      const box = document.getElementById('chatMsgs');
+      if (box) box.scrollTop = box.scrollHeight;
+      return;
+    }
+    else if (a === 'chat_pick_emoji') {
+      const inp = document.getElementById('chatInput');
+      if (inp) {
+        const start = inp.selectionStart != null ? inp.selectionStart : inp.value.length;
+        const end = inp.selectionEnd != null ? inp.selectionEnd : inp.value.length;
+        inp.value = inp.value.slice(0, start) + (d.emoji || '') + inp.value.slice(end);
+        const pos = start + (d.emoji || '').length;
+        inp.focus();
+        try { inp.setSelectionRange(pos, pos); } catch {}
+      }
+      return;
+    }
     else if (a === 'chatpeer') {
-      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null;
+      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; s.chatEmojiOpen = false; this.pendingChatImg = null;
       const now = new Date().toISOString();
       const hadUnread = SPES.ChatView.unreadFrom(u, d.id) > 0;
       if (hadUnread) {
@@ -880,7 +911,7 @@ SPES.App = {
       if (box) box.scrollTop = box.scrollHeight;
       return;
     }
-    else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null; }
+    else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; s.chatEmojiOpen = false; this.pendingChatImg = null; }
     else if (a === 'chat_edit') { s.chatEditId = d.mid; s.chatMenuId = null; }
     else if (a === 'chat_edit_cancel') { s.chatEditId = null; }
     else if (a === 'chat_unsend') {
@@ -1233,6 +1264,7 @@ SPES.App = {
         if (!to || (!body && !image)) return;
         this.pendingChatImg = null;
         s.chatMenuId = null;
+        s.chatEmojiOpen = false;
         const tempId = 'tmp_' + Date.now();
         const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, readAt: null, ts: new Date().toISOString() };
         SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
@@ -1630,7 +1662,7 @@ SPES.App = {
       const en = this.draft ? { ...(saved || { status: 'draft' }), text: this.draft.text, event: this.draft.event } : saved; this.draft = null;
       return V.journal(days, n, en, SPES.EventModel.on(d.date), this.jpics, s.m);
     }
-    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg);
+    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg, !!s.chatEmojiOpen);
     if (tab === 'journals') return V.journalsBrowser(SPES.BatchModel.all(), M.all(), SPES.JournalModel.all(), s.jrn || {}, u.role === 'admin');
     if (tab === 'personal' && SPES.PisView) return u.role === 'head' ? SPES.PisView.adminIndex(SPES.BatchModel.all(), M.all(), s.pisBatch, s.pisUser, s.pisQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'accounts') return u.role === 'head' ? V.accountsList(M.all(), s.acctQ || '') : '<h1>Not authorized</h1>';
