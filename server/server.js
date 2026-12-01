@@ -1417,6 +1417,31 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
   return [200, { message: mapMessage(data) }];
 });
 
+// ---- Office Head 1-Click Full Backup Export ----
+route('GET', '/api/backup', ['head'], async ({ user }) => {
+  const tables = [
+    'batches', 'profiles', 'attendance', 'attendance_manual', 'attendance_excuses',
+    'journals', 'events', 'announcements', 'notifications', 'activity',
+    'feedback', 'bug_reports', 'game_progress', 'points', 'presence', 'messages'
+  ];
+  const results = await Promise.all(tables.map(t => sb.from(t).select('*')));
+  const payload = {
+    project: 'SPES Hub',
+    exportedAt: new Date().toISOString(),
+    exportedBy: user.name,
+    counts: {},
+    tables: {}
+  };
+  tables.forEach((t, i) => {
+    const rows = (results[i] && results[i].data) || [];
+    payload.tables[t] = rows;
+    payload.counts[t] = rows.length;
+  });
+  await logActivity(user.id, 'Downloaded full database backup');
+  const dateTag = nowInTz().date;
+  return [200, payload, { 'Content-Disposition': `attachment; filename="spes-hub-backup-${dateTag}.json"` }];
+});
+
 // ---- Office Head Answer Key Password ----
 const keyFails = new Map();
 route('POST', '/api/answerkey', ['head'], async ({ user, body }) => {

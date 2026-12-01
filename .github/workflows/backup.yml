@@ -1,0 +1,35 @@
+name: SPES Hub Automatic Backup
+
+on:
+  schedule:
+    # Runs automatically every 3 days at 12:00 AM Manila time (also prevents Supabase 7-day inactivity pause)
+    - cron: '0 16 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Export SPES Hub Supabase database
+        env:
+          SUPABASE_URL: https://ljilybiftodjlicnrxta.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/backup.js
+
+      - name: Upload backup artifact (kept 90 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: spes-hub-backup-${{ github.run_id }}
+          path: backups/spes-hub-backup-*.json
+          retention-days: 90
