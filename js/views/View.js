@@ -148,7 +148,22 @@ SPES.View = {
     return `<section class="banner"><div><h1>${SPES.I18n.t('welcome')}, ${this.esc(name)}!</h1><p>${blurb || '<strong>What is SPES?</strong> The Special Program for Employment of Students gives qualified students temporary work and hands-on experience in government offices while they continue their education.'}</p><p class="quote">“Small steps lead to big achievements.”</p></div></section>`;
   },
   badges(list, sm) {
-    return `<div class="badges ${sm ? 'sm' : ''}">${list.map(b => `<div class="bd ${b.got ? '' : 'off'}"><span>${this.icon(b.ic)}</span>${b.name}</div>`).join('')}</div>`;
+    const earned = list.filter(b => b.got).length;
+    const pct = list.length ? Math.round((earned / list.length) * 100) : 0;
+    const tone = ic => ({ games: 't-gold', badges: 't-gold', board: 't-amber', attendance: 't-ok', journal: 't-sky', review: 't-ok', admin: 't-gold' }[ic] || 't-gold');
+    if (sm) {
+      return `<div class="badges sm">${list.slice(0, 10).map(b => `<div class="bd-chip ${b.got ? 'got ' + tone(b.ic) : 'off'}" title="${this.esc(b.name)}"><span>${this.icon(b.ic)}</span><small>${this.esc(b.name)}</small></div>`).join('')}</div>`;
+    }
+    return `<div class="ch"><div><h1 style="margin:0">Badges &amp; Achievements</h1><p class="muted" style="margin:.15rem 0 0">Earn badges by completing attendance days, daily journals, and learning game rooms.</p></div><span class="tag gold" style="font-size:.86rem;padding:.3rem .8rem">🏆 ${earned} / ${list.length} Unlocked</span></div>
+      <div class="card bd-prog-card">
+        <div class="row" style="justify-content:space-between;margin-bottom:.4rem"><b>Overall Achievement Progress</b><b>${pct}%</b></div>
+        <div class="bd-prog-bar"><i style="width:${pct}%"></i></div>
+      </div>
+      <div class="bd-grid">${list.map(b => `<div class="card bd-card ${b.got ? 'got ' + tone(b.ic) : 'off'}">
+        <div class="bd-medallion"><span>${this.icon(b.ic)}</span></div>
+        <b class="bd-name">${this.esc(b.name)}</b>
+        <span class="bd-state">${b.got ? '✓ Earned' : '🔒 Locked'}</span>
+      </div>`).join('')}</div>`;
   },
   dayPicker(days, sel, act) {
     return `<div class="days">${days.map(d => `<button class="day ${d.state} ${d.makeup ? 'mk' : ''} ${d.n === sel ? 'sel' : ''} ${d.today ? 'today' : ''} ${d.future ? 'lock' : ''}" data-act="${act}" data-n="${d.n}" ${d.future ? 'disabled' : ''}><b>${d.n}</b><span>${d.makeup && d.label === 'Not submitted' ? 'Make-up' : d.label}</span></button>`).join('')}</div>`;
@@ -282,13 +297,50 @@ SPES.View = {
   leaderboard(rows, batches, current, canPick, me, showJournal = false) {
     const scoreOf = r => showJournal ? (r.points + (r.journalPoints || 0)) : r.points;
     const sorted = rows.slice().sort((a, b) => scoreOf(b) - scoreOf(a));
-    const top = [sorted[1], sorted[0], sorted[2]], cls = ['p2', 'p1', 'p3'], medal = ['🥈', '🥇', '🥉'], rank = [2, 1, 3];
-    return `<h1>Leaderboard</h1>
-      ${canPick ? `<label>Batch</label><select data-act="board">${batches.map(b => `<option value="${b.code}" ${b.code === current ? 'selected' : ''}>${this.esc(b.name)} (${b.code})</option>`).join('')}</select>` : `<p class="muted">Batch ${current}</p>`}
-      ${showJournal ? '<p class="muted">Office Head view: shows <b>Game Points</b> and <b>Journal Points</b> separately (Admin &amp; beneficiaries see Game Points only).</p>' : ''}
-      <div class="podium">${top.map((r, i) => r ? `<div class="pod ${cls[i]}"><span class="md">${medal[i]}</span><b>${this.esc(r.name)}</b><small>${scoreOf(r)} pts${showJournal ? ` (${r.points}G + ${r.journalPoints || 0}J)` : ''}</small><div class="blk">${rank[i]}</div></div>` : '<div class="pod"></div>').join('')}</div>
-      ${showJournal ? `<div class="card"><div class="tablewrap"><table class="stack"><tr><th>Rank</th><th>Beneficiary</th><th>Rooms</th><th>Game Points</th><th>Journal Points</th><th>Combined Total</th></tr>${sorted.map((r, i) => `<tr><td data-label="Rank">#${i + 1}</td><td data-label="Beneficiary"><b>${this.esc(r.name)}</b></td><td data-label="Rooms">${r.rooms}/20</td><td data-label="Game Points">${r.points} pts</td><td data-label="Journal Points"><span class="tag ${(r.journalPoints || 0) > 0 ? 'gold' : ''}">${r.journalPoints || 0} pts</span></td><td data-label="Combined Total"><b>${scoreOf(r)} pts</b></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No beneficiaries yet.</td></tr>'}</table></div></div>`
-      : `<div class="card">${sorted.slice(3).map((r, i) => `<div class="act ${r.name === me ? 'me2' : ''}"><span>${i + 4}. ${this.esc(r.name)}</span><span>${r.rooms}/20 rooms · <b>${r.points} pts</b></span></div>`).join('') || '<p class="muted">Other beneficiaries will appear here.</p>'}</div>`}`;
+    const top = [sorted[1], sorted[0], sorted[2]], cls = ['p2', 'p1', 'p3'], medal = ['🥈', '👑', '🥉'], rank = [2, 1, 3];
+    const avOf = r => r && r.user && this.av ? this.av(r.user) : `<span class="av">${this.esc(((r && r.name) || '?')[0].toUpperCase())}</span>`;
+    const badgeChips = (r, max = 2) => {
+      const bs = (r && r.badges) || [];
+      if (!bs.length) return '<span class="lb-bchip none">No badges yet</span>';
+      const head = bs.slice(0, max).map(b => `<span class="lb-bchip">🏅 ${this.esc(b.name)}</span>`).join('');
+      const more = bs.length > max ? `<span class="lb-bchip more">+${bs.length - max}</span>` : '';
+      return head + more;
+    };
+    return `<div class="ch">
+        <div><h1 style="margin:0">Leaderboard</h1><p class="muted" style="margin:.15rem 0 0">${canPick ? 'Top performing SPES beneficiaries by batch' : `Batch <b>${this.esc(current || '')}</b> rankings`}</p></div>
+        ${canPick ? `<select data-act="board" style="width:auto;min-width:190px;margin:0">${batches.map(b => `<option value="${b.code}" ${b.code === current ? 'selected' : ''}>${this.esc(b.name)} (${b.code})</option>`).join('')}</select>` : ''}
+      </div>
+      ${showJournal ? '<p class="muted" style="margin:.3rem 0 .7rem">Office Head view: shows <b>Game Points</b> and <b>Journal Points</b> separately.</p>' : ''}
+
+      <div class="lb-podium">${top.map((r, i) => r ? `<div class="card lb-pod ${cls[i]} ${r.name === me ? 'is-me' : ''}">
+        <span class="lb-crown">${medal[i]}</span>
+        <div class="lb-av-ring">${avOf(r)}<em class="lb-rk">#${rank[i]}</em></div>
+        <b class="lb-name">${this.esc(r.name)}</b>
+        <div class="lb-pts">${scoreOf(r)} <span>pts</span></div>
+        ${showJournal ? `<small class="muted">${r.points}G + ${r.journalPoints || 0}J</small>` : `<small class="muted">${r.rooms}/20 rooms</small>`}
+        <div class="lb-badges">${badgeChips(r, 2)}</div>
+      </div>` : '<div class="lb-pod empty"></div>').join('')}</div>
+
+      ${showJournal
+        ? `<div class="card"><div class="tablewrap"><table class="stack"><tr><th>Rank</th><th>Beneficiary</th><th>Badges</th><th>Rooms</th><th>Game Pts</th><th>Journal Pts</th><th>Total</th></tr>
+            ${sorted.map((r, i) => `<tr class="${r.name === me ? 'me2' : ''}">
+              <td data-label="Rank"><b>#${i + 1}</b></td>
+              <td data-label="Beneficiary"><div class="sd-who">${avOf(r)}<b>${this.esc(r.name)}</b></div></td>
+              <td data-label="Badges"><div class="lb-badges inline">${badgeChips(r, 2)}</div></td>
+              <td data-label="Rooms">${r.rooms}/20</td>
+              <td data-label="Game Pts">${r.points} pts</td>
+              <td data-label="Journal Pts"><span class="tag ${(r.journalPoints || 0) > 0 ? 'gold' : ''}">${r.journalPoints || 0} pts</span></td>
+              <td data-label="Total"><b>${scoreOf(r)} pts</b></td>
+            </tr>`).join('') || '<tr><td colspan="7" class="muted">No beneficiaries yet.</td></tr>'}</table></div></div>`
+        : `<div class="lb-list">${sorted.slice(3).map((r, i) => `<div class="card lb-row ${r.name === me ? 'is-me' : ''}">
+            <span class="lb-num">#${i + 4}</span>
+            ${avOf(r)}
+            <div class="lb-rinfo">
+              <b>${this.esc(r.name)} ${r.name === me ? '<span class="tag gold" style="font-size:.66rem">You</span>' : ''}</b>
+              <div class="lb-badges inline">${badgeChips(r, 3)}</div>
+            </div>
+            <div class="lb-rscore"><b>${r.points} pts</b><small class="muted">${r.rooms}/20 rooms</small></div>
+          </div>`).join('') || '<div class="card"><p class="muted" style="margin:0">Other ranked beneficiaries will appear here.</p></div>'}</div>`}`;
   },
 
   review(rows, m, excuses = []) {

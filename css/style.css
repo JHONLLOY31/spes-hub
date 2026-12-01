@@ -1851,3 +1851,204 @@ html[data-theme="dark"] .stat.hl span,
 html[data-theme="dark"] .stat.hl b,
 html[data-theme="dark"] .btn:not(.alt):not(.bad){color:#0f172a!important}
 html[data-theme="dark"] .btn.bad{color:#ffffff!important}
+
+/* ==========================================================================
+   Pure Black Sidebar + App-Wide Modern Glassmorphism + Leaderboard & Badges
+   ========================================================================== */
+:root{
+  --side-bg:linear-gradient(180deg,#050507 0%,#0d0d11 100%);
+}
+.side{
+  background:linear-gradient(180deg,#050507 0%,#0d0d11 100%)!important;
+  border-right:1px solid rgba(255,255,255,.08)!important;
+}
+.side .nav-sec{color:#71717a}
+.side nav button{color:#d4d4d8}
+.side nav button:hover{background:rgba(255,255,255,.09)!important;color:#fff}
+
+/* Ambient Glassmorphism Background Canvas (Light & Dark) */
+html:not([data-theme="dark"]) body,
+html:not([data-theme="dark"]) .layout{
+  background:
+    radial-gradient(circle at 12% 10%,rgba(250,204,21,.16),transparent 42%),
+    radial-gradient(circle at 88% 18%,rgba(56,189,248,.12),transparent 40%),
+    radial-gradient(circle at 75% 88%,rgba(245,158,11,.12),transparent 42%),
+    #f3f5fa!important;
+  background-attachment:fixed;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .layout{
+  background:
+    radial-gradient(circle at 15% 12%,rgba(250,204,21,.12),transparent 38%),
+    radial-gradient(circle at 85% 20%,rgba(56,189,248,.1),transparent 38%),
+    radial-gradient(circle at 60% 90%,rgba(245,158,11,.09),transparent 40%),
+    #07090f!important;
+  background-attachment:fixed;
+}
+
+/* App-Wide Frosted Glass Surfaces */
+html:not([data-theme="dark"]) .card,
+html:not([data-theme="dark"]) .glass-card,
+html:not([data-theme="dark"]) .stat,
+html:not([data-theme="dark"]) .mbox,
+html:not([data-theme="dark"]) .nswipe-card,
+html:not([data-theme="dark"]) .day:not(.full),
+html:not([data-theme="dark"]) .cd{
+  background:rgba(255,255,255,.72)!important;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.85)!important;
+  box-shadow:0 8px 28px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.9)!important;
+}
+html:not([data-theme="dark"]) .topbar{
+  background:rgba(255,255,255,.72)!important;
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(255,255,255,.85)!important;
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .glass-card,
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .mbox,
+html[data-theme="dark"] .nswipe-card{
+  background:linear-gradient(145deg,rgba(22,26,38,.72),rgba(12,15,24,.78))!important;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.1)!important;
+  box-shadow:0 12px 32px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+html[data-theme="dark"] .topbar{
+  background:rgba(10,12,18,.74)!important;
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(255,255,255,.08)!important;
+}
+
+/* ==== Modern Eye-Catching Leaderboard (Avatars + Badges + Glowing Podium) ==== */
+.lb-podium{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:.85rem;
+  align-items:end;
+  margin:.9rem 0 1.1rem;
+}
+.lb-pod{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  padding:1.25rem .85rem 1rem!important;
+  margin:0!important;
+  overflow:visible;
+  transition:transform .22s var(--ease),box-shadow .22s;
+}
+.lb-pod.empty{display:none}
+.lb-pod:hover{transform:translateY(-4px)}
+.lb-pod.p1{
+  order:0;
+  padding-top:1.55rem!important;
+  border-color:rgba(250,204,21,.7)!important;
+  box-shadow:0 14px 36px rgba(250,204,21,.22),inset 0 1px 0 rgba(255,255,255,.3)!important;
+}
+.lb-pod.p2{border-color:rgba(148,163,184,.55)!important}
+.lb-pod.p3{border-color:rgba(217,119,6,.5)!important}
+.lb-crown{font-size:1.75rem;line-height:1;margin-bottom:.35rem;filter:drop-shadow(0 4px 8px rgba(0,0,0,.22))}
+.lb-pod.p1 .lb-crown{font-size:2.1rem}
+.lb-av-ring{
+  position:relative;
+  padding:4px;
+  border-radius:999px;
+  margin-bottom:.55rem;
+  background:linear-gradient(135deg,#cbd5e1,#64748b);
+}
+.lb-pod.p1 .lb-av-ring{background:linear-gradient(135deg,#fef08a,#facc15,#d97706);box-shadow:0 0 22px rgba(250,204,21,.45)}
+.lb-pod.p3 .lb-av-ring{background:linear-gradient(135deg,#fdba74,#b45309)}
+.lb-av-ring .av{width:62px;height:62px;font-size:1.45rem;border:2px solid var(--surface)}
+.lb-pod.p1 .lb-av-ring .av{width:76px;height:76px;font-size:1.75rem}
+.lb-rk{
+  position:absolute;bottom:-4px;right:-4px;
+  background:#111;color:#facc15;
+  font-style:normal;font-size:.7rem;font-weight:800;
+  padding:.14rem .42rem;border-radius:999px;
+  border:2px solid #facc15;
+}
+.lb-name{font-size:.98rem;font-weight:800;margin-bottom:.2rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-pts{
+  display:inline-flex;align-items:baseline;gap:.2rem;
+  background:linear-gradient(90deg,#facc15,#f59e0b);
+  color:#0f172a;
+  font-size:1.15rem;font-weight:900;
+  padding:.18rem .75rem;border-radius:999px;
+  margin:.2rem 0 .35rem;
+  box-shadow:0 4px 12px rgba(245,158,11,.28);
+}
+.lb-pts span{font-size:.72rem;font-weight:700}
+.lb-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem;margin-top:.45rem}
+.lb-badges.inline{justify-content:flex-start;margin-top:.2rem}
+.lb-bchip{
+  display:inline-flex;align-items:center;gap:.2rem;
+  font-size:.68rem;font-weight:700;
+  padding:.14rem .48rem;border-radius:999px;
+  background:rgba(250,204,21,.16);
+  border:1px solid rgba(250,204,21,.4);
+  color:inherit;
+}
+.lb-bchip.none{opacity:.55;background:rgba(148,163,184,.14);border-color:transparent}
+.lb-bchip.more{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4)}
+.lb-list{display:flex;flex-direction:column;gap:.55rem}
+.lb-row{display:flex;align-items:center;gap:.75rem;margin:0!important;padding:.75rem .95rem!important}
+.lb-row.is-me,.lb-pod.is-me{outline:2px solid #facc15;outline-offset:1px}
+.lb-num{font-size:.95rem;font-weight:900;min-width:34px;color:var(--mute)}
+.lb-rinfo{flex:1;min-width:0}
+.lb-rinfo b{display:block;font-size:.92rem}
+.lb-rscore{text-align:right;flex:none}
+.lb-rscore b{display:block;font-size:1rem;font-weight:800;color:#d97706}
+html[data-theme="dark"] .lb-rscore b{color:#facc15}
+
+/* ==== Modern Achievement Badges UI ==== */
+.bd-prog-card{margin:.7rem 0 .9rem!important}
+.bd-prog-bar{height:10px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden}
+.bd-prog-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#facc15,#f59e0b);transition:width .5s var(--ease)}
+.bd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:.8rem}
+.bd-card{
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  padding:1.1rem .75rem .9rem!important;margin:0!important;gap:.45rem;
+  transition:transform .22s var(--ease),box-shadow .22s,border-color .22s;
+}
+.bd-card.got:hover{transform:translateY(-4px);border-color:#facc15!important}
+.bd-medallion{
+  width:62px;height:62px;border-radius:20px;
+  display:grid;place-items:center;
+  position:relative;
+  background:linear-gradient(135deg,#facc15,#f59e0b);
+  color:#0f172a;
+  box-shadow:0 10px 22px rgba(245,158,11,.32),inset 0 2px 3px rgba(255,255,255,.55);
+}
+.bd-card.t-ok .bd-medallion{background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;box-shadow:0 10px 22px rgba(22,163,74,.3)}
+.bd-card.t-sky .bd-medallion{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#fff;box-shadow:0 10px 22px rgba(2,132,199,.3)}
+.bd-card.t-amber .bd-medallion{background:linear-gradient(135deg,#fb923c,#ea580c);color:#fff;box-shadow:0 10px 22px rgba(234,88,12,.3)}
+.bd-medallion svg.ic{width:28px;height:28px}
+.bd-name{font-size:.86rem;font-weight:800;line-height:1.25}
+.bd-state{font-size:.7rem;font-weight:700;padding:.14rem .55rem;border-radius:999px;background:rgba(34,197,94,.16);color:#15803d}
+html[data-theme="dark"] .bd-state{color:#86efac}
+.bd-card.off{opacity:.52;filter:grayscale(.75)}
+.bd-card.off .bd-medallion{background:rgba(148,163,184,.22);color:var(--mute);box-shadow:none}
+.bd-card.off .bd-state{background:rgba(148,163,184,.16);color:var(--mute)}
+
+/* Compact Dashboard Badges */
+.badges.sm{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45rem}
+.bd-chip{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.2rem;padding:.4rem .2rem;border-radius:12px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.25)}
+.bd-chip span{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#facc15,#f59e0b);color:#0f172a}
+.bd-chip.t-ok span{background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff}
+.bd-chip.t-sky span{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#fff}
+.bd-chip span svg.ic{width:17px;height:17px}
+.bd-chip small{font-size:.6rem;font-weight:700;line-height:1.15}
+.bd-chip.off{opacity:.42;filter:grayscale(.85);background:rgba(148,163,184,.08);border-color:transparent}
+.bd-chip.off span{background:rgba(148,163,184,.24);color:var(--mute)}
+
+@media(max-width:720px){
+  .lb-podium{grid-template-columns:1fr;gap:.65rem}
+  .lb-pod.p1{order:-1}
+  .bd-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+}

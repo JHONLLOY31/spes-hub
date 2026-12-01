@@ -1493,16 +1493,17 @@ SPES.App = {
     });
   },
   selDay(key, u) { return this.s[key] || this.ctx(u).idx || 1; },
-  badgeList(u) {
+  badgeList(u, skipLeader = false) {
     const G = SPES.GameModel, A = SPES.AttendanceModel, rooms = G.completed(u.id), pts = G.total(u.id), perDay = {};
     A.forUser(u.id).filter(a => a.status === 'approved').forEach(a => perDay[a.date] = (perDay[a.date] || 0) + 1);
-    const days = Object.keys(perDay).length, jn = SPES.JournalModel.forUser(u.id).filter(j => j.status === 'submitted').length, top = G.leaderboard(u.batch)[0] || {};
+    const days = Object.keys(perDay).length, jn = SPES.JournalModel.forUser(u.id).filter(j => j.status === 'submitted').length;
+    const top = skipLeader ? {} : (G.leaderboard(u.batch, false)[0] || {});
     const perfect = Object.values(G.userProgress(u.id)).some(r => r.done && r.wrong === 0);
     return [
       ['First Room', 'games', rooms >= 1], ['5 Rooms', 'games', rooms >= 5], ['10 Rooms', 'games', rooms >= 10], ['15 Rooms', 'games', rooms >= 15], ['All 20 Rooms', 'badges', rooms >= 20],
       ['Perfect Room', 'review', perfect], ['500 Points', 'board', pts >= 500], ['1000 Points', 'board', pts >= 1000], ['First Check-in', 'attendance', days >= 1], ['Perfect Day', 'attendance', Object.values(perDay).some(c => c >= 4)],
       ['5 Days Present', 'attendance', days >= 5], ['10 Days Present', 'attendance', days >= 10], ['20 Days Present', 'attendance', days >= 20], ['First Journal', 'journal', jn >= 1], ['5 Journals', 'journal', jn >= 5],
-      ['10 Journals', 'journal', jn >= 10], ['20 Journals', 'journal', jn >= 20], ['Point Starter', 'board', pts >= 100], ['Quiz Master', 'games', pts >= 300], ['Batch Leader', 'admin', top.name === u.name && pts > 0]
+      ['10 Journals', 'journal', jn >= 10], ['20 Journals', 'journal', jn >= 20], ['Point Starter', 'board', pts >= 100], ['Quiz Master', 'games', pts >= 300], ['Batch Leader', 'admin', !skipLeader && top.name === u.name && pts > 0]
     ].map(([name, ic, got]) => ({ name, ic, got }));
   },
 
@@ -1659,7 +1660,7 @@ SPES.App = {
     if (tab === 'announce') return V.announce(SPES.BatchModel.all(), SPES.DB.get('ann', []), s.m);
     if (tab === 'feedback') return V.feedbackList(SPES.FeedbackModel.all(), SPES.DB.get('bugs', []));
     if (tab === 'notifs') { const html = V.notifs(N.for(u), u.seen, true, s.notifMenuId); N.markSeen(u); return html; }
-    if (tab === 'badges') return `<h1>Badges & achievements</h1><div class="card">${V.badges(this.badgeList(u))}</div>`;
+    if (tab === 'badges') return V.badges(this.badgeList(u), false);
     if (tab === 'profile') {
       const st = u.role === 'beneficiary' ? [['Total points', G.total(u.id)], ['Rooms completed', G.completed(u.id) + ' / 20'], ['Batch', u.batch]] : [['Role', u.role === 'admin' ? 'Administrator' : 'Office Head'], ['Username', u.username]];
       return V.profile(u, st, s.m);

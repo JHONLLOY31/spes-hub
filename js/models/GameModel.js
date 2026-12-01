@@ -58,14 +58,20 @@ SPES.GameModel = {
   },
   completed(id) { return Object.values(this.userProgress(id)).filter(r => r.done).length; },
   hasCertificate(id) { return this.completed(id) === this.TITLES.length; },
-  leaderboard(batch) {
-    return SPES.UserModel.all().filter(u => u.role === 'beneficiary' && u.batch === batch && u.status !== 'pending')
+  leaderboard(batch, withBadges = true) {
+    const rows = SPES.UserModel.all().filter(u => u.role === 'beneficiary' && u.batch === batch && u.status !== 'pending')
       .map(u => ({
+        user: u,
         name: u.name,
         points: this.total(u.id),
         journalPoints: SPES.JournalModel && SPES.JournalModel.pointsForUser ? SPES.JournalModel.pointsForUser(u.id) : 0,
-        rooms: this.completed(u.id)
+        rooms: this.completed(u.id),
+        badges: withBadges && SPES.App && SPES.App.badgeList ? SPES.App.badgeList(u, true).filter(b => b.got) : []
       })).sort((a, b) => b.points - a.points);
+    if (withBadges && rows[0] && rows[0].points > 0) {
+      rows[0].badges = [{ name: 'Batch Leader', ic: 'admin', got: true }, ...rows[0].badges];
+    }
+    return rows;
   }
 };
 
