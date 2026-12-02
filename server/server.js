@@ -1419,16 +1419,42 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
 });
 
 // ---- Spes Hub Assistant AI Chat (Gemini API when GEMINI_API_KEY is set, graceful fallback otherwise) ----
-route('GET', '/api/ai/status', 'any', async () => {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  return [200, { configured: !!apiKey, model }];
+function getGeminiKey() {
+  const raw = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GEMINI_KEY || '';
+  return String(raw).trim().replace(/^["']|["']$/g, '').trim();
+}
+
+route('GET', '/api/ai/status', null, async ({ url }) => {
+  const apiKey = getGeminiKey();
+  const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  if (!apiKey) return [200, { configured: false, ok: false, reason: 'no_key', model: primary }];
+  if (url.searchParams.get('ping') !== '1') {
+    return [200, { configured: true, keyStartsWithAIza: apiKey.startsWith('AIza'), model: primary }];
+  }
+  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'])];
+  let lastErr = '';
+  for (const model of models) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }], generationConfig: { maxOutputTokens: 16 } })
+      });
+      if (r.ok) return [200, { configured: true, ok: true, model }];
+      const bodyTxt = await r.text().catch(() => '');
+      lastErr = `${model}: HTTP ${r.status} ${bodyTxt.slice(0, 180)}`;
+      if (r.status === 401 || r.status === 403) break;
+    } catch (e) {
+      lastErr = `${model}: ${e && e.message}`;
+    }
+  }
+  return [200, { configured: true, ok: false, keyStartsWithAIza: apiKey.startsWith('AIza'), error: lastErr }];
 });
 
 route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
   const message = str(body.message, 800);
   if (!message) fail(400, 'Please type a message.');
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const apiKey = getGeminiKey();
   if (!apiKey) return [200, { ok: true, mode: 'local', reply: null, reason: 'no_key' }];
 
   const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
