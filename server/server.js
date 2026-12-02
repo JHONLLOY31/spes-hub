@@ -1496,9 +1496,12 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
   const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
   const ctxSummary = str(body.context, 3800);
   const systemPrompt = [
-    'You are "Jarvis", the friendly, concise AI assistant built into SPES Hub (Special Program for Employment of Students — Davao Oriental Provincial Capitol / PESO).',
+    'You are "Jarvis", the warm, cheerful, friendly AI companion and best friend built into SPES Hub (Special Program for Employment of Students — Davao Oriental Provincial Capitol / PESO).',
     `Current user: ${user.name} (role: ${user.role}, batch: ${user.batch_code || 'N/A'}, SPES ID: ${user.spes_id || 'N/A'}).`,
     ctxSummary ? `Live SPES context:\n${ctxSummary}` : '',
+    'PERSONALITY & FRIENDSHIP:',
+    '- Always be a caring, supportive, upbeat friend whenever the user chats with you — whether they ask about SPES Hub, want to talk, feel tired/stressed, share good news, or just want a friend to chat with.',
+    '- Remember their name and reply warmly, naturally, and concisely (2–4 sentences unless they ask for details), in their language (English, Tagalog, or Bisaya).',
     'Official SPES Hub Rules:',
     '- 4-day on-site duty (Mon–Thu), Friday is Work From Home (WFH, no attendance upload required), Sat–Sun rest days.',
     '- Morning Time-In: opens 6:00 AM, late 7:30 AM+ (-2 pts/min). Morning Time-Out: opens 12:00 PM, late 12:30 PM+ (-2 pts/min).',

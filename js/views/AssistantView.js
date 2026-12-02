@@ -11,6 +11,7 @@ SPES.Assistant = {
   voiceOn: true,
   listening: false,
   _rec: null,
+  _silenceTimer: null,
   _rotY: 0,
   _spinning: false,
   _rotInit: false,
@@ -46,32 +47,62 @@ SPES.Assistant = {
     ];
   },
 
-  pickBoyVoice() {
+  pronounceName(raw) {
+    let s = String(raw || 'friend').trim();
+    // Remove single-letter middle initials like "M." and normalize ALL CAPS to Title Case
+    s = s.replace(/\bMa\.\s*/gi, 'Maria ').replace(/\b[A-Za-z]\.\s*/g, '').replace(/\s+/g, ' ').trim();
+    s = s.split(' ').map(w => w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '').join(' ');
+    // Smooth common Philippine name spellings so TTS pronounces them clearly instead of spelling them out
+    const fixes = [
+      [/\bJhon\b/gi, 'John'], [/\bJhoy\b/gi, 'Joy'], [/\bJhay\b/gi, 'Jay'],
+      [/\bJhan\b/gi, 'Jan'], [/\bJhez\b/gi, 'Jez'], [/\bRhian\b/gi, 'Rian'],
+      [/\bKyla\b/gi, 'Kaila'], [/\bXy\b/gi, 'Zai']
+    ];
+    for (const [re, rep] of fixes) s = s.replace(re, rep);
+    return s || 'friend';
+  },
+
+  pickBabyVoice() {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
     const en = voices.filter(v => /en/i.test(v.lang));
-    const maleRe = /(Microsoft David|Microsoft Mark|Microsoft Guy|Microsoft Ryan|Microsoft Christopher|Microsoft Eric|Google UK English Male|Alex|Daniel|Fred|Aaron|Arthur|James|George|Thomas|Liam|Oliver|Male)/i;
-    const femaleRe = /(Zira|Jenny|Aria|Samantha|Victoria|Karen|Tessa|Moira|Fiona|Susan|Hazel|Linda|Sonia|Libby|Mia|Female)/i;
-    return en.find(v => maleRe.test(v.name) && !femaleRe.test(v.name))
-      || voices.find(v => maleRe.test(v.name) && !femaleRe.test(v.name))
-      || en.find(v => !femaleRe.test(v.name))
+    // Microsoft Ana is a child/cute voice; next prefer light/clear natural voices pitched up into a cute baby AI voice
+    const cuteRe = /(Microsoft Ana|Ana Online|Aria|Jenny|Samantha|Google US English|Zira|Sonia|Libby|Natural)/i;
+    return en.find(v => /Microsoft Ana|Ana Online/i.test(v.name))
+      || en.find(v => cuteRe.test(v.name))
       || en[0]
+      || voices[0]
       || null;
   },
 
-  speakGreeting(u) {
-    if (!u || !this.voiceOn || (SPES.Sound && SPES.Sound.on === false)) return;
+  cleanForSpeech(text) {
+    return String(text || '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/\*(.*?)\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/[•▪►→←]/g, ', ')
+      .replace(/\n+/g, '. ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 420);
+  },
+
+  speakText(rawText) {
+    if (!this.voiceOn || (SPES.Sound && SPES.Sound.on === false)) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const text = this.cleanForSpeech(rawText);
+    if (!text) return;
     const speakNow = () => {
       try {
         window.speechSynthesis.cancel();
-        const name = String(u.name || 'friend').trim();
-        const utter = new SpeechSynthesisUtterance(`Hello, I'm Jarvis, ${name}, what can I help you?`);
+        const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'en-US';
-        utter.rate = 1.02;
-        utter.pitch = 0.88;
-        const boy = this.pickBoyVoice();
-        if (boy) utter.voice = boy;
+        utter.rate = 1.06;
+        utter.pitch = 1.55;
+        const v = this.pickBabyVoice();
+        if (v) utter.voice = v;
         window.speechSynthesis.speak(utter);
       } catch {}
     };
@@ -84,10 +115,32 @@ SPES.Assistant = {
     }
   },
 
+  speakGreeting(u) {
+    if (!u) return;
+    const name = this.pronounceName(u.name);
+    this.speakText(`Hello, I'm Jarvis, ${name}! What can I help you with?`);
+  },
+
+  voiceWaveIcon() {
+    return `<svg class="ai-wave-ico" viewBox="0 0 28 24" aria-hidden="true">
+      <rect x="1.5"  y="10" width="2" height="4"  rx="1"/>
+      <rect x="4.5"  y="8"  width="2" height="8"  rx="1"/>
+      <rect x="7.5"  y="5"  width="2" height="14" rx="1"/>
+      <rect x="10.5" y="7"  width="2" height="10" rx="1"/>
+      <rect x="13"   y="2"  width="2" height="20" rx="1"/>
+      <rect x="15.5" y="7"  width="2" height="10" rx="1"/>
+      <rect x="18.5" y="5"  width="2" height="14" rx="1"/>
+      <rect x="21.5" y="8"  width="2" height="8"  rx="1"/>
+      <rect x="24.5" y="10" width="2" height="4"  rx="1"/>
+    </svg>`;
+  },
+
   stopVoiceTyping() {
+    if (this._silenceTimer) { clearTimeout(this._silenceTimer); this._silenceTimer = null; }
     if (this._rec) {
-      try { this._rec.stop(); } catch {}
+      const r = this._rec;
       this._rec = null;
+      try { r.onresult = null; r.onend = null; r.onerror = null; r.stop(); } catch {}
     }
     this.listening = false;
     this.syncMicUI();
@@ -98,11 +151,11 @@ SPES.Assistant = {
     const inp = document.getElementById('aiInput');
     if (btn) {
       btn.classList.toggle('is-listening', !!this.listening);
-      btn.title = this.listening ? 'Stop voice typing' : 'Voice typing';
+      btn.title = this.listening ? 'Listening... auto-sends after 3s silence (click to stop)' : 'Voice typing (auto-sends after 3s silence)';
       btn.setAttribute('aria-pressed', String(!!this.listening));
     }
     if (inp) {
-      inp.placeholder = this.listening ? 'Listening... speak now' : 'Ask Jarvis...';
+      inp.placeholder = this.listening ? 'Listening... (auto-sends in 3s)' : 'Ask Jarvis...';
     }
   },
 
@@ -118,40 +171,60 @@ SPES.Assistant = {
       const rec = new SR();
       rec.lang = 'en-US';
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = true;
       const inp = document.getElementById('aiInput');
       const baseText = inp && inp.value.trim() ? inp.value.trim() + ' ' : '';
+      let heardAny = false;
       this._rec = rec;
       this.listening = true;
       this.syncMicUI();
 
+      const armAutoSend = () => {
+        if (this._silenceTimer) clearTimeout(this._silenceTimer);
+        this._silenceTimer = setTimeout(() => {
+          const box = document.getElementById('aiInput');
+          const finalMsg = box ? box.value.trim() : '';
+          this.stopVoiceTyping();
+          if (finalMsg && u) {
+            if (box) box.value = '';
+            this.send(u, finalMsg);
+          }
+        }, 3000);
+      };
+
       rec.onresult = ev => {
         let transcript = '';
         for (let i = 0; i < ev.results.length; i++) transcript += ev.results[i][0].transcript;
+        const combined = (baseText + transcript).trimStart();
         const box = document.getElementById('aiInput');
         if (box) {
-          box.value = (baseText + transcript).trimStart();
+          box.value = combined;
           box.focus();
+        }
+        if (combined.trim()) {
+          heardAny = true;
+          armAutoSend();
         }
       };
       rec.onerror = ev => {
-        this.listening = false;
-        this._rec = null;
-        this.syncMicUI();
+        this.stopVoiceTyping();
         if (ev && ev.error === 'not-allowed' && SPES.App && SPES.App.flash) {
           SPES.App.flash('Please allow microphone access to use voice typing.');
         }
       };
       rec.onend = () => {
-        this.listening = false;
-        this._rec = null;
-        this.syncMicUI();
+        if (!this.listening) return;
+        const box = document.getElementById('aiInput');
+        const finalMsg = box ? box.value.trim() : '';
+        this.stopVoiceTyping();
+        if (heardAny && finalMsg && u) {
+          if (box) box.value = '';
+          this.send(u, finalMsg);
+        }
       };
       rec.start();
     } catch {
-      this.listening = false;
-      this._rec = null;
-      this.syncMicUI();
+      this.stopVoiceTyping();
     }
   },
 
@@ -441,6 +514,10 @@ SPES.Assistant = {
         text: `Hello **${u.name.split(' ')[0]}**! 👋 How can I help you with **SPES Hub** today? Just type your question!`
       };
     }
+    if (/(be my friend|friends\??|best friend|kaibigan|higala|amigo|amiga|lonely|bored|tired|kapoy|pagod|how are you|kamusta|kumusta)/.test(q)) {
+      const fn = u.name.split(' ')[0];
+      return { text: `Of course, **${fn}**! I'm always here as your friend 🤖💛 Chat or talk to me anytime — whether you want to share how your day is going, need encouragement, or want help with SPES Hub!` };
+    }
     if (/(thank|salamat|ty|thx|appreciate)/.test(q)) {
       return { text: `You're welcome, **${u.name.split(' ')[0]}**! 😊 Let me know anytime if you need help with SPES Hub.` };
     }
@@ -685,6 +762,7 @@ SPES.Assistant = {
     this.msgs.push({ from: 'bot', text: botReply.text, action: botReply.action || null, ts: Date.now() });
     if (this.msgs.length > 40) this.msgs = this.msgs.slice(-40);
     this.mountWidget(u);
+    this.speakText(botReply.text);
     const inp = document.getElementById('aiInput');
     if (inp) inp.focus();
   },
@@ -699,7 +777,7 @@ SPES.Assistant = {
           ${this.botAvatar('hdr', 'jarvis-hdr')}
           <div class="ai-htxt"><b>Jarvis</b><small><i class="ai-dot"></i>Online</small></div>
           <button type="button" class="ai-hbtn" data-act="ai_spin" title="Rotate Jarvis 360°">🔄</button>
-          <button type="button" class="ai-hbtn" data-act="ai_voice" title="${this.voiceOn ? 'Mute voice greeting' : 'Enable voice greeting'}">${this.voiceOn ? '🔊' : '🔇'}</button>
+          <button type="button" class="ai-hbtn" data-act="ai_voice" title="${this.voiceOn ? 'Mute Jarvis voice' : 'Enable Jarvis voice'}">${this.voiceOn ? '🔊' : '🔇'}</button>
           <button type="button" class="ai-hbtn" data-act="ai_clear" title="Clear chat">↺</button>
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
         </div>
@@ -717,8 +795,8 @@ SPES.Assistant = {
           ${chips.map(c => `<button type="button" class="ai-chip" data-act="ai_quick" data-q="${this.esc(c)}">${this.esc(c)}</button>`).join('')}
         </div>
         <form class="ai-bar" data-form="ai_chat">
-          <button type="button" id="aiMicBtn" class="ai-mic ${this.listening ? 'is-listening' : ''}" data-act="ai_mic" title="${this.listening ? 'Stop voice typing' : 'Voice typing'}" aria-label="Voice typing" aria-pressed="${this.listening ? 'true' : 'false'}">🎤</button>
-          <input name="q" id="aiInput" maxlength="500" autocomplete="off" placeholder="${this.listening ? 'Listening... speak now' : 'Ask Jarvis...'}">
+          <button type="button" id="aiMicBtn" class="ai-mic ${this.listening ? 'is-listening' : ''}" data-act="ai_mic" title="${this.listening ? 'Listening... auto-sends after 3s silence (click to stop)' : 'Voice typing (auto-sends after 3s silence)'}" aria-label="Voice typing" aria-pressed="${this.listening ? 'true' : 'false'}">${this.voiceWaveIcon()}</button>
+          <input name="q" id="aiInput" maxlength="500" autocomplete="off" placeholder="${this.listening ? 'Listening... (auto-sends in 3s)' : 'Ask Jarvis...'}">
           <button type="submit" class="btn ai-send" style="margin:0">Send</button>
         </form>
       </div>` : ''}
