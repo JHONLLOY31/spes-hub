@@ -1424,14 +1424,47 @@ function getGeminiKey() {
   return String(raw).trim().replace(/^GEMINI_API_KEY\s*=\s*/i, '').replace(/^["']|["']$/g, '').trim();
 }
 
+let _geminiModelCache = { keyHash: '', at: 0, models: [] };
+async function getGeminiModels(apiKey) {
+  const primary = (process.env.GEMINI_MODEL || '').trim();
+  const keyHash = sha(apiKey).slice(0, 12);
+  if (_geminiModelCache.keyHash === keyHash && Date.now() - _geminiModelCache.at < 600000 && _geminiModelCache.models.length) {
+    return primary ? [...new Set([primary, ..._geminiModelCache.models])] : _geminiModelCache.models;
+  }
+  const fallback = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (r.ok) {
+      const data = await r.json();
+      const list = (data && Array.isArray(data.models) ? data.models : [])
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//, ''))
+        .filter(n => n && /^gemini/i.test(n) && !/(embedding|tts|image|audio|vision|robotics|computer-use|deep-research|aqa|bisect)/i.test(n));
+      // Prefer lite/flash models first (fastest & least likely to hit 503), then others
+      const score = n => {
+        if (/flash-lite/i.test(n)) return 1;
+        if (/flash/i.test(n)) return 2;
+        if (/gemma/i.test(n)) return 4;
+        return 3;
+      };
+      list.sort((a, b) => score(a) - score(b) || b.localeCompare(a));
+      const merged = [...new Set([...list, ...fallback])].slice(0, 8);
+      if (merged.length) {
+        _geminiModelCache = { keyHash, at: Date.now(), models: merged };
+        return primary ? [...new Set([primary, ...merged])] : merged;
+      }
+    }
+  } catch {}
+  return primary ? [...new Set([primary, ...fallback])] : fallback;
+}
+
 route('GET', '/api/ai/status', null, async ({ url }) => {
   const apiKey = getGeminiKey();
-  const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  if (!apiKey) return [200, { configured: false, ok: false, reason: 'no_key', model: primary }];
+  if (!apiKey) return [200, { configured: false, ok: false, reason: 'no_key' }];
+  const models = await getGeminiModels(apiKey);
   if (url.searchParams.get('ping') !== '1') {
-    return [200, { configured: true, keyStartsWithAIza: apiKey.startsWith('AIza'), model: primary }];
+    return [200, { configured: true, models }];
   }
-  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'])];
   const attempts = [];
   let lastErr = '';
   for (const model of models) {
@@ -1451,7 +1484,7 @@ route('GET', '/api/ai/status', null, async ({ url }) => {
       lastErr = `${model}: ${e && e.message}`;
     }
   }
-  return [200, { configured: true, ok: false, keyStartsWithAIza: apiKey.startsWith('AIza'), attempts, error: lastErr }];
+  return [200, { configured: true, ok: false, models, attempts, error: lastErr }];
 });
 
 route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
@@ -1496,8 +1529,7 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
     else contents.push({ role: t.role, parts: [{ text: t.text }] });
   }
 
-  const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'])];
+  const models = await getGeminiModels(apiKey);
   let lastReason = 'api_error';
 
   for (const model of models) {
