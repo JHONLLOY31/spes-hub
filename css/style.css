@@ -2494,3 +2494,22 @@ html[data-theme="dark"] .ai-row.bot .ai-bub{background:rgba(255,255,255,.07);bor
   .ai-fab img{width:54px;height:54px}
   .ai-fab-lbl{display:none}
 }
+
+/* ==== Draggable Spes Hub Assistant Positioning ==== */
+.ai-fab{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.ai-widget.is-dragging .ai-fab{cursor:grabbing;transform:scale(1.1)}
+.ai-widget.is-dragging .ai-fab img{animation:none}
+.ai-widget.align-left{align-items:flex-start}
+.ai-widget.align-left .ai-fab-lbl{right:auto;left:calc(100% + 8px);transform:translateX(-8px)}
+.ai-widget.align-top{flex-direction:column-reverse}
+.ai-panel{position:relative}
+@media(max-width:520px){
+  .ai-widget.is-open .ai-panel{
+    position:fixed;
+    left:12px!important;
+    right:12px!important;
+    bottom:82px!important;
+    top:auto!important;
+    width:auto!important;
+  }
+}

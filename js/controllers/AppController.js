@@ -949,7 +949,19 @@ SPES.App = {
     else if (a === 'pref_motion') return this.pref('reduceMotion', d.v === '1');
     else if (a === 'pref_email_ann') return this.pref('emailAnnouncements', d.v === '1');
     else if (a === 'pref_att_rem') return this.pref('attReminders', d.v === '1');
-    else if (a === 'ai_toggle' && SPES.Assistant) { SPES.Assistant.open = !SPES.Assistant.open; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_toggle' && SPES.Assistant) {
+      if (SPES.Assistant._wasDragged) return;
+      SPES.Assistant.open = !SPES.Assistant.open;
+      SPES.Assistant.mountWidget(u);
+      if (SPES.Assistant.open) SPES.Assistant.speakGreeting(u);
+      return;
+    }
+    else if (a === 'ai_voice' && SPES.Assistant) {
+      SPES.Assistant.voiceOn = !SPES.Assistant.voiceOn;
+      if (!SPES.Assistant.voiceOn && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} }
+      SPES.Assistant.mountWidget(u);
+      return;
+    }
     else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_clear' && SPES.Assistant) { SPES.Assistant._uid = null; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_quick' && SPES.Assistant) { SPES.Assistant.send(u, d.q); return; }
