@@ -1551,9 +1551,89 @@ route('GET', '/api/ai/status', null, async ({ url }) => {
   return [200, { configured: true, ok: false, models, attempts, error: lastErr }];
 });
 
+// Server-side anti-cheat index of all 20 Learning Games questions so Jarvis never answers them.
+const GAME_STOP = new Set(['a','an','the','is','are','was','were','be','been','being','to','of','in','on','for','with','at','by','from','it','its','you','your','should','can','could','do','does','did','what','who','where','when','how','which','that','this','these','those','they','them','their','and','or','not','no','if','all','has','have','had','will','would','may','must','into','about','as','than','true','false','answer','question','please','tell','me','give','whats','help','need','want','know','one','two','only','used','also','very','most']);
+let _serverGameIdx = null;
+function getServerGameIndex() {
+  if (_serverGameIdx) return _serverGameIdx;
+  const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const toks = s => [...new Set(norm(s).split(' ').filter(w => w.length >= 3 && !GAME_STOP.has(w)))];
+  const items = [], emojiSets = [], anagrams = new Map();
+  ['OFFICE', 'JOURNAL', 'ATTENDANCE', 'SERVICE', 'DOCUMENT', 'SAFETY', 'TEAMWORK', 'PUBLIC', 'RESPECT', 'PROGRAM']
+    .forEach(w => anagrams.set([...w].sort().join(''), w));
+  const addQ = q => {
+    const em = String(q).match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu);
+    if (em && em.length >= 3) { emojiSets.push(em); return; }
+    const nq = norm(q), tk = toks(q);
+    if (nq.length >= 6 && tk.length >= 2) items.push({ nq, tk });
+  };
+  try {
+    const gm = fs.readFileSync(path.join(ROOT, 'js', 'models', 'GameModel.js'), 'utf8');
+    for (const m of gm.matchAll(/\{\s*q:\s*'([^']+)'/g)) addQ(m[1]);
+    const gd = fs.readFileSync(path.join(ROOT, 'js', 'models', 'GameData.js'), 'utf8');
+    for (const m of gd.matchAll(/`([\s\S]*?)`/g)) {
+      for (const line of m[1].split('\n')) {
+        if (!line.includes('|')) continue;
+        const q = line.split('|')[0].trim();
+        if (q) addQ(q);
+      }
+    }
+  } catch {}
+  _serverGameIdx = { items, emojiSets, anagrams };
+  return _serverGameIdx;
+}
+
+function isLearningGameQuestionServer(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return false;
+  if (/(answer\s+(to|for|of)\s+(room|game|quiz|question)|learning\s*games?\s*(answer|cheat|key|solution)|quiz\s*(answer|cheat|solution)|answer\s*key|unscramble\s+[a-z]{4,}|4\s*pics\s*1\s*word)/i.test(text)) {
+    return true;
+  }
+  const idx = getServerGameIndex();
+  const msgEm = text.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu);
+  if (msgEm && msgEm.length >= 2) {
+    for (const set of idx.emojiSets) {
+      let hit = 0;
+      for (const e of set) if (msgEm.includes(e)) hit++;
+      if (hit >= 2) return true;
+    }
+  }
+  const wordsRaw = text.toUpperCase().match(/[A-Z]{5,14}/g) || [];
+  for (const w of wordsRaw) {
+    const target = idx.anagrams.get([...w].sort().join(''));
+    if (target && w !== target) return true;
+  }
+  const norm = text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const msgSet = new Set(norm.split(' ').filter(w => w.length >= 3 && !GAME_STOP.has(w)));
+  for (const it of idx.items) {
+    if (it.nq.length >= 12 && norm.includes(it.nq)) return true;
+    let hit = 0;
+    for (const t of it.tk) {
+      if (msgSet.has(t)) hit++;
+      else {
+        for (const mw of msgSet) {
+          if (mw.length >= 4 && t.length >= 4 && (mw.startsWith(t) || t.startsWith(mw))) { hit++; break; }
+        }
+      }
+    }
+    if (it.tk.length === 2 && hit === 2) return true;
+    if (it.tk.length === 3 && hit >= 2 && (hit === 3 || norm.length <= it.nq.length + 30)) return true;
+    if (it.tk.length >= 4 && hit >= Math.max(3, Math.ceil(it.tk.length * 0.6))) return true;
+  }
+  return false;
+}
+
 route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
   const message = str(body.message, 800);
   if (!message) fail(400, 'Please type a message.');
+  if (isLearningGameQuestionServer(message)) {
+    const first = String(user.name || 'friend').split(' ')[0];
+    return [200, {
+      ok: true,
+      mode: 'guard',
+      reply: `Nice try, **${first}**! 😊 I can't answer questions from the **SPES Learning Games** — you've got this! Try solving it on your own to earn your points fairly.`
+    }];
+  }
   const apiKey = getGeminiKey();
   if (!apiKey) return [200, { ok: true, mode: 'local', reply: null, reason: 'no_key' }];
 

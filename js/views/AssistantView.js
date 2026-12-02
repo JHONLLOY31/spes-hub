@@ -890,6 +890,89 @@ SPES.Assistant = {
     };
   },
 
+  _gameIndex: null,
+  _STOP: new Set(['a','an','the','is','are','was','were','be','been','being','to','of','in','on','for','with','at','by','from','it','its','you','your','should','can','could','do','does','did','what','who','where','when','how','which','that','this','these','those','they','them','their','and','or','not','no','if','all','has','have','had','will','would','may','must','into','about','as','than','true','false','answer','question','please','tell','me','give','whats','help','need','want','know','one','two','only','used','also','very','most']),
+
+  buildGameIndex() {
+    if (this._gameIndex) return this._gameIndex;
+    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const toks = s => [...new Set(norm(s).split(' ').filter(w => w.length >= 3 && !this._STOP.has(w)))];
+    const items = [];
+    const anagrams = new Map();
+    const emojiSets = [];
+    const G = SPES.GameModel;
+    if (G && G.QUESTIONS) {
+      Object.entries(G.QUESTIONS).forEach(([room, list]) => {
+        if (!Array.isArray(list)) return;
+        for (const item of list) {
+          if (!item || typeof item !== 'object') continue;
+          const q = String(item.q || '');
+          // 4 Pics 1 Word emoji questions (Room 12 / index 11)
+          const em = q.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu);
+          if (em && em.length >= 3) { emojiSets.push(em); continue; }
+          // Scramble Words (Room 17 / index 16)
+          if (Number(room) === 16 && item.ans) {
+            const w = String(item.ans).toUpperCase();
+            anagrams.set([...w].sort().join(''), w);
+            continue;
+          }
+          const nq = norm(q);
+          const tk = toks(q);
+          if (nq.length >= 6 && tk.length >= 2) {
+            items.push({ nq, tk });
+          }
+        }
+      });
+    }
+    this._gameIndex = { items, anagrams, emojiSets };
+    return this._gameIndex;
+  },
+
+  isLearningGameQuestion(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return false;
+    // 1. Direct requests for Learning Games / quiz answers or unscramble / 4 pics
+    if (/(answer\s+(to|for|of)\s+(room|game|quiz|question)|learning\s*games?\s*(answer|cheat|key|solution)|quiz\s*(answer|cheat|solution)|answer\s*key|unscramble\s+[a-z]{4,}|4\s*pics\s*1\s*word)/i.test(text)) {
+      return true;
+    }
+    const idx = this.buildGameIndex();
+    // 2. 4 Pics 1 Word emoji check
+    const msgEm = text.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu);
+    if (msgEm && msgEm.length >= 2) {
+      for (const set of idx.emojiSets) {
+        let hit = 0;
+        for (const e of set) if (msgEm.includes(e)) hit++;
+        if (hit >= 2) return true;
+      }
+    }
+    // 3. Scramble Words anagram check (matches scrambled letters, never blocks normal words like "journal")
+    const wordsRaw = text.toUpperCase().match(/[A-Z]{5,14}/g) || [];
+    for (const w of wordsRaw) {
+      const sig = [...w].sort().join('');
+      const target = idx.anagrams.get(sig);
+      if (target && w !== target) return true;
+    }
+    // 4. Exact & fuzzy match against all 20 Learning Games questions
+    const norm = text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const msgSet = new Set(norm.split(' ').filter(w => w.length >= 3 && !this._STOP.has(w)));
+    for (const it of idx.items) {
+      if (it.nq.length >= 12 && norm.includes(it.nq)) return true;
+      let hit = 0;
+      for (const t of it.tk) {
+        if (msgSet.has(t)) hit++;
+        else {
+          for (const mw of msgSet) {
+            if (mw.length >= 4 && t.length >= 4 && (mw.startsWith(t) || t.startsWith(mw))) { hit++; break; }
+          }
+        }
+      }
+      if (it.tk.length === 2 && hit === 2) return true;
+      if (it.tk.length === 3 && hit >= 2 && (hit === 3 || norm.length <= it.nq.length + 30)) return true;
+      if (it.tk.length >= 4 && hit >= Math.max(3, Math.ceil(it.tk.length * 0.6))) return true;
+    }
+    return false;
+  },
+
   async send(u, text) {
     this.unlockVoice();
     this.stopVoiceTyping();
@@ -903,28 +986,35 @@ SPES.Assistant = {
 
     const minDelay = new Promise(ok => setTimeout(ok, 2000));
     let botReply = null;
-    try {
-      const [r] = await Promise.all([
-        SPES.API.post('/api/ai/chat', {
-          message: clean,
-          history,
-          context: this.buildContext(u)
-        }),
-        minDelay
-      ]);
-      if (r && r.ok && r.data) {
-        this._mode = r.data.mode || 'local';
-        this._lastReason = r.data.reason || null;
-        if (r.data.reply) {
-          botReply = { text: r.data.reply, action: null };
-        }
-      }
-    } catch {
+    if (this.isLearningGameQuestion(clean)) {
       await minDelay;
-    }
+      botReply = {
+        text: `Nice try, **${u.name.split(' ')[0]}**! 😊 I can't answer questions from the **SPES Learning Games** — you've got this! Try solving it on your own to earn your points fairly.`
+      };
+    } else {
+      try {
+        const [r] = await Promise.all([
+          SPES.API.post('/api/ai/chat', {
+            message: clean,
+            history,
+            context: this.buildContext(u)
+          }),
+          minDelay
+        ]);
+        if (r && r.ok && r.data) {
+          this._mode = r.data.mode || 'local';
+          this._lastReason = r.data.reason || null;
+          if (r.data.reply) {
+            botReply = { text: r.data.reply, action: null };
+          }
+        }
+      } catch {
+        await minDelay;
+      }
 
-    if (!botReply) {
-      botReply = this.reply(u, clean);
+      if (!botReply) {
+        botReply = this.reply(u, clean);
+      }
     }
 
     this.typing = false;
