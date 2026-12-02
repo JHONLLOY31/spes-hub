@@ -1451,6 +1451,9 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
 route('GET', '/api/ai/tts', 'any', async ({ url, res }) => {
   const raw = str(url.searchParams.get('text') || '', 450);
   if (!raw) fail(400, 'Missing text.');
+  const ALLOWED_TL = new Set(['en', 'en-US', 'en-GB', 'en-AU', 'tl']);
+  const tlParam = str(url.searchParams.get('tl') || 'en', 10);
+  const tl = ALLOWED_TL.has(tlParam) ? tlParam : 'en';
   // Split cleanly into <=165-char chunks at punctuation/spaces
   const chunks = [];
   let rem = raw;
@@ -1465,7 +1468,7 @@ route('GET', '/api/ai/tts', 'any', async ({ url, res }) => {
   }
   const bufs = [];
   for (const part of chunks) {
-    const r = await fetch(`https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en&q=${encodeURIComponent(part)}`, {
+    const r = await fetch(`https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(part)}`, {
       headers: { 'User-Agent': 'Mozilla/5.0' }
     });
     if (!r.ok) fail(502, 'Voice synthesis temporarily unavailable.');

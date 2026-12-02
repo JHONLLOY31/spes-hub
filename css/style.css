@@ -2435,7 +2435,25 @@ html[data-theme="dark"] .ai-panel{
 .ai-htxt small{display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;color:#cbd5e1}
 .ai-dot{width:7px;height:7px;border-radius:999px;background:#22c55e;display:inline-block}
 .ai-hbtn{width:28px;height:28px;border-radius:999px;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:.86rem;font-weight:700;display:grid;place-items:center}
-.ai-hbtn:hover{background:rgba(250,204,21,.28);color:#facc15}
+.ai-hbtn:hover,.ai-hbtn.is-on{background:rgba(250,204,21,.28);color:#facc15}
+.ai-vbar{
+  flex:none;display:flex;flex-wrap:wrap;gap:.3rem;
+  padding:.42rem .6rem;
+  background:rgba(15,23,42,.05);
+  border-bottom:1px solid var(--border-soft);
+}
+html[data-theme="dark"] .ai-vbar{background:rgba(255,255,255,.04)}
+.ai-vpill{
+  border:1px solid var(--border-soft);background:rgba(255,255,255,.72);color:inherit;
+  font-size:.7rem;font-weight:700;padding:.24rem .55rem;border-radius:999px;
+  cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .15s;
+}
+html[data-theme="dark"] .ai-vpill{background:rgba(255,255,255,.08)}
+.ai-vpill:hover{border-color:#facc15;transform:translateY(-1px)}
+.ai-vpill.is-active{
+  background:linear-gradient(135deg,#facc15,#f59e0b);color:#0f172a!important;
+  border-color:#f59e0b;box-shadow:0 2px 8px rgba(245,158,11,.35);
+}
 
 .ai-msgs{
   flex:1 1 auto;min-height:0;overflow-y:auto;

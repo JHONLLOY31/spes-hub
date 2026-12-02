@@ -973,6 +973,8 @@ SPES.App = {
       return;
     }
     else if (a === 'ai_spin' && SPES.Assistant) { SPES.Assistant.spin360(); return; }
+    else if (a === 'ai_vmenu' && SPES.Assistant) { SPES.Assistant.voiceMenuOpen = !SPES.Assistant.voiceMenuOpen; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_set_voice' && SPES.Assistant) { SPES.Assistant.setVoice(d.vid, u); return; }
     else if (a === 'ai_mic' && SPES.Assistant) { SPES.Assistant.toggleVoiceTyping(u); return; }
     else if (a === 'ai_speak' && SPES.Assistant) {
       const m = SPES.Assistant.msgs[Number(d.i)];
