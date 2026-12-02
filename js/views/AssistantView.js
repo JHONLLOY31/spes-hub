@@ -54,116 +54,8 @@ SPES.Assistant = {
     } catch {}
   },
 
-  loadPos() {
-    if (this._pos) return this._pos;
-    try {
-      const saved = JSON.parse(localStorage.getItem('spes_ai_pos') || 'null');
-      if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
-        this._pos = saved;
-        return saved;
-      }
-    } catch {}
-    return null;
-  },
-
-  clampPos(x, y) {
-    const pad = 8, sz = window.innerWidth <= 520 ? 54 : 64;
-    return {
-      x: Math.max(pad, Math.min(window.innerWidth - sz - pad, x)),
-      y: Math.max(pad, Math.min(window.innerHeight - sz - pad, y))
-    };
-  },
-
-  savePos(pos) {
-    this._pos = pos;
-    try { localStorage.setItem('spes_ai_pos', JSON.stringify(pos)); } catch {}
-  },
-
-  applyPos() {
-    const w = document.getElementById('spesAiWidget');
-    if (!w) return;
-    const p = this.loadPos();
-    if (p) {
-      const c = this.clampPos(p.x, p.y);
-      w.style.left = c.x + 'px';
-      w.style.top = c.y + 'px';
-      w.style.right = 'auto';
-      w.style.bottom = 'auto';
-      w.classList.toggle('align-left', c.x < window.innerWidth / 2);
-      w.classList.toggle('align-top', c.y < window.innerHeight / 2);
-    } else {
-      w.style.left = '';
-      w.style.top = '';
-      w.style.right = '';
-      w.style.bottom = '';
-      w.classList.remove('align-left', 'align-top');
-    }
-  },
-
-  bindDrag() {
-    if (this._dragInit) return;
-    this._dragInit = true;
-    let drag = null;
-
-    const onStart = e => {
-      const fab = e.target && e.target.closest && e.target.closest('.ai-fab');
-      if (!fab) return;
-      const widget = document.getElementById('spesAiWidget');
-      if (!widget) return;
-      const pt = e.touches ? e.touches[0] : e;
-      const rect = fab.getBoundingClientRect();
-      drag = {
-        widget,
-        sx: pt.clientX,
-        sy: pt.clientY,
-        ox: rect.left,
-        oy: rect.top,
-        moved: false
-      };
-      this._wasDragged = false;
-    };
-
-    const onMove = e => {
-      if (!drag) return;
-      const pt = e.touches ? e.touches[0] : e;
-      const dx = pt.clientX - drag.sx;
-      const dy = pt.clientY - drag.sy;
-      if (!drag.moved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-        drag.moved = true;
-        this._wasDragged = true;
-        drag.widget.classList.add('is-dragging');
-      }
-      if (drag.moved) {
-        if (e.cancelable) e.preventDefault();
-        const next = this.clampPos(drag.ox + dx, drag.oy + dy);
-        drag.last = next;
-        drag.widget.style.left = next.x + 'px';
-        drag.widget.style.top = next.y + 'px';
-        drag.widget.style.right = 'auto';
-        drag.widget.style.bottom = 'auto';
-        drag.widget.classList.toggle('align-left', next.x < window.innerWidth / 2);
-        drag.widget.classList.toggle('align-top', next.y < window.innerHeight / 2);
-      }
-    };
-
-    const onEnd = () => {
-      if (!drag) return;
-      drag.widget.classList.remove('is-dragging');
-      if (drag.moved && drag.last) {
-        this.savePos(drag.last);
-        setTimeout(() => { this._wasDragged = false; }, 120);
-      }
-      drag = null;
-    };
-
-    window.addEventListener('mousedown', onStart);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
-    window.addEventListener('touchstart', onStart, { passive: true });
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onEnd, { passive: true });
-    window.addEventListener('resize', () => this.applyPos());
-  },
+  applyPos() {},
+  bindDrag() {},
 
   ensureWelcome(u) {
     if (!u) return;
@@ -575,7 +467,7 @@ SPES.Assistant = {
       ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Spes Hub Assistant">
         <div class="ai-head">
           <img class="ai-bot-img" src="img/spes-bot.png" alt="Spes Hub Assistant">
-          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>Online · Drag robot to move</small></div>
+          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>Online · SPES Guide</small></div>
           <button type="button" class="ai-hbtn" data-act="ai_voice" title="${this.voiceOn ? 'Mute voice greeting' : 'Enable voice greeting'}">${this.voiceOn ? '🔊' : '🔇'}</button>
           <button type="button" class="ai-hbtn" data-act="ai_clear" title="Clear chat">↺</button>
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
@@ -598,7 +490,7 @@ SPES.Assistant = {
           <button type="submit" class="btn ai-send" style="margin:0">Send</button>
         </form>
       </div>` : ''}
-      <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Spes Hub Assistant" title="Click to chat · Drag to move anywhere">
+      <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Spes Hub Assistant" title="Spes Hub Assistant">
         <img src="img/spes-bot.png" alt="Spes Hub Assistant" draggable="false">
         <span class="ai-fab-lbl">Spes Hub Assistant</span>
       </button>
