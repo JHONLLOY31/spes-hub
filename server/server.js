@@ -1421,7 +1421,7 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
 // ---- Spes Hub Assistant AI Chat (Gemini API when GEMINI_API_KEY is set, graceful fallback otherwise) ----
 function getGeminiKey() {
   const raw = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GEMINI_KEY || '';
-  return String(raw).trim().replace(/^["']|["']$/g, '').trim();
+  return String(raw).trim().replace(/^GEMINI_API_KEY\s*=\s*/i, '').replace(/^["']|["']$/g, '').trim();
 }
 
 route('GET', '/api/ai/status', null, async ({ url }) => {
@@ -1431,7 +1431,8 @@ route('GET', '/api/ai/status', null, async ({ url }) => {
   if (url.searchParams.get('ping') !== '1') {
     return [200, { configured: true, keyStartsWithAIza: apiKey.startsWith('AIza'), model: primary }];
   }
-  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'])];
+  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'])];
+  const attempts = [];
   let lastErr = '';
   for (const model of models) {
     try {
@@ -1440,15 +1441,17 @@ route('GET', '/api/ai/status', null, async ({ url }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }], generationConfig: { maxOutputTokens: 16 } })
       });
-      if (r.ok) return [200, { configured: true, ok: true, model }];
+      attempts.push(`${model}:${r.status}`);
+      if (r.ok) return [200, { configured: true, ok: true, model, attempts }];
       const bodyTxt = await r.text().catch(() => '');
       lastErr = `${model}: HTTP ${r.status} ${bodyTxt.slice(0, 180)}`;
       if (r.status === 401 || r.status === 403) break;
     } catch (e) {
+      attempts.push(`${model}:err`);
       lastErr = `${model}: ${e && e.message}`;
     }
   }
-  return [200, { configured: true, ok: false, keyStartsWithAIza: apiKey.startsWith('AIza'), error: lastErr }];
+  return [200, { configured: true, ok: false, keyStartsWithAIza: apiKey.startsWith('AIza'), attempts, error: lastErr }];
 });
 
 route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
@@ -1494,7 +1497,7 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
   }
 
   const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'])];
+  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'])];
   let lastReason = 'api_error';
 
   for (const model of models) {
