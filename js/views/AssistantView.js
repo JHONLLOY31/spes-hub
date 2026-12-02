@@ -9,31 +9,9 @@ SPES.Assistant = {
   open: false,
   typing: false,
   voiceOn: true,
-  voiceMenuOpen: false,
-  voiceId: null,
   listening: false,
-  VOICES: [
-    { id: 'baby',    icon: '🍼', label: 'Cute Baby',   tl: 'en',    rate: 1.22, keepPitch: false, fbLang: 'en-US',  fbRate: 1.06, fbPitch: 1.55, gender: 'cute',   preview: "Hi! I'm Jarvis in Cute Baby voice!" },
-    { id: 'boy',     icon: '👦', label: 'Boy AI',      tl: 'en-GB', rate: 0.88, keepPitch: false, fbLang: 'en-GB',  fbRate: 1.0,  fbPitch: 0.85, gender: 'male',   preview: "Hello! I'm Jarvis in Boy AI voice." },
-    { id: 'girl',    icon: '👧', label: 'Sweet Girl',  tl: 'en-US', rate: 1.04, keepPitch: true,  fbLang: 'en-US',  fbRate: 1.02, fbPitch: 1.15, gender: 'female', preview: "Hi there! I'm Jarvis in Sweet Girl voice." },
-    { id: 'robot',   icon: '🤖', label: 'Sci-Fi Bot',  tl: 'en-AU', rate: 0.94, keepPitch: false, fbLang: 'en-AU',  fbRate: 1.08, fbPitch: 0.72, gender: 'male',   preview: "Systems online. I am Jarvis in Sci-Fi Bot voice." },
-    { id: 'tagalog', icon: '🇵🇭', label: 'Pinoy',       tl: 'tl',    rate: 1.05, keepPitch: true,  fbLang: 'fil-PH', fbRate: 1.02, fbPitch: 1.08, gender: 'female', preview: "Kumusta! Ako si Jarvis, ang kaibigan mong AI!" }
-  ],
-  getVoice() {
-    if (!this.voiceId) {
-      try { this.voiceId = localStorage.getItem('spes_jarvis_voice') || 'baby'; } catch { this.voiceId = 'baby'; }
-    }
-    return this.VOICES.find(v => v.id === this.voiceId) || this.VOICES[0];
-  },
-  setVoice(id, u) {
-    const v = this.VOICES.find(x => x.id === id);
-    if (!v) return;
-    this.voiceId = v.id;
-    this.voiceOn = true;
-    try { localStorage.setItem('spes_jarvis_voice', v.id); } catch {}
-    this.mountWidget(u);
-    this.speakText(v.preview, true);
-  },
+  BOY_VOICE: { id: 'boy', tl: 'en-GB', rate: 0.88, keepPitch: false, fbLang: 'en-GB', fbRate: 1.0, fbPitch: 0.85, gender: 'male' },
+  getVoice() { return this.BOY_VOICE; },
   _rec: null,
   _silenceTimer: null,
   _utter: null,
@@ -1063,21 +1041,16 @@ SPES.Assistant = {
     if (!u) return '';
     this.ensureWelcome(u);
     const chips = this.quickPrompts(u);
-    const curVoice = this.getVoice();
     return `<div class="ai-widget ${this.open ? 'is-open' : ''}" id="spesAiWidget">
       ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Jarvis">
         <div class="ai-head">
           ${this.botAvatar('hdr', 'jarvis-hdr')}
           <div class="ai-htxt"><b>Jarvis</b><small><i class="ai-dot"></i>Online</small></div>
-          <button type="button" class="ai-hbtn ${this.voiceMenuOpen ? 'is-on' : ''}" data-act="ai_vmenu" title="Choose Jarvis voice (${this.esc(curVoice.label)})">${curVoice.icon}</button>
           <button type="button" class="ai-hbtn" data-act="ai_spin" title="Rotate Jarvis 360°">🔄</button>
           <button type="button" class="ai-hbtn" data-act="ai_voice" title="${this.voiceOn ? 'Mute Jarvis voice' : 'Enable Jarvis voice'}">${this.voiceOn ? '🔊' : '🔇'}</button>
           <button type="button" class="ai-hbtn" data-act="ai_clear" title="Clear chat">↺</button>
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
         </div>
-        ${this.voiceMenuOpen ? `<div class="ai-vbar" role="group" aria-label="Choose Jarvis Voice">
-          ${this.VOICES.map(v => `<button type="button" class="ai-vpill ${v.id === curVoice.id ? 'is-active' : ''}" data-act="ai_set_voice" data-vid="${v.id}">${v.icon} ${this.esc(v.label)}</button>`).join('')}
-        </div>` : ''}
         <div class="ai-msgs" id="aiMsgs">
           ${this.msgs.map((m, i) => `<div class="ai-row ${m.from}">
             ${m.from === 'bot' ? '<img class="ai-mini-bot" src="img/spes-bot.png" alt="">' : ''}
