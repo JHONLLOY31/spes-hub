@@ -2663,8 +2663,149 @@ html[data-theme="dark"] .ai-widget.is-top .ai-callout::after{
 /* ==== Smooth 60 FPS GPU & Scroll Performance ==== */
 .attrow,.jcard,.lb-row,.notif-item{content-visibility:auto;contain-intrinsic-size:auto 92px}
 @media(max-width:768px){
-  .card,.stat,.gd-card,.gd-kpi,.lb-podium-card,.badge-card,.ai-panel,.topbar,.modal-box{
+  .card,.stat,.gd-card,.gd-kpi,.lb-podium-card,.badge-card,.topbar,.modal-box{
     backdrop-filter:blur(6px)!important;
     -webkit-backdrop-filter:blur(6px)!important;
   }
+}
+
+/* ==== Jarvis Tony Stark Transparent Hologram HUD ==== */
+.ai-panel.holo-hud,
+html[data-theme="dark"] .ai-panel.holo-hud{
+  position:relative;
+  background:
+    repeating-linear-gradient(0deg,rgba(186,230,253,.045) 0px,rgba(186,230,253,.045) 1px,transparent 1px,transparent 4px),
+    linear-gradient(155deg,rgba(10,28,54,.44),rgba(5,16,34,.58) 55%,rgba(14,42,74,.42))!important;
+  backdrop-filter:blur(10px) saturate(150%)!important;
+  -webkit-backdrop-filter:blur(10px) saturate(150%)!important;
+  border:1px solid rgba(125,211,252,.58)!important;
+  box-shadow:
+    0 0 32px rgba(56,189,248,.32),
+    0 18px 48px rgba(2,12,27,.45),
+    inset 0 0 26px rgba(186,230,253,.16),
+    inset 0 1px 0 rgba(255,255,255,.45)!important;
+  color:#f0f9ff!important;
+  transform-origin:bottom right;
+  animation:holoOpen .38s cubic-bezier(.22,1,.36,1) both!important;
+}
+.ai-widget.is-left .ai-panel.holo-hud{transform-origin:bottom left}
+.ai-widget.is-top .ai-panel.holo-hud{transform-origin:top right}
+.ai-widget.is-top.is-left .ai-panel.holo-hud{transform-origin:top left}
+
+.ai-panel.holo-hud::before,
+.ai-panel.holo-hud::after{
+  content:'';position:absolute;pointer-events:none;z-index:4;
+  width:18px;height:18px;
+}
+.ai-panel.holo-hud::before{
+  top:6px;left:6px;
+  border-top:2px solid rgba(186,230,253,.88);
+  border-left:2px solid rgba(186,230,253,.88);
+  border-top-left-radius:10px;
+}
+.ai-panel.holo-hud::after{
+  bottom:6px;right:6px;
+  border-bottom:2px solid rgba(186,230,253,.88);
+  border-right:2px solid rgba(186,230,253,.88);
+  border-bottom-right-radius:10px;
+}
+
+.holo-scan{
+  position:absolute;left:0;right:0;top:-30%;height:34%;
+  pointer-events:none;z-index:2;
+  background:linear-gradient(180deg,transparent,rgba(125,211,252,.16) 50%,rgba(224,242,254,.28) 52%,transparent);
+  animation:holoSweep 4.6s linear infinite;
+}
+.holo-ring{
+  position:absolute;left:50%;bottom:-26px;width:190px;height:64px;
+  transform:translateX(-50%);pointer-events:none;z-index:0;
+  border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(186,230,253,.52) 0%,rgba(56,189,248,.24) 38%,transparent 72%);
+  box-shadow:0 0 0 1px rgba(186,230,253,.28) inset,0 0 24px rgba(56,189,248,.45);
+  animation:holoPulse 3s ease-in-out infinite;
+}
+
+.ai-panel.holo-hud > *:not(.holo-scan):not(.holo-ring){position:relative;z-index:3}
+.ai-panel.holo-hud .ai-head{
+  background:linear-gradient(90deg,rgba(8,24,48,.52),rgba(14,42,78,.36))!important;
+  border-bottom:1px solid rgba(125,211,252,.42)!important;
+  box-shadow:inset 0 -1px 12px rgba(56,189,248,.18);
+}
+.ai-panel.holo-hud .ai-htxt b{
+  color:#fff!important;letter-spacing:.04em;
+  text-shadow:0 0 10px rgba(125,211,252,.75);
+}
+.ai-panel.holo-hud .ai-htxt small{color:#bae6fd!important}
+.ai-panel.holo-hud .ai-dot{background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+.ai-panel.holo-hud .ai-hbtn{
+  background:rgba(186,230,253,.14);border:1px solid rgba(125,211,252,.32);color:#e0f2fe;
+}
+.ai-panel.holo-hud .ai-hbtn:hover{
+  background:rgba(56,189,248,.32);border-color:#bae6fd;color:#fff;
+  box-shadow:0 0 12px rgba(56,189,248,.55);
+}
+
+.ai-panel.holo-hud .ai-row.bot .ai-bub{
+  background:rgba(8,24,46,.52)!important;
+  border:1px solid rgba(125,211,252,.36)!important;
+  color:#f0f9ff!important;
+  text-shadow:0 1px 2px rgba(0,0,0,.35);
+  box-shadow:inset 0 0 14px rgba(56,189,248,.1);
+}
+.ai-panel.holo-hud .ai-row.user .ai-bub{
+  background:linear-gradient(135deg,rgba(56,189,248,.82),rgba(14,165,233,.72))!important;
+  border:1px solid rgba(224,242,254,.65)!important;
+  color:#fff!important;font-weight:600;
+  text-shadow:0 1px 2px rgba(2,12,27,.35);
+  box-shadow:0 0 16px rgba(56,189,248,.35);
+}
+.ai-panel.holo-hud .ai-go-btn{
+  background:rgba(14,165,233,.32);border:1px solid rgba(186,230,253,.55);color:#e0f2fe;
+}
+.ai-panel.holo-hud .ai-play-btn{color:#bae6fd;opacity:.85}
+.ai-panel.holo-hud .ai-chips{border-top:1px solid rgba(125,211,252,.26)}
+.ai-panel.holo-hud .ai-chip{
+  background:rgba(14,42,76,.46);border:1px solid rgba(125,211,252,.38);color:#e0f2fe;
+}
+.ai-panel.holo-hud .ai-chip:hover{
+  background:rgba(56,189,248,.34);border-color:#bae6fd;color:#fff;
+  box-shadow:0 0 12px rgba(56,189,248,.4);
+}
+.ai-panel.holo-hud .ai-bar{
+  border-top:1px solid rgba(125,211,252,.32);
+  background:rgba(6,18,36,.36);
+}
+.ai-panel.holo-hud .ai-bar input{
+  background:rgba(255,255,255,.12)!important;
+  border:1px solid rgba(125,211,252,.42)!important;
+  color:#fff!important;
+}
+.ai-panel.holo-hud .ai-bar input::placeholder{color:rgba(224,242,254,.72)!important}
+.ai-panel.holo-hud .ai-mic{
+  background:rgba(186,230,253,.14);border:1px solid rgba(125,211,252,.42);color:#e0f2fe;
+}
+.ai-panel.holo-hud .ai-mic:hover{
+  background:rgba(56,189,248,.32);border-color:#bae6fd;box-shadow:0 0 12px rgba(56,189,248,.45);
+}
+.ai-panel.holo-hud .ai-send{
+  background:linear-gradient(135deg,#38bdf8,#0284c7)!important;
+  border:1px solid rgba(224,242,254,.6)!important;color:#fff!important;
+  box-shadow:0 0 14px rgba(56,189,248,.45);
+}
+
+@keyframes holoOpen{
+  0%{opacity:0;transform:scale(.82, .18) translateY(22px);filter:brightness(1.8) blur(3px)}
+  55%{opacity:.95;transform:scale(1.01, 1.02) translateY(-2px);filter:brightness(1.22) blur(0)}
+  75%{opacity:.82}
+  100%{opacity:1;transform:scale(1) translateY(0);filter:none}
+}
+@keyframes holoSweep{
+  0%{top:-34%;opacity:0}
+  15%{opacity:.9}
+  85%{opacity:.9}
+  100%{top:105%;opacity:0}
+}
+@keyframes holoPulse{
+  0%,100%{opacity:.7;transform:translateX(-50%) scale(1)}
+  50%{opacity:1;transform:translateX(-50%) scale(1.08)}
 }

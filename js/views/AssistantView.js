@@ -1042,7 +1042,9 @@ SPES.Assistant = {
     this.ensureWelcome(u);
     const chips = this.quickPrompts(u);
     return `<div class="ai-widget ${this.open ? 'is-open' : ''}" id="spesAiWidget">
-      ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Jarvis">
+      ${this.open ? `<div class="ai-panel holo-hud" role="dialog" aria-label="Jarvis">
+        <div class="holo-scan" aria-hidden="true"></div>
+        <div class="holo-ring" aria-hidden="true"></div>
         <div class="ai-head">
           ${this.botAvatar('hdr', 'jarvis-hdr')}
           <div class="ai-htxt"><b>Jarvis</b><small><i class="ai-dot"></i>Online</small></div>

@@ -967,9 +967,16 @@ SPES.App = {
     else if (a === 'ai_toggle' && SPES.Assistant) {
       if (SPES.Assistant._wasDragged) return;
       SPES.Assistant.open = !SPES.Assistant.open;
-      if (!SPES.Assistant.open) SPES.Assistant.stopVoiceTyping();
+      if (!SPES.Assistant.open) {
+        SPES.Assistant.stopVoiceTyping();
+        SPES.Assistant.stopSpeech();
+        if (SPES.Sound) SPES.Sound.play('jarvisClose');
+      } else {
+        SPES.Assistant.unlockVoice();
+        if (SPES.Sound) SPES.Sound.play('jarvisOpen');
+      }
       SPES.Assistant.mountWidget(u);
-      if (SPES.Assistant.open) SPES.Assistant.speakGreeting(u);
+      if (SPES.Assistant.open) setTimeout(() => { if (SPES.Assistant.open) SPES.Assistant.speakGreeting(u); }, 340);
       return;
     }
     else if (a === 'ai_spin' && SPES.Assistant) { SPES.Assistant.spin360(); return; }
@@ -988,7 +995,7 @@ SPES.App = {
       SPES.Assistant.mountWidget(u);
       return;
     }
-    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.stopVoiceTyping(); SPES.Assistant.stopSpeech(); SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.stopVoiceTyping(); SPES.Assistant.stopSpeech(); if (SPES.Sound) SPES.Sound.play('jarvisClose'); SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_clear' && SPES.Assistant) { SPES.Assistant._uid = null; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_quick' && SPES.Assistant) { SPES.Assistant.send(u, d.q); return; }
     else if (a === 'ai_nav' && SPES.Assistant) { SPES.Assistant.open = false; return this.go(d.t); }
