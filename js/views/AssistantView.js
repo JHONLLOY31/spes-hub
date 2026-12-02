@@ -394,7 +394,8 @@ SPES.Assistant = {
   },
 
   botAvatar(uid, cls = '') {
-    return `<span class="jarvis-3d ${cls}" data-jarvis-spin="1" title="Drag left/right to rotate Jarvis 360°">
+    const isHdr = cls.includes('jarvis-hdr');
+    return `<span class="jarvis-3d ${cls}" ${isHdr ? 'data-jarvis-spin="1" title="Drag left/right to rotate Jarvis 360°"' : ''}>
       <span class="jarvis-rot" style="transform:rotateY(${this._rotY || 0}deg)">
         <span class="jarvis-face front">${this.botSvg(uid + 'f', false)}</span>
         <span class="jarvis-face back">${this.botSvg(uid + 'b', true)}</span>
@@ -402,41 +403,116 @@ SPES.Assistant = {
     </span>`;
   },
 
-  applyPos() { this.applyRotation(false); },
+  loadPos() {
+    if (this._pos) return this._pos;
+    try {
+      const saved = JSON.parse(localStorage.getItem('spes_jarvis_pos') || 'null');
+      if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') this._pos = saved;
+    } catch {}
+    return this._pos;
+  },
+
+  savePos(x, y) {
+    this._pos = { x, y };
+    try { localStorage.setItem('spes_jarvis_pos', JSON.stringify(this._pos)); } catch {}
+  },
+
+  clampPos(x, y) {
+    const pad = 10, w = 72, h = 74;
+    const maxX = Math.max(pad, window.innerWidth - w - pad);
+    const maxY = Math.max(pad, window.innerHeight - h - pad);
+    return {
+      x: Math.min(maxX, Math.max(pad, x)),
+      y: Math.min(maxY, Math.max(pad, y))
+    };
+  },
+
+  applyPos() {
+    this.applyRotation(false);
+    const widget = document.getElementById('spesAiWidget');
+    if (!widget) return;
+    const pos = this.loadPos();
+    if (!pos) {
+      widget.style.left = '';
+      widget.style.top = '';
+      widget.style.right = '';
+      widget.style.bottom = '';
+      widget.classList.remove('is-left', 'is-top');
+      return;
+    }
+    const c = this.clampPos(pos.x, pos.y);
+    const isLeft = c.x < window.innerWidth / 2;
+    const isTop = c.y < window.innerHeight * 0.42;
+    widget.classList.toggle('is-left', isLeft);
+    widget.classList.toggle('is-top', isTop);
+    if (isLeft) {
+      widget.style.left = c.x + 'px';
+      widget.style.right = 'auto';
+    } else {
+      widget.style.left = 'auto';
+      widget.style.right = Math.max(10, window.innerWidth - c.x - 70) + 'px';
+    }
+    if (isTop) {
+      widget.style.top = c.y + 'px';
+      widget.style.bottom = 'auto';
+    } else {
+      widget.style.top = 'auto';
+      widget.style.bottom = Math.max(10, window.innerHeight - c.y - 72) + 'px';
+    }
+  },
 
   bindDrag() {
     if (this._rotInit) return;
     this._rotInit = true;
-    let rotating = false, startX = 0, startRot = 0, moved = false;
+    let mode = null; // 'move' | 'spin'
+    let startX = 0, startY = 0, startRot = 0, origX = 0, origY = 0, moved = false;
 
     const start = e => {
-      const target = e.target && e.target.closest ? e.target.closest('[data-jarvis-spin="1"]') : null;
-      if (!target) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      rotating = true;
+      const spinTarget = e.target && e.target.closest ? e.target.closest('[data-jarvis-spin="1"]') : null;
+      const fabTarget = !spinTarget && e.target && e.target.closest ? e.target.closest('#spesAiWidget .ai-fab') : null;
+      if (!spinTarget && !fabTarget) return;
+
       moved = false;
       this._wasDragged = false;
       startX = e.clientX;
-      startRot = this._rotY || 0;
+      startY = e.clientY;
+
+      if (spinTarget) {
+        mode = 'spin';
+        startRot = this._rotY || 0;
+      } else {
+        mode = 'move';
+        const rect = fabTarget.getBoundingClientRect();
+        origX = rect.left;
+        origY = rect.top;
+      }
     };
 
     const move = e => {
-      if (!rotating) return;
+      if (!mode) return;
       const dx = e.clientX - startX;
-      if (Math.abs(dx) >= 12) {
+      const dy = e.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) >= 10) {
         moved = true;
         this._wasDragged = true;
       }
       if (!moved) return;
-      this._rotY = startRot + dx * 2.2;
-      this.applyRotation(false);
+      if (mode === 'spin') {
+        this._rotY = startRot + dx * 2.2;
+        this.applyRotation(false);
+      } else if (mode === 'move') {
+        const c = this.clampPos(origX + dx, origY + dy);
+        this.savePos(c.x, c.y);
+        this.applyPos();
+      }
     };
 
     const end = () => {
-      if (!rotating) return;
-      rotating = false;
+      if (!mode) return;
+      mode = null;
       if (moved) {
-        setTimeout(() => { this._wasDragged = false; }, 120);
+        setTimeout(() => { this._wasDragged = false; }, 140);
       }
     };
 
@@ -444,6 +520,7 @@ SPES.Assistant = {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
+    window.addEventListener('resize', () => this.applyPos());
   },
 
   ensureWelcome(u) {
@@ -894,9 +971,9 @@ SPES.Assistant = {
         </form>
       </div>` : ''}
       ${!this.open ? `<div class="ai-callout ${this._calloutOn ? 'is-show' : ''}" id="jarvisCallout" data-act="ai_toggle" role="button" tabindex="0">Hello, I am Jarvis, your AI assistant friend, how can I help you?</div>` : ''}
-      <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Jarvis" title="Jarvis (drag to rotate 360°)">
+      <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Jarvis" title="Jarvis (drag to move anywhere)">
         ${this.botAvatar('fab', 'jarvis-fab')}
-        <span class="ai-fab-lbl">Jarvis · Drag to spin 360°</span>
+        <span class="ai-fab-lbl">Jarvis · Drag to move</span>
       </button>
     </div>`;
   },
