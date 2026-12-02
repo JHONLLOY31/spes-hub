@@ -895,14 +895,30 @@ route('PATCH', '/api/attendance/:id', ['admin'], async ({ user, params, body }) 
   const { data: cur } = await sb.from('attendance').select('*').eq('id', params.id).maybeSingle();
   if (!cur) fail(404, 'Attendance record not found.');
 
+  const slotPeriod = (cur.slot === 'AM_IN' || cur.slot === 'AM_OUT') ? 'AM' : 'PM';
+  const { data: manualHit } = await sb.from('attendance_manual')
+    .select('period')
+    .eq('user_id', cur.user_id)
+    .eq('date', cur.date)
+    .in('period', ['FULL', slotPeriod])
+    .limit(1)
+    .maybeSingle();
+
   let deducted = cur.points_deducted || 0;
-  if (body.status === 'approved' && (cur.late_minutes || 0) > 0 && deducted === 0) {
-    deducted = cur.late_minutes * 2;
+  let onTime = cur.on_time;
+  let lateMins = cur.late_minutes || 0;
+  if (manualHit) {
+    if (deducted > 0) await awardPoints(cur.user_id, deducted);
+    deducted = 0;
+    onTime = true;
+    lateMins = 0;
+  } else if (body.status === 'approved' && lateMins > 0 && deducted === 0) {
+    deducted = lateMins * 2;
     await awardPoints(cur.user_id, -deducted);
   }
 
   const { data, error } = await sb.from('attendance')
-    .update({ status: body.status, points_deducted: deducted, reviewed_by: user.name, reviewed_at: new Date().toISOString() })
+    .update({ status: body.status, on_time: onTime, late_minutes: lateMins, points_deducted: deducted, reviewed_by: user.name, reviewed_at: new Date().toISOString() })
     .eq('id', params.id)
     .select()
     .maybeSingle();
@@ -931,8 +947,20 @@ route('POST', '/api/attendance/manual', ['admin'], async ({ user, body }) => {
   }
   const { error } = await sb.from('attendance_manual').insert({ user_id: userId, date, period, marked_by: user.id });
   if (error) fail(500, error.message);
+
+  // When administrator marks Present (AM / PM / FULL), ensure NO late mark and NO point deductions for those slots.
+  const slotsForPeriod = period === 'AM' ? ['AM_IN', 'AM_OUT'] : period === 'PM' ? ['PM_IN', 'PM_OUT'] : ['AM_IN', 'AM_OUT', 'PM_IN', 'PM_OUT'];
+  const { data: existingAtt } = await sb.from('attendance').select('id, points_deducted').eq('user_id', userId).eq('date', date).in('slot', slotsForPeriod);
+  if (existingAtt && existingAtt.length) {
+    const refund = existingAtt.reduce((sum, r) => sum + (Number(r.points_deducted) || 0), 0);
+    if (refund > 0) await awardPoints(userId, refund);
+    await sb.from('attendance')
+      .update({ on_time: true, late_minutes: 0, points_deducted: 0, status: 'approved', reviewed_by: user.name, reviewed_at: new Date().toISOString() })
+      .in('id', existingAtt.map(r => r.id));
+  }
+
   const label = period === 'AM' ? 'Morning' : period === 'PM' ? 'Afternoon' : 'Full day';
-  await pushNotif(userId, `The administrator marked you present (${label}) for ${date}.`, 'attendance');
+  await pushNotif(userId, `The administrator marked you present (${label}) for ${date} (on time, no deduction).`, 'attendance');
   return [201, { added: true, period }];
 });
 
