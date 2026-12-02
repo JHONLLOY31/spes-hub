@@ -1419,11 +1419,17 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
 });
 
 // ---- Spes Hub Assistant AI Chat (Gemini API when GEMINI_API_KEY is set, graceful fallback otherwise) ----
+route('GET', '/api/ai/status', 'any', async () => {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  return [200, { configured: !!apiKey, model }];
+});
+
 route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
   const message = str(body.message, 800);
   if (!message) fail(400, 'Please type a message.');
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) return [200, { ok: true, mode: 'local', reply: null }];
+  if (!apiKey) return [200, { ok: true, mode: 'local', reply: null, reason: 'no_key' }];
 
   const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
   const ctxSummary = str(body.context, 3800);
@@ -1446,33 +1452,56 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
     '- Answer naturally in the user\'s language (English, Tagalog, or Bisaya), keep replies friendly, clear, and concise.'
   ].filter(Boolean).join('\n');
 
-  const contents = [
+  // Gemini requires contents to start with 'user' and alternate user/model roles.
+  const rawTurns = [
     ...history
       .filter(h => h && typeof h.text === 'string' && h.text.trim())
-      .map(h => ({ role: h.from === 'user' ? 'user' : 'model', parts: [{ text: String(h.text).slice(0, 600) }] })),
-    { role: 'user', parts: [{ text: message }] }
+      .map(h => ({ role: h.from === 'user' ? 'user' : 'model', text: String(h.text).slice(0, 600) })),
+    { role: 'user', text: message }
   ];
-
-  try {
-    const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: { temperature: 0.6, maxOutputTokens: 500 }
-      })
-    });
-    if (!res.ok) return [200, { ok: true, mode: 'local', reply: null }];
-    const data = await res.json();
-    const reply = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-      ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim()
-      : '';
-    return [200, { ok: true, mode: reply ? 'gemini' : 'local', reply: reply || null }];
-  } catch {
-    return [200, { ok: true, mode: 'local', reply: null }];
+  while (rawTurns.length > 1 && rawTurns[0].role !== 'user') rawTurns.shift();
+  const contents = [];
+  for (const t of rawTurns) {
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === t.role) prev.parts.push({ text: t.text });
+    else contents.push({ role: t.role, parts: [{ text: t.text }] });
   }
+
+  const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'])];
+  let lastReason = 'api_error';
+
+  for (const model of models) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { temperature: 0.6, maxOutputTokens: 1024 }
+        })
+      });
+      if (!res.ok) {
+        lastReason = `http_${res.status}`;
+        const errTxt = await res.text().catch(() => '');
+        console.error(`[SPES AI] ${model} failed (${res.status}):`, errTxt.slice(0, 240));
+        if (res.status === 401 || res.status === 403) break; // invalid key, no need to retry other models
+        continue;
+      }
+      const data = await res.json();
+      const reply = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+        ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim()
+        : '';
+      if (reply) return [200, { ok: true, mode: 'gemini', model, reply }];
+      lastReason = 'empty_reply';
+    } catch (err) {
+      lastReason = 'network_error';
+      console.error(`[SPES AI] ${model} exception:`, err && err.message);
+    }
+  }
+
+  return [200, { ok: true, mode: 'local', reply: null, reason: lastReason }];
 });
 
 // ---- Office Head 1-Click Full Backup Export (Database JSON or Database + Photos ZIP) ----

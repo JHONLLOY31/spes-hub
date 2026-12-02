@@ -7,6 +7,8 @@ SPES.Assistant = {
   open: false,
   typing: false,
   voiceOn: true,
+  _mode: null,
+  _lastReason: null,
   msgs: [],
   _uid: null,
   _pos: null,
@@ -440,8 +442,12 @@ SPES.Assistant = {
         }),
         minDelay
       ]);
-      if (r && r.ok && r.data && r.data.reply) {
-        botReply = { text: r.data.reply, action: null };
+      if (r && r.ok && r.data) {
+        this._mode = r.data.mode || 'local';
+        this._lastReason = r.data.reason || null;
+        if (r.data.reply) {
+          botReply = { text: r.data.reply, action: null };
+        }
       }
     } catch {
       await minDelay;
@@ -467,7 +473,7 @@ SPES.Assistant = {
       ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Spes Hub Assistant">
         <div class="ai-head">
           <img class="ai-bot-img" src="img/spes-bot.png" alt="Spes Hub Assistant">
-          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>Online · SPES Guide</small></div>
+          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>${this._mode === 'gemini' ? 'Online · Gemini AI' : 'Online · SPES Guide'}</small></div>
           <button type="button" class="ai-hbtn" data-act="ai_voice" title="${this.voiceOn ? 'Mute voice greeting' : 'Enable voice greeting'}">${this.voiceOn ? '🔊' : '🔇'}</button>
           <button type="button" class="ai-hbtn" data-act="ai_clear" title="Clear chat">↺</button>
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
