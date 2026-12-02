@@ -893,6 +893,7 @@ SPES.Assistant = {
           <button type="submit" class="btn ai-send" style="margin:0">Send</button>
         </form>
       </div>` : ''}
+      ${!this.open ? `<div class="ai-callout ${this._calloutOn ? 'is-show' : ''}" id="jarvisCallout" data-act="ai_toggle" role="button" tabindex="0">Hello, I am Jarvis, your AI assistant friend, how can I help you?</div>` : ''}
       <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Jarvis" title="Jarvis (drag to rotate 360°)">
         ${this.botAvatar('fab', 'jarvis-fab')}
         <span class="ai-fab-lbl">Jarvis · Drag to spin 360°</span>
@@ -900,8 +901,41 @@ SPES.Assistant = {
     </div>`;
   },
 
+  _calloutInit: false,
+  _calloutOn: false,
+  _calloutTs: [],
+  _calloutHideTimer: null,
+
+  showCalloutOnce() {
+    if (this.open || document.hidden) return;
+    const el = document.getElementById('jarvisCallout');
+    if (!el) return;
+    const now = Date.now();
+    // Strictly cap to at most 5 popups within any 60-second window
+    this._calloutTs = this._calloutTs.filter(t => now - t < 60000);
+    if (this._calloutTs.length >= 5) return;
+    this._calloutTs.push(now);
+    this._calloutOn = true;
+    el.classList.add('is-show');
+    if (this._calloutHideTimer) clearTimeout(this._calloutHideTimer);
+    this._calloutHideTimer = setTimeout(() => {
+      this._calloutOn = false;
+      const cur = document.getElementById('jarvisCallout');
+      if (cur) cur.classList.remove('is-show');
+    }, 4500);
+  },
+
+  startCalloutLoop() {
+    if (this._calloutInit) return;
+    this._calloutInit = true;
+    setTimeout(() => this.showCalloutOnce(), 2000);
+    // Fires every 12 seconds = 5 popups per 1 minute
+    setInterval(() => this.showCalloutOnce(), 12000);
+  },
+
   mountWidget(u) {
     this.bindDrag();
+    this.startCalloutLoop();
     const existing = document.getElementById('spesAiWidget');
     if (existing) existing.remove();
     if (!u) return;
