@@ -2495,5 +2495,88 @@ html[data-theme="dark"] .ai-row.bot .ai-bub{background:rgba(255,255,255,.07);bor
   .ai-fab-lbl{display:none}
 }
 
-/* ==== Fixed Spes Hub Assistant Position ==== */
-.ai-fab{cursor:pointer;-webkit-user-select:none;user-select:none}
+/* ==== Jarvis 3D Animated Avatar (Blinking Eyes, Waving Hand, 360° Rotation) & Voice Typing ==== */
+.ai-fab{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:none}
+.jarvis-3d{
+  display:inline-block;position:relative;perspective:420px;
+  cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
+}
+.jarvis-3d:active{cursor:grabbing}
+.jarvis-fab{width:70px;height:72px}
+.jarvis-hdr{width:42px;height:44px;flex:none}
+.jarvis-rot{
+  display:block;width:100%;height:100%;position:relative;
+  transform-style:preserve-3d;will-change:transform;
+}
+.jarvis-face{
+  position:absolute;inset:0;display:block;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+}
+.jarvis-face.back{transform:rotateY(180deg)}
+.jarvis-svg{
+  width:100%;height:100%;display:block;overflow:visible;
+  filter:drop-shadow(0 8px 16px rgba(56,189,248,.42)) drop-shadow(0 3px 8px rgba(0,0,0,.26));
+}
+.jarvis-hdr .jarvis-svg{filter:drop-shadow(0 2px 6px rgba(56,189,248,.5))}
+.jarvis-float{animation:botFloat 3.2s ease-in-out infinite}
+.jarvis-eyes{
+  transform-box:fill-box;transform-origin:center;
+  animation:jarvisBlink 3.4s ease-in-out infinite;
+}
+.jarvis-arm-wave{
+  transform-origin:34px 66px;
+  animation:jarvisWave 2.4s ease-in-out infinite;
+}
+.jarvis-arm-wave-back{
+  transform-origin:86px 66px;
+  animation:jarvisWaveBack 2.4s ease-in-out infinite;
+}
+.jarvis-core{animation:jarvisCore 2.2s ease-in-out infinite}
+
+@keyframes jarvisBlink{
+  0%,44%,48%,94%,100%{transform:scaleY(1)}
+  46%,96%{transform:scaleY(0.08)}
+}
+@keyframes jarvisWave{
+  0%,52%,100%{transform:rotate(0deg)}
+  60%{transform:rotate(-22deg)}
+  68%{transform:rotate(14deg)}
+  76%{transform:rotate(-18deg)}
+  84%{transform:rotate(10deg)}
+  92%{transform:rotate(-6deg)}
+}
+@keyframes jarvisWaveBack{
+  0%,52%,100%{transform:rotate(0deg)}
+  60%{transform:rotate(22deg)}
+  68%{transform:rotate(-14deg)}
+  76%{transform:rotate(18deg)}
+  84%{transform:rotate(-10deg)}
+  92%{transform:rotate(6deg)}
+}
+@keyframes jarvisCore{
+  0%,100%{opacity:.9;filter:drop-shadow(0 0 3px #38bdf8)}
+  50%{opacity:1;filter:drop-shadow(0 0 8px #67e8f9)}
+}
+
+.ai-mic{
+  flex:none;width:36px;height:36px;border-radius:999px;
+  border:1px solid var(--border-soft);background:rgba(15,23,42,.06);
+  color:inherit;cursor:pointer;display:grid;place-items:center;
+  font-size:1rem;transition:background .18s,border-color .18s,transform .15s,box-shadow .18s;
+}
+html[data-theme="dark"] .ai-mic{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.ai-mic:hover{background:rgba(250,204,21,.2);border-color:#facc15;transform:scale(1.06)}
+.ai-mic.is-listening{
+  background:linear-gradient(135deg,#ef4444,#dc2626)!important;
+  border-color:#fca5a5!important;color:#fff!important;
+  box-shadow:0 0 0 0 rgba(239,68,68,.55);
+  animation:micPulse 1.1s ease-out infinite;
+}
+@keyframes micPulse{
+  0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}
+  70%{box-shadow:0 0 0 10px rgba(239,68,68,0)}
+  100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}
+}
+@media(max-width:520px){
+  .jarvis-fab{width:58px;height:60px}
+}

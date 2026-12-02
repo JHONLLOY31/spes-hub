@@ -1,12 +1,19 @@
-// Spes Hub Assistant — 100% built-in, zero-API-key, role-aware SPES Hub smart assistant.
-// Answers SPES Hub rules, live user/staff stats, journal tips & announcement drafts.
-// Strictly SPES-only (no learning game answers, no leaking other users' private data).
+// Jarvis — Role-aware SPES Hub AI assistant with Gemini API, voice greeting, voice typing & 3D animated avatar.
 window.SPES = window.SPES || {};
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.getVoices) {
+  try { window.speechSynthesis.getVoices(); } catch {}
+}
 
 SPES.Assistant = {
   open: false,
   typing: false,
   voiceOn: true,
+  listening: false,
+  _rec: null,
+  _rotY: 0,
+  _spinning: false,
+  _rotInit: false,
   _mode: null,
   _lastReason: null,
   msgs: [],
@@ -39,25 +46,241 @@ SPES.Assistant = {
     ];
   },
 
+  pickBoyVoice() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const en = voices.filter(v => /en/i.test(v.lang));
+    const maleRe = /(Microsoft David|Microsoft Mark|Microsoft Guy|Microsoft Ryan|Microsoft Christopher|Microsoft Eric|Google UK English Male|Alex|Daniel|Fred|Aaron|Arthur|James|George|Thomas|Liam|Oliver|Male)/i;
+    const femaleRe = /(Zira|Jenny|Aria|Samantha|Victoria|Karen|Tessa|Moira|Fiona|Susan|Hazel|Linda|Sonia|Libby|Mia|Female)/i;
+    return en.find(v => maleRe.test(v.name) && !femaleRe.test(v.name))
+      || voices.find(v => maleRe.test(v.name) && !femaleRe.test(v.name))
+      || en.find(v => !femaleRe.test(v.name))
+      || en[0]
+      || null;
+  },
+
   speakGreeting(u) {
     if (!u || !this.voiceOn || (SPES.Sound && SPES.Sound.on === false)) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const first = String(u.name || 'there').trim();
-      const utter = new SpeechSynthesisUtterance(`Hi ${first}, what can I help you with?`);
-      utter.lang = 'en-US';
-      utter.rate = 1.0;
-      utter.pitch = 1.08;
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const nice = voices.find(v => /en/i.test(v.lang) && /(Google|Aria|Jenny|Samantha|Zira|Natural)/i.test(v.name)) || voices.find(v => /en/i.test(v.lang));
-      if (nice) utter.voice = nice;
-      window.speechSynthesis.speak(utter);
-    } catch {}
+    const speakNow = () => {
+      try {
+        window.speechSynthesis.cancel();
+        const name = String(u.name || 'friend').trim();
+        const utter = new SpeechSynthesisUtterance(`Hello, I'm Jarvis, ${name}, what can I help you?`);
+        utter.lang = 'en-US';
+        utter.rate = 1.02;
+        utter.pitch = 0.88;
+        const boy = this.pickBoyVoice();
+        if (boy) utter.voice = boy;
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    };
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    if (voices.length) speakNow();
+    else {
+      let ran = false;
+      window.speechSynthesis.onvoiceschanged = () => { if (!ran) { ran = true; speakNow(); } };
+      setTimeout(() => { if (!ran) { ran = true; speakNow(); } }, 180);
+    }
   },
 
-  applyPos() {},
-  bindDrag() {},
+  stopVoiceTyping() {
+    if (this._rec) {
+      try { this._rec.stop(); } catch {}
+      this._rec = null;
+    }
+    this.listening = false;
+    this.syncMicUI();
+  },
+
+  syncMicUI() {
+    const btn = document.getElementById('aiMicBtn');
+    const inp = document.getElementById('aiInput');
+    if (btn) {
+      btn.classList.toggle('is-listening', !!this.listening);
+      btn.title = this.listening ? 'Stop voice typing' : 'Voice typing';
+      btn.setAttribute('aria-pressed', String(!!this.listening));
+    }
+    if (inp) {
+      inp.placeholder = this.listening ? 'Listening... speak now' : 'Ask Jarvis...';
+    }
+  },
+
+  toggleVoiceTyping(u) {
+    if (this.listening) { this.stopVoiceTyping(); return; }
+    const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SR) {
+      if (SPES.App && SPES.App.flash) SPES.App.flash('Voice typing is not supported in this browser. Try Chrome or Edge.');
+      return;
+    }
+    try {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const rec = new SR();
+      rec.lang = 'en-US';
+      rec.interimResults = true;
+      rec.continuous = false;
+      const inp = document.getElementById('aiInput');
+      const baseText = inp && inp.value.trim() ? inp.value.trim() + ' ' : '';
+      this._rec = rec;
+      this.listening = true;
+      this.syncMicUI();
+
+      rec.onresult = ev => {
+        let transcript = '';
+        for (let i = 0; i < ev.results.length; i++) transcript += ev.results[i][0].transcript;
+        const box = document.getElementById('aiInput');
+        if (box) {
+          box.value = (baseText + transcript).trimStart();
+          box.focus();
+        }
+      };
+      rec.onerror = ev => {
+        this.listening = false;
+        this._rec = null;
+        this.syncMicUI();
+        if (ev && ev.error === 'not-allowed' && SPES.App && SPES.App.flash) {
+          SPES.App.flash('Please allow microphone access to use voice typing.');
+        }
+      };
+      rec.onend = () => {
+        this.listening = false;
+        this._rec = null;
+        this.syncMicUI();
+      };
+      rec.start();
+    } catch {
+      this.listening = false;
+      this._rec = null;
+      this.syncMicUI();
+    }
+  },
+
+  spin360() {
+    this._rotY = (this._rotY || 0) + 360;
+    this._spinning = true;
+    this.applyRotation(true);
+    setTimeout(() => { this._spinning = false; }, 950);
+  },
+
+  applyRotation(smooth = false) {
+    const els = document.querySelectorAll('#spesAiWidget .jarvis-rot');
+    els.forEach(el => {
+      el.style.transition = smooth ? 'transform .9s cubic-bezier(.22,1,.36,1)' : 'none';
+      el.style.transform = `rotateY(${this._rotY || 0}deg)`;
+    });
+  },
+
+  botSvg(uid, isBack = false) {
+    const g = id => `jv_${uid}_${id}`;
+    if (isBack) {
+      return `<svg class="jarvis-svg" viewBox="0 0 120 124" aria-hidden="true">
+        <defs>
+          <linearGradient id="${g('w')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="65%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient>
+          <linearGradient id="${g('b')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#93c5fd"/><stop offset="55%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+        </defs>
+        <g class="jarvis-float">
+          <g class="jarvis-arm-rest"><ellipse cx="26" cy="84" rx="8" ry="15" transform="rotate(24 26 84)" fill="url(#${g('w')})"/><path d="M18 76 C22 70 30 70 33 76 L31 85 C27 83 22 83 19 85 Z" fill="url(#${g('b')})"/></g>
+          <g class="jarvis-arm-wave-back"><ellipse cx="95" cy="56" rx="8" ry="15" transform="rotate(34 95 56)" fill="url(#${g('w')})"/><path d="M84 62 C88 57 96 58 99 64 L93 72 C88 71 84 68 84 62 Z" fill="url(#${g('b')})"/></g>
+          <ellipse cx="60" cy="95" rx="23" ry="22" fill="url(#${g('w')})"/>
+          <path d="M38 86 C40 73 80 73 82 86 C76 92 67 93 65 98 L65 106 C65 109 55 109 55 106 L55 98 C53 93 44 92 38 86 Z" fill="url(#${g('b')})"/>
+          <rect x="54" y="84" width="12" height="4" rx="2" fill="#67e8f9" opacity=".85"/>
+          <rect x="56" y="91" width="8" height="3" rx="1.5" fill="#67e8f9" opacity=".6"/>
+          <ellipse cx="29" cy="40" rx="6" ry="11" fill="url(#${g('b')})"/>
+          <ellipse cx="91" cy="40" rx="6" ry="11" fill="url(#${g('b')})"/>
+          <ellipse cx="28" cy="24" rx="3.4" ry="11" transform="rotate(-14 28 24)" fill="url(#${g('b')})"/>
+          <ellipse cx="92" cy="24" rx="3.4" ry="11" transform="rotate(14 92 24)" fill="url(#${g('b')})"/>
+          <rect x="31" y="18" width="58" height="47" rx="19" fill="url(#${g('w')})"/>
+          <path d="M44 24 Q60 20 76 24" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75"/>
+          <circle cx="60" cy="43" r="6" fill="url(#${g('b')})" opacity=".85"/>
+          <circle cx="60" cy="43" r="2.8" fill="#67e8f9"/>
+        </g>
+      </svg>`;
+    }
+    return `<svg class="jarvis-svg" viewBox="0 0 120 124" aria-hidden="true">
+      <defs>
+        <linearGradient id="${g('w')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="68%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient>
+        <linearGradient id="${g('b')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#93c5fd"/><stop offset="52%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+        <linearGradient id="${g('s')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#020617"/></linearGradient>
+      </defs>
+      <g class="jarvis-float">
+        <g class="jarvis-arm-wave">
+          <ellipse cx="22" cy="54" rx="8.5" ry="16" transform="rotate(-38 22 54)" fill="url(#${g('w')})"/>
+          <path d="M22 61 C26 56 34 57 37 64 L32 72 C27 72 22 68 22 61 Z" fill="url(#${g('b')})"/>
+        </g>
+        <g class="jarvis-arm-rest">
+          <ellipse cx="94" cy="84" rx="8" ry="15" transform="rotate(-24 94 84)" fill="url(#${g('w')})"/>
+          <path d="M87 76 C90 70 98 70 102 76 L101 85 C98 83 93 83 89 85 Z" fill="url(#${g('b')})"/>
+        </g>
+        <ellipse cx="60" cy="95" rx="23" ry="22" fill="url(#${g('w')})"/>
+        <path d="M38 86 C40 73 80 73 82 86 C76 92 67 93 65 98 L65 106 C65 109 55 109 55 106 L55 98 C53 93 44 92 38 86 Z" fill="url(#${g('b')})"/>
+        <circle class="jarvis-core" cx="60" cy="86" r="7.5" fill="#67e8f9" stroke="#e0f2fe" stroke-width="1.8"/>
+        <ellipse cx="29" cy="40" rx="6" ry="11" fill="url(#${g('b')})"/>
+        <ellipse cx="91" cy="40" rx="6" ry="11" fill="url(#${g('b')})"/>
+        <ellipse cx="28" cy="24" rx="3.4" ry="11" transform="rotate(-14 28 24)" fill="url(#${g('b')})"/>
+        <ellipse cx="92" cy="24" rx="3.4" ry="11" transform="rotate(14 92 24)" fill="url(#${g('b')})"/>
+        <rect x="31" y="18" width="58" height="47" rx="19" fill="url(#${g('w')})"/>
+        <rect x="38" y="25" width="44" height="33" rx="10" fill="url(#${g('s')})"/>
+        <path d="M43 32 L43 29 L46 29 M74 29 L77 29 L77 32 M43 51 L43 54 L46 54 M74 54 L77 54 L77 51" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".85"/>
+        <g class="jarvis-eyes">
+          <path d="M46 43 Q52 35 58 43" stroke="#67e8f9" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+          <path d="M62 43 Q68 35 74 43" stroke="#67e8f9" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+        </g>
+      </g>
+    </svg>`;
+  },
+
+  botAvatar(uid, cls = '') {
+    return `<span class="jarvis-3d ${cls}" data-jarvis-spin="1" title="Drag left/right to rotate Jarvis 360°">
+      <span class="jarvis-rot" style="transform:rotateY(${this._rotY || 0}deg)">
+        <span class="jarvis-face front">${this.botSvg(uid + 'f', false)}</span>
+        <span class="jarvis-face back">${this.botSvg(uid + 'b', true)}</span>
+      </span>
+    </span>`;
+  },
+
+  applyPos() { this.applyRotation(false); },
+
+  bindDrag() {
+    if (this._rotInit) return;
+    this._rotInit = true;
+    let rotating = false, startX = 0, startRot = 0, moved = false;
+
+    const start = e => {
+      const target = e.target && e.target.closest ? e.target.closest('[data-jarvis-spin="1"]') : null;
+      if (!target) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      rotating = true;
+      moved = false;
+      this._wasDragged = false;
+      startX = e.clientX;
+      startRot = this._rotY || 0;
+    };
+
+    const move = e => {
+      if (!rotating) return;
+      const dx = e.clientX - startX;
+      if (Math.abs(dx) >= 7) {
+        moved = true;
+        this._wasDragged = true;
+      }
+      if (!moved) return;
+      this._rotY = startRot + dx * 2.2;
+      this.applyRotation(false);
+    };
+
+    const end = () => {
+      if (!rotating) return;
+      rotating = false;
+      if (moved) {
+        setTimeout(() => { this._wasDragged = false; }, 120);
+      }
+    };
+
+    document.addEventListener('pointerdown', start);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  },
 
   ensureWelcome(u) {
     if (!u) return;
@@ -66,8 +289,8 @@ SPES.Assistant = {
       this.msgs = [{
         from: 'bot',
         text: u.role === 'beneficiary'
-          ? `Hi ${u.name.split(' ')[0]}! I'm **Spes Hub Assistant** 🤖\nChat with me naturally about your attendance, schedule, QR pass, journals, holidays, or anything in SPES Hub!`
-          : `Hello ${u.name}! I'm **Spes Hub Assistant** 🤖\nChat with me anytime for today's live attendance summary, absent list, pending approvals, holiday/backup help, or announcement drafts.`,
+          ? `Hello ${u.name.split(' ')[0]}! I'm **Jarvis** 🤖\nChat or use voice typing to ask me about your attendance, schedule, QR pass, journals, holidays, or anything in SPES Hub!`
+          : `Hello ${u.name}! I'm **Jarvis** 🤖\nChat or use voice typing anytime for today's live attendance summary, absent list, pending approvals, holiday/backup help, or announcement drafts.`,
         ts: Date.now()
       }];
     }
@@ -223,7 +446,7 @@ SPES.Assistant = {
     }
     if (/(who are you|what are you|your name|what is spes|about spes)/.test(q)) {
       return {
-        text: `I'm **Spes Hub Assistant** 🤖 — your guide for **SPES Hub** (*Special Program for Employment of Students*, Davao Oriental Provincial Capitol / PESO). I can check your live SPES status and answer questions about attendance, schedules, QR passes, journals, holidays, and more!`
+        text: `I'm **Jarvis** 🤖 — your AI guide for **SPES Hub** (*Special Program for Employment of Students*, Davao Oriental Provincial Capitol / PESO). I can check your live SPES status and answer questions about attendance, schedules, QR passes, journals, holidays, and more!`
       };
     }
     if (/(dark mode|light mode|theme|language|sound|font|profile photo|avatar|change name)/.test(q)) {
@@ -423,6 +646,7 @@ SPES.Assistant = {
   },
 
   async send(u, text) {
+    this.stopVoiceTyping();
     const clean = String(text || '').trim();
     if (!clean || !u || this.typing) return;
     this.ensureWelcome(u);
@@ -470,10 +694,11 @@ SPES.Assistant = {
     this.ensureWelcome(u);
     const chips = this.quickPrompts(u);
     return `<div class="ai-widget ${this.open ? 'is-open' : ''}" id="spesAiWidget">
-      ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Spes Hub Assistant">
+      ${this.open ? `<div class="ai-panel" role="dialog" aria-label="Jarvis">
         <div class="ai-head">
-          <img class="ai-bot-img" src="img/spes-bot.png" alt="Spes Hub Assistant">
-          <div class="ai-htxt"><b>Spes Hub Assistant</b><small><i class="ai-dot"></i>${this._mode === 'gemini' ? 'Online · Gemini AI' : 'Online · SPES Guide'}</small></div>
+          ${this.botAvatar('hdr', 'jarvis-hdr')}
+          <div class="ai-htxt"><b>Jarvis</b><small><i class="ai-dot"></i>Online</small></div>
+          <button type="button" class="ai-hbtn" data-act="ai_spin" title="Rotate Jarvis 360°">🔄</button>
           <button type="button" class="ai-hbtn" data-act="ai_voice" title="${this.voiceOn ? 'Mute voice greeting' : 'Enable voice greeting'}">${this.voiceOn ? '🔊' : '🔇'}</button>
           <button type="button" class="ai-hbtn" data-act="ai_clear" title="Clear chat">↺</button>
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
@@ -492,13 +717,14 @@ SPES.Assistant = {
           ${chips.map(c => `<button type="button" class="ai-chip" data-act="ai_quick" data-q="${this.esc(c)}">${this.esc(c)}</button>`).join('')}
         </div>
         <form class="ai-bar" data-form="ai_chat">
-          <input name="q" id="aiInput" maxlength="500" autocomplete="off" placeholder="Ask Spes Hub Assistant...">
+          <button type="button" id="aiMicBtn" class="ai-mic ${this.listening ? 'is-listening' : ''}" data-act="ai_mic" title="${this.listening ? 'Stop voice typing' : 'Voice typing'}" aria-label="Voice typing" aria-pressed="${this.listening ? 'true' : 'false'}">🎤</button>
+          <input name="q" id="aiInput" maxlength="500" autocomplete="off" placeholder="${this.listening ? 'Listening... speak now' : 'Ask Jarvis...'}">
           <button type="submit" class="btn ai-send" style="margin:0">Send</button>
         </form>
       </div>` : ''}
-      <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Spes Hub Assistant" title="Spes Hub Assistant">
-        <img src="img/spes-bot.png" alt="Spes Hub Assistant" draggable="false">
-        <span class="ai-fab-lbl">Spes Hub Assistant</span>
+      <button type="button" class="ai-fab" data-act="ai_toggle" aria-label="Open Jarvis" title="Jarvis (drag to rotate 360°)">
+        ${this.botAvatar('fab', 'jarvis-fab')}
+        <span class="ai-fab-lbl">Jarvis · Drag to spin 360°</span>
       </button>
     </div>`;
   },

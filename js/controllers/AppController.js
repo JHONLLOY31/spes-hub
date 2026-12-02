@@ -952,17 +952,20 @@ SPES.App = {
     else if (a === 'ai_toggle' && SPES.Assistant) {
       if (SPES.Assistant._wasDragged) return;
       SPES.Assistant.open = !SPES.Assistant.open;
+      if (!SPES.Assistant.open) SPES.Assistant.stopVoiceTyping();
       SPES.Assistant.mountWidget(u);
       if (SPES.Assistant.open) SPES.Assistant.speakGreeting(u);
       return;
     }
+    else if (a === 'ai_spin' && SPES.Assistant) { SPES.Assistant.spin360(); return; }
+    else if (a === 'ai_mic' && SPES.Assistant) { SPES.Assistant.toggleVoiceTyping(u); return; }
     else if (a === 'ai_voice' && SPES.Assistant) {
       SPES.Assistant.voiceOn = !SPES.Assistant.voiceOn;
       if (!SPES.Assistant.voiceOn && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} }
       SPES.Assistant.mountWidget(u);
       return;
     }
-    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.stopVoiceTyping(); SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_clear' && SPES.Assistant) { SPES.Assistant._uid = null; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_quick' && SPES.Assistant) { SPES.Assistant.send(u, d.q); return; }
     else if (a === 'ai_nav' && SPES.Assistant) { SPES.Assistant.open = false; return this.go(d.t); }
