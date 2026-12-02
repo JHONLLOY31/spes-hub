@@ -282,7 +282,7 @@ SPES.App = {
           }
         }
       } finally { this._chatPollBusy = false; }
-    }, 900);
+    }, 1800);
 
     setInterval(() => this.tickClock(), 1000);
     setInterval(() => {
@@ -338,12 +338,23 @@ SPES.App = {
       return;
     }
 
-    // Restore active session from HttpOnly cookie
-    const meRes = await SPES.API.get('/api/me');
-    if (meRes.ok && meRes.data && meRes.data.user) {
-      const u = meRes.data.user;
-      if ((u.role !== 'beneficiary') === (this.portal() === 'admin')) {
-        await SPES.API.bootstrap();
+    // Instant paint from session cache if available, then refresh in background (eliminates 2-step /api/me + /api/bootstrap wait)
+    const isAdminPortal = this.portal() === 'admin';
+    if (SPES.API.restoreCache()) {
+      const cu = this.user();
+      if (cu && (cu.role !== 'beneficiary') === isAdminPortal) {
+        this.render();
+        this.syncBg(true);
+        return;
+      }
+      SPES.DB.clear();
+    }
+
+    const boot = await SPES.API.bootstrap();
+    if (boot.ok && this.user()) {
+      if ((this.user().role !== 'beneficiary') !== isAdminPortal) {
+        SPES.DB.clear();
+      } else {
         this._syncAt = Date.now();
       }
     }
@@ -353,13 +364,17 @@ SPES.App = {
   // Silent background refresh so clicks render in 0ms while staying up to date across devices
   syncBg(force = false) {
     if (!this.user() || this._syncing || document.hidden) return;
-    if (!force && Date.now() - this._syncAt < 20000) return;
+    if (!force && Date.now() - this._syncAt < 25000) return;
     this._syncing = true;
     const prevTab = this.s.tab;
     SPES.API.bootstrap().then(r => {
       this._syncing = false;
-      if (!r.ok) return;
+      if (!r.ok) {
+        if (r.status === 401) { this.anim = false; this.render(); }
+        return;
+      }
       this._syncAt = Date.now();
+      if (r.changed === false) return; // Skip pointless full-DOM re-render when nothing changed!
       // Don't interrupt active typing, open modals, or an active game round
       const ae = document.activeElement;
       const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
@@ -443,9 +458,9 @@ SPES.App = {
     setTimeout(() => {
       this.render(true);
       const app = document.getElementById('app');
-      if (reveal) { app.classList.add('just-in'); setTimeout(() => app.classList.remove('just-in'), 900); }
-      o.classList.add('out'); setTimeout(() => o.remove(), 450);
-    }, 550);
+      if (reveal) { app.classList.add('just-in'); setTimeout(() => app.classList.remove('just-in'), 500); }
+      o.classList.add('out'); setTimeout(() => o.remove(), 220);
+    }, 240);
   },
   go(tab) {
     if (SPES.QrView) SPES.QrView.stopCamera();
@@ -454,7 +469,7 @@ SPES.App = {
     const lay = document.querySelector('#app > .layout');
     if (lay) lay.classList.remove('side-open');
     this.render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
     this.syncBg();
   },
 

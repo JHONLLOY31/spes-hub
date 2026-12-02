@@ -12,6 +12,7 @@ SPES.DB = {
   },
   clear() {
     this._store = {};
+    try { sessionStorage.removeItem('spes_boot_v1:' + (window.SPES_PORTAL || 'user')); } catch {}
   },
   id() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -40,10 +41,12 @@ SPES.API = {
   put(path, body = {}) { return this.req('PUT', path, body); },
   del(path) { return this.req('DELETE', path); },
 
-  async bootstrap() {
-    const r = await this.get('/api/bootstrap');
-    if (!r.ok) return r;
-    const d = r.data;
+  _bootSig: '',
+  applyBootstrap(d, save = true) {
+    if (!d || !d.me) return false;
+    const sig = JSON.stringify(d);
+    const changed = sig !== this._bootSig;
+    this._bootSig = sig;
     SPES.DB.set('me', d.me);
     SPES.DB.set('serverDate', d.serverDate);
     SPES.DB.set('batches', d.batches || []);
@@ -63,6 +66,32 @@ SPES.API = {
     SPES.DB.set('presence', d.presence || {});
     SPES.DB.set('messages', d.messages || []);
     SPES.DB.set('answerKeyHas', !!d.answerKeyHas);
+    if (save) {
+      try {
+        if (sig.length < 1800000) sessionStorage.setItem('spes_boot_v1:' + (window.SPES_PORTAL || 'user'), sig);
+      } catch {}
+    }
+    return changed;
+  },
+
+  restoreCache() {
+    try {
+      const raw = sessionStorage.getItem('spes_boot_v1:' + (window.SPES_PORTAL || 'user'));
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || !d.me) return false;
+      this.applyBootstrap(d, false);
+      return true;
+    } catch { return false; }
+  },
+
+  async bootstrap() {
+    const r = await this.get('/api/bootstrap');
+    if (!r.ok) {
+      if (r.status === 401) SPES.DB.clear();
+      return r;
+    }
+    r.changed = this.applyBootstrap(r.data, true);
     return r;
   }
 };

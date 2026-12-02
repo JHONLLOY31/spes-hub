@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const {
   sb, sbAuth, emailFor, sha, hashSecret, verifySecret,
   nowInTz, photoUrl, extractStoragePath, uploadDataUrl, seedDemo
@@ -607,11 +608,11 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     sb.from('events').select('*').order('date', { ascending: true }),
     sb.from('announcements').select('*').order('created_at', { ascending: false }).limit(50),
     staff
-      ? sb.from('notifications').select('*').in('target', [user.id, 'staff']).order('created_at', { ascending: false }).limit(200)
-      : sb.from('notifications').select('*').in('target', [user.id, 'all', 'batch:' + (user.batch_code || '')]).order('created_at', { ascending: false }).limit(200),
-    sb.from('activity').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+      ? sb.from('notifications').select('*').in('target', [user.id, 'staff']).order('created_at', { ascending: false }).limit(80)
+      : sb.from('notifications').select('*').in('target', [user.id, 'all', 'batch:' + (user.batch_code || '')]).order('created_at', { ascending: false }).limit(80),
+    sb.from('activity').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(25),
     staff
-      ? sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(200)
+      ? sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(100)
       : sb.from('feedback').select('*').eq('user_id', user.id),
     staff
       ? sb.from('game_progress').select('*')
@@ -622,11 +623,11 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
       ? sb.from('app_settings').select('value').eq('key', 'answer_key').maybeSingle()
       : Promise.resolve({ data: null }),
     (user.role === 'beneficiary' || user.role === 'admin')
-      ? sb.from('messages').select('*').or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).order('created_at', { ascending: true }).limit(500)
+      ? sb.from('messages').select('*').or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).order('created_at', { ascending: false }).limit(200)
       : Promise.resolve({ data: [] }),
     staff
-      ? sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(200)
-      : sb.from('bug_reports').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50)
+      ? sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(100)
+      : sb.from('bug_reports').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40)
   ]);
 
   const progress = {};
@@ -666,7 +667,7 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     progress,
     points,
     presence,
-    messages: (msgRes.data || []).map(mapMessage),
+    messages: (msgRes.data || []).slice().reverse().map(mapMessage),
     answerKeyHas: !!(keyRes.data && keyRes.data.value && keyRes.data.value.hash)
   }];
 });
@@ -1838,9 +1839,23 @@ const readJson = req => {
     req.on('end', () => { try { ok(JSON.parse(Buffer.concat(parts).toString() || '{}')); } catch { bad({ status: 400, msg: 'Invalid JSON.' }); } });
   });
 };
-const send = (res, code, obj, headers = {}) => {
+const send = (res, code, obj, headers = {}, req = null) => {
+  const raw = Buffer.from(JSON.stringify(obj), 'utf8');
+  const accept = (req && req.headers && req.headers['accept-encoding']) || '';
+  if (raw.length > 1024 && /\bgzip\b/i.test(accept)) {
+    const gz = zlib.gzipSync(raw, { level: 6 });
+    res.writeHead(code, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Encoding': 'gzip',
+      'Vary': 'Accept-Encoding',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...headers
+    });
+    return res.end(gz);
+  }
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
-  res.end(JSON.stringify(obj));
+  res.end(raw);
 };
 
 async function api(req, res, url) {
@@ -1866,7 +1881,7 @@ async function api(req, res, url) {
   const result = await r.handler({ req, res, url, body, user, params: url.pathname.match(r.re).groups || {} });
   if (!result) return;
   const [status, data, headers] = result;
-  send(res, status, data, headers);
+  send(res, status, data, headers, req);
 }
 
 // ---- Static files ----

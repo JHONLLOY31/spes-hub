@@ -2641,3 +2641,12 @@ html[data-theme="dark"] .ai-widget.is-top .ai-callout::after{
   .jarvis-fab{width:58px;height:60px}
   .ai-callout{max-width:210px;font-size:.72rem;padding:.46rem .68rem}
 }
+
+/* ==== Smooth 60 FPS GPU & Scroll Performance ==== */
+.attrow,.jcard,.lb-row,.notif-item{content-visibility:auto;contain-intrinsic-size:auto 92px}
+@media(max-width:768px){
+  .card,.stat,.gd-card,.gd-kpi,.lb-podium-card,.badge-card,.ai-panel,.topbar,.modal-box{
+    backdrop-filter:blur(6px)!important;
+    -webkit-backdrop-filter:blur(6px)!important;
+  }
+}
