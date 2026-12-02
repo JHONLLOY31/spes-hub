@@ -1,52 +1,59 @@
-// Small sound effects made with the browser's Web Audio (no audio files needed).
+// Subtle, simple UI sound effects for important actions only (Web Audio, no audio files needed).
 SPES.Sound = {
-  on: true, ctx: null, _tileIdx: 0, _lastTap: 0,
-  _tileNotes: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 880.0, 783.99],
-  tone(f, d, type = 'sine', v = 0.15, at = 0) {
+  on: true, ctx: null, _lastTap: 0,
+  tone(f, d, type = 'sine', v = 0.08, at = 0) {
     if (!this.on) return;
     try {
       const c = this.ctx || (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
       if (c.state === 'suspended') c.resume();
       const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
-      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d);
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.01);
     } catch (e) { /* sound is optional */ }
   },
-  tile(freq) {
+  softTap() {
     if (!this.on) return;
     const now = Date.now();
-    if (now - this._lastTap < 45) return;
+    if (now - this._lastTap < 80) return;
     this._lastTap = now;
-    const f = freq || this._tileNotes[this._tileIdx++ % this._tileNotes.length];
-    // Crisp Piano-Tiles / glass-tile tap: warm triangle body + sparkling octave harmonic + soft woody attack
-    this.tone(f, 0.15, 'triangle', 0.11, 0);
-    this.tone(f * 2, 0.08, 'sine', 0.045, 0);
-    this.tone(f * 0.5, 0.06, 'sine', 0.035, 0);
+    // Simple, calm, subtle UI pop
+    this.tone(560, 0.065, 'sine', 0.055, 0);
   },
   play(n) {
     const m = {
-      ok: () => { this.tone(659.25, .13, 'triangle', .12, 0); this.tone(987.77, .2, 'triangle', .13, .08); },
-      bad: () => this.tone(140, .3, 'sawtooth', .1),
-      click: () => this.tile(),
-      tile: () => this.tile(),
-      flip: () => this.tile(659.25),
-      lampOn: () => { this.tone(1200, .025, 'square', .06, 0); this.tone(1650, .035, 'triangle', .07, .028); this.tone(523, .16, 'sine', .09, .05); this.tone(784, .22, 'sine', .08, .09); },
-      lampOff: () => { this.tone(920, .025, 'square', .06, 0); this.tone(480, .04, 'triangle', .06, .026); this.tone(260, .16, 'sine', .07, .05); },
-      win: () => [523, 659, 784, 1046].forEach((f, i) => this.tone(f, .3, 'triangle', .14, i * .11))
+      ok: () => { this.tone(523.25, .14, 'sine', .08, 0); this.tone(659.25, .18, 'sine', .08, .08); },
+      bad: () => { this.tone(240, .12, 'triangle', .06, 0); this.tone(190, .16, 'triangle', .06, .09); },
+      click: () => this.softTap(),
+      tile: () => this.softTap(),
+      flip: () => this.tone(480, .05, 'sine', .045, 0),
+      lampOn: () => { this.tone(523.25, .12, 'sine', .06, 0); this.tone(783.99, .18, 'sine', .06, .06); },
+      lampOff: () => { this.tone(523.25, .1, 'sine', .05, 0); this.tone(392.0, .14, 'sine', .05, .06); },
+      win: () => [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, .22, 'sine', .085, i * .1))
     };
     (m[n] || (() => {}))();
   },
-  bindGlobalTiles() {
+  bindImportantButtons() {
     if (this._bound || typeof document === 'undefined') return;
     this._bound = true;
-    const SEL = 'button, a, [role="button"], .btn, .ai-chip, .ai-callout, [data-act], [data-go], [data-tab], input[type="submit"], input[type="button"], summary';
+    const IMPORTANT_ACTS = new Set([
+      'approve', 'decline', 'att_ok', 'att_no', 'ex_ok', 'ex_no',
+      'ai_toggle', 'download_qr', 'download_id', 'backup_zip', 'backup_json',
+      'logout', 'del_notif', 'bug_resolve'
+    ]);
     document.addEventListener('pointerdown', e => {
       if (!this.on) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const el = e.target && e.target.closest ? e.target.closest(SEL) : null;
-      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
-      this.tile();
+      const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], [data-act]') : null;
+      if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
+      const isSubmit = btn.type === 'submit' || (btn.tagName === 'BUTTON' && btn.classList.contains('btn') && btn.closest('form') && btn.type !== 'button');
+      const act = btn.dataset && btn.dataset.act;
+      if (isSubmit || (act && IMPORTANT_ACTS.has(act))) {
+        this.softTap();
+      }
     }, { passive: true });
   }
 };
-SPES.Sound.bindGlobalTiles();
+SPES.Sound.bindImportantButtons();
