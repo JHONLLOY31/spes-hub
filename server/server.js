@@ -1426,7 +1426,7 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
   if (!apiKey) return [200, { ok: true, mode: 'local', reply: null }];
 
   const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
-  const ctxSummary = str(body.context, 1200);
+  const ctxSummary = str(body.context, 3800);
   const systemPrompt = [
     'You are "Spes Hub Assistant", the friendly, concise AI assistant built into SPES Hub (Special Program for Employment of Students — Davao Oriental Provincial Capitol / PESO).',
     `Current user: ${user.name} (role: ${user.role}, batch: ${user.batch_code || 'N/A'}, SPES ID: ${user.spes_id || 'N/A'}).`,

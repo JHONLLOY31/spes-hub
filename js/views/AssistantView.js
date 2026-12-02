@@ -26,22 +26,122 @@ SPES.Assistant = {
   },
 
   buildContext(u) {
-    const A = SPES.AttendanceModel, J = SPES.JournalModel, G = SPES.GameModel, U = SPES.UserModel;
+    const A = SPES.AttendanceModel, J = SPES.JournalModel, G = SPES.GameModel, U = SPES.UserModel, B = SPES.BatchModel, E = SPES.EventModel, N = SPES.NotifModel;
     const today = SPES.DB.get('serverDate') || A.day();
+    const nowPht = new Intl.DateTimeFormat('en-PH', {
+      timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', hour12: true
+    }).format(new Date());
+    const hol = A.holidayOn ? A.holidayOn(today) : null;
+    const dayType = A.isRestDay(today) ? 'Weekend Rest Day' : hol ? `Declared Holiday (${hol.title})` : A.isWorkFromHome(today) ? 'Friday Work From Home (WFH)' : 'Regular On-Site Duty Day';
+
+    const upcomingEvs = E.all()
+      .filter(e => e.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 6)
+      .map(e => `${e.date}: ${e.title} (${e.type})`)
+      .join('; ') || 'None';
+
+    const recentAnns = (SPES.DB.get('ann', []) || [])
+      .filter(a => u.role !== 'beneficiary' || a.target === 'all' || a.target === 'batch:' + (u.batch || ''))
+      .slice(0, 4)
+      .map(a => `${a.title} [${a.target}]`)
+      .join('; ') || 'None';
+
+    const unreadNotifs = N && N.unread ? N.unread(u) : 0;
+    const unreadMsgs = SPES.ChatView && SPES.ChatView.unreadCount ? SPES.ChatView.unreadCount(u) : 0;
+    const common = [
+      `Current Philippine Date/Time: ${nowPht} (ISO date: ${today})`,
+      `Today Status: ${dayType}`,
+      `Unread Notifications: ${unreadNotifs} | Unread Messages: ${unreadMsgs}`,
+      `Upcoming Calendar Events/Holidays: ${upcomingEvs}`,
+      `Recent Announcements: ${recentAnns}`
+    ];
+
     if (u.role === 'beneficiary') {
       const dates = U.workDates(u);
-      const presentDays = dates.filter(ds => A.dayStatus(u.id, ds, ds >= today)[1] === 'full').length;
-      const subJ = J.forUser(u.id).filter(j => j.status === 'submitted').length;
-      return `Today: ${today}. Days present: ${presentDays}/20 (total scheduled workdays incl. make-up/holidays: ${dates.length}). Journals submitted: ${subJ}/20. Game points: ${G.total(u.id)} (${G.completed(u.id)}/20 rooms).`;
+      const presentDates = [], absentDates = [], excusedDates = [], holidayDates = [], pendingDates = [];
+      for (const ds of dates) {
+        const [lbl, st] = A.dayStatus(u.id, ds, ds >= today);
+        if (st === 'full') presentDates.push(ds);
+        else if (st === 'hol') holidayDates.push(ds);
+        else if (st === 'exc') excusedDates.push(ds);
+        else if (st === 'abs') absentDates.push(ds);
+        else if (st === 'part' && ds <= today) pendingDates.push(`${ds} (${lbl})`);
+      }
+      const myAtt = A.forUser(u.id);
+      const todaySlots = myAtt.filter(a => a.date === today).map(a => `${a.slot}:${a.status}${a.lateMinutes ? `(late ${a.lateMinutes}m)` : '(on-time)'}`).join(', ') || 'None yet';
+      const lateCount = myAtt.filter(a => (a.lateMinutes || 0) > 0 && a.status !== 'rejected').length;
+      const lateMins = myAtt.reduce((s, a) => s + (a.status !== 'rejected' ? (a.lateMinutes || 0) : 0), 0);
+      const ptsDeducted = myAtt.reduce((s, a) => s + (a.pointsDeducted || 0), 0);
+
+      const myJrns = J.forUser(u.id);
+      const subJ = myJrns.filter(j => j.status === 'submitted').length;
+      const draftJ = myJrns.filter(j => j.status === 'draft').length;
+
+      const board = G.leaderboard(u.batch, false);
+      const myRank = board.findIndex(r => r.name === u.name) + 1;
+      const badges = SPES.App && SPES.App.badgeList ? SPES.App.badgeList(u, true) : [];
+      const earnedBadges = badges.filter(b => b.got).map(b => b.name);
+      const todayDayIdx = dates.indexOf(today) + 1;
+
+      return [
+        ...common,
+        `Beneficiary Schedule: Day 1 = ${dates[0] || '—'}, Final Day (Day ${dates.length}) = ${dates[dates.length - 1] || '—'}, Today is ${todayDayIdx > 0 ? 'Day ' + todayDayIdx : 'not a scheduled workday'}.`,
+        `Attendance Summary: Present = ${presentDates.length}/20, Absences = ${absentDates.length}${absentDates.length ? ' (' + absentDates.slice(0, 8).join(', ') + ')' : ''}, Excused = ${excusedDates.length}, Holidays = ${holidayDates.length}, Pending/Half-day = ${pendingDates.length}.`,
+        `Extra Patch-up/Make-up Days Added: ${Math.max(0, dates.length - 20)}.`,
+        `Today's Slots: ${todaySlots}. Total Late Check-ins: ${lateCount} (${lateMins} mins, -${ptsDeducted} pts deducted).`,
+        `Daily Journals: ${subJ}/20 submitted, ${draftJ} draft(s), ${Math.max(0, 20 - subJ)} remaining.`,
+        `Games & Leaderboard: ${G.total(u.id)} pts, ${G.completed(u.id)}/20 rooms completed, Batch Rank #${myRank || '—'} of ${board.length}.`,
+        `Badges Earned (${earnedBadges.length}/${badges.length}): ${earnedBadges.slice(0, 12).join(', ') || 'None yet'}.`
+      ].join('\n');
     }
+
+    // Staff (Admin or Office Head) — safe operational summary (no passwords, no emails, no raw PIS)
     const bens = U.all().filter(x => x.role === 'beneficiary');
     const approved = bens.filter(x => x.status === 'approved');
-    const pendingU = bens.filter(x => x.status === 'pending').length;
+    const pendingUsers = bens.filter(x => x.status === 'pending');
+    const declinedUsers = bens.filter(x => x.status === 'rejected');
     const allAtt = A.all();
-    const pendAtt = allAtt.filter(a => a.status === 'pending').length;
-    const presentToday = approved.filter(b => A.isManual(b.id, today) || allAtt.some(a => a.userId === b.id && a.date === today && (a.status === 'approved' || a.status === 'pending'))).length;
-    const jSub = J.all().filter(j => j.status === 'submitted').length;
-    return `Today: ${today}. Approved beneficiaries: ${approved.length}. Present today: ${presentToday}. Awaiting approval: ${pendingU}. Pending attendance proofs: ${pendAtt}. Submitted journals: ${jSub}.`;
+    const pendAtt = allAtt.filter(a => a.status === 'pending');
+    const pendExc = A.excuses().filter(e => e.status === 'pending');
+    const jrnsSub = J.all().filter(j => j.status === 'submitted');
+    const openBugs = (SPES.DB.get('bugs', []) || []).filter(b => b.status !== 'resolved');
+
+    const presentNames = [], absentNames = [], lateNames = [], excusedNames = [];
+    for (const b of approved) {
+      const dr = allAtt.filter(a => a.userId === b.id && a.date === today);
+      const ex = A.excuseOn(b.id, today);
+      const hm = A.isManual(b.id, today);
+      const hv = hm || dr.some(a => a.status === 'approved' || a.status === 'pending');
+      const lateRec = dr.find(a => (a.lateMinutes || 0) > 0 && a.status !== 'rejected');
+      if (ex && ex.status === 'approved') excusedNames.push(b.name);
+      else if (hv) {
+        presentNames.push(b.name);
+        if (lateRec) lateNames.push(`${b.name} (${lateRec.lateMinutes}m)`);
+      } else absentNames.push(`${b.name} (${b.batch || '—'})`);
+    }
+
+    const batchSummary = B.all().map(b => {
+      const mem = approved.filter(x => x.batch === b.code);
+      const pres = mem.filter(x => A.isManual(x.id, today) || allAtt.some(a => a.userId === x.id && a.date === today && (a.status === 'approved' || a.status === 'pending'))).length;
+      const jCnt = jrnsSub.filter(j => mem.some(m => m.id === j.userId)).length;
+      return `${b.code} (${b.name}): ${mem.length} members, ${pres} present today, ${jCnt} journals submitted`;
+    }).join(' | ') || 'No batches';
+
+    const topBoard = approved.map(b => ({
+      name: b.name, batch: b.batch, g: G.total(b.id), j: J.pointsForUser ? J.pointsForUser(b.id) : 0
+    })).sort((a, b) => (u.role === 'head' ? (b.g + b.j) - (a.g + a.j) : b.g - a.g)).slice(0, 5)
+      .map((x, i) => `#${i + 1} ${x.name} (${x.batch}): ${x.g}G${u.role === 'head' ? `+${x.j}J` : ''}`).join(', ');
+
+    return [
+      ...common,
+      `Staff Overview: ${approved.length} approved beneficiaries, ${pendingUsers.length} awaiting approval (${pendingUsers.slice(0, 6).map(x => x.name).join(', ') || 'none'}), ${declinedUsers.length} declined.`,
+      `Today's Attendance: Present = ${presentNames.length}, Absent = ${absentNames.length}${absentNames.length ? ' [' + absentNames.slice(0, 10).join(', ') + ']' : ''}, Late = ${lateNames.length}${lateNames.length ? ' [' + lateNames.slice(0, 8).join(', ') + ']' : ''}, Excused = ${excusedNames.length}.`,
+      `Queues: Pending Attendance Proofs = ${pendAtt.length}, Pending Excuses = ${pendExc.length}, Submitted Journals = ${jrnsSub.length}, Open Bug Reports = ${openBugs.length}.`,
+      `Batches: ${batchSummary}`,
+      `Top Leaderboard: ${topBoard || 'None'}`
+    ].join('\n');
   },
 
   fmt(text) {
@@ -89,6 +189,29 @@ SPES.Assistant = {
       const last = dates[dates.length - 1] || '—';
       return {
         text: `📅 Your Day 1 is **${dates[0] || '—'}** and your scheduled final workday (Day ${dates.length}) is **${last}** (automatically adjusted for weekends, Holidays, and approved make-up days).`,
+        action: ['attendance', 'Open Attendance']
+      };
+    }
+
+    // 2b. Current date / day today (All Roles)
+    if (/(what.*day|what.*date|today.*date|anong araw|petsa ngayon|unsa.*adlaw)/.test(q)) {
+      const nowPht = new Intl.DateTimeFormat('en-PH', {
+        timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true
+      }).format(new Date());
+      const hol = A.holidayOn ? A.holidayOn(today) : null;
+      const st = A.isRestDay(today) ? 'Weekend Rest Day' : hol ? `Holiday (${hol.title})` : A.isWorkFromHome(today) ? 'Work From Home Friday' : 'Regular On-Site Duty Day';
+      return { text: `📅 Today is **${nowPht}** (Philippine Time).\n**Schedule Status:** ${st}.` };
+    }
+
+    // 2c. Beneficiary personal absences count
+    if (!staff && /(how many absen|my absen|ilan.*absent|absent.*ko)/.test(q)) {
+      const dates = U.workDates(u);
+      const abs = dates.filter(ds => A.dayStatus(u.id, ds, ds >= today)[1] === 'abs');
+      return {
+        text: abs.length
+          ? `📋 You currently have **${abs.length} absence${abs.length > 1 ? 's' : ''}**: ${abs.slice(0, 8).join(', ')}.\n*(You can file an Excuse in Attendance if any absence was due to sickness or an emergency.)*`
+          : `🎉 Great job! You have **0 absences** recorded so far!`,
         action: ['attendance', 'Open Attendance']
       };
     }
