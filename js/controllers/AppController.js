@@ -959,6 +959,11 @@ SPES.App = {
     }
     else if (a === 'ai_spin' && SPES.Assistant) { SPES.Assistant.spin360(); return; }
     else if (a === 'ai_mic' && SPES.Assistant) { SPES.Assistant.toggleVoiceTyping(u); return; }
+    else if (a === 'ai_speak' && SPES.Assistant) {
+      const m = SPES.Assistant.msgs[Number(d.i)];
+      if (m && m.text) { SPES.Assistant.voiceOn = true; SPES.Assistant.speakText(m.text, true); }
+      return;
+    }
     else if (a === 'ai_voice' && SPES.Assistant) {
       SPES.Assistant.voiceOn = !SPES.Assistant.voiceOn;
       if (!SPES.Assistant.voiceOn && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} }

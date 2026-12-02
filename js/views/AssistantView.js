@@ -12,6 +12,8 @@ SPES.Assistant = {
   listening: false,
   _rec: null,
   _silenceTimer: null,
+  _utter: null,
+  _voiceUnlocked: false,
   _rotY: 0,
   _spinning: false,
   _rotInit: false,
@@ -89,36 +91,61 @@ SPES.Assistant = {
       .slice(0, 420);
   },
 
-  speakText(rawText) {
+  unlockVoice() {
+    if (this._voiceUnlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.getVoices) synth.getVoices();
+      const silent = new SpeechSynthesisUtterance(' ');
+      silent.volume = 0;
+      silent.rate = 2;
+      silent.lang = 'en-US';
+      this._utter = silent;
+      synth.speak(silent);
+      this._voiceUnlocked = true;
+    } catch {}
+  },
+
+  speakText(rawText, fromUserGesture = false) {
     if (!this.voiceOn || (SPES.Sound && SPES.Sound.on === false)) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const text = this.cleanForSpeech(rawText);
     if (!text) return;
-    const speakNow = () => {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'en-US';
-        utter.rate = 1.06;
-        utter.pitch = 1.55;
-        const v = this.pickBabyVoice();
-        if (v) utter.voice = v;
-        window.speechSynthesis.speak(utter);
-      } catch {}
-    };
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    if (voices.length) speakNow();
-    else {
-      let ran = false;
-      window.speechSynthesis.onvoiceschanged = () => { if (!ran) { ran = true; speakNow(); } };
-      setTimeout(() => { if (!ran) { ran = true; speakNow(); } }, 180);
-    }
+    try {
+      const synth = window.speechSynthesis;
+      const run = () => {
+        try {
+          if (synth.paused) synth.resume();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'en-US';
+          utter.volume = 1;
+          utter.rate = 1.05;
+          utter.pitch = 1.48;
+          const v = this.pickBabyVoice();
+          if (v) utter.voice = v;
+          // Keep strong reference so Android Chrome / iOS Safari does not garbage-collect mid-speech
+          this._utter = utter;
+          utter.onend = () => { if (this._utter === utter) this._utter = null; };
+          utter.onerror = () => { if (this._utter === utter) this._utter = null; };
+          synth.speak(utter);
+          this._voiceUnlocked = true;
+        } catch {}
+      };
+      // On Android Chrome, calling cancel() and speak() in the exact same tick can silently drop the new utterance.
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        if (fromUserGesture) run();
+        else setTimeout(run, 60);
+      } else {
+        run();
+      }
+    } catch {}
   },
 
   speakGreeting(u) {
     if (!u) return;
     const name = this.pronounceName(u.name);
-    this.speakText(`Hello, I'm Jarvis, ${name}! What can I help you with?`);
+    this.speakText(`Hello, I'm Jarvis, ${name}! What can I help you with?`, true);
   },
 
   voiceWaveIcon() {
@@ -167,7 +194,8 @@ SPES.Assistant = {
       return;
     }
     try {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      this.unlockVoice();
+      if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel();
       const rec = new SR();
       rec.lang = 'en-US';
       rec.interimResults = true;
@@ -332,7 +360,7 @@ SPES.Assistant = {
     const move = e => {
       if (!rotating) return;
       const dx = e.clientX - startX;
-      if (Math.abs(dx) >= 7) {
+      if (Math.abs(dx) >= 12) {
         moved = true;
         this._wasDragged = true;
       }
@@ -723,6 +751,7 @@ SPES.Assistant = {
   },
 
   async send(u, text) {
+    this.unlockVoice();
     this.stopVoiceTyping();
     const clean = String(text || '').trim();
     if (!clean || !u || this.typing) return;
@@ -782,11 +811,12 @@ SPES.Assistant = {
           <button type="button" class="ai-hbtn" data-act="ai_close" title="Close">✕</button>
         </div>
         <div class="ai-msgs" id="aiMsgs">
-          ${this.msgs.map(m => `<div class="ai-row ${m.from}">
+          ${this.msgs.map((m, i) => `<div class="ai-row ${m.from}">
             ${m.from === 'bot' ? '<img class="ai-mini-bot" src="img/spes-bot.png" alt="">' : ''}
             <div class="ai-bub">
               <div>${this.fmt(m.text)}</div>
               ${m.action ? `<button type="button" class="ai-go-btn" data-act="ai_nav" data-t="${this.esc(m.action[0])}">${this.esc(m.action[1])} →</button>` : ''}
+              ${m.from === 'bot' ? `<button type="button" class="ai-play-btn" data-act="ai_speak" data-i="${i}" title="Listen">🔊</button>` : ''}
             </div>
           </div>`).join('')}
           ${this.typing ? `<div class="ai-row bot"><img class="ai-mini-bot" src="img/spes-bot.png" alt=""><div class="ai-bub ai-typing"><i></i><i></i><i></i></div></div>` : ''}
