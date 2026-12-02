@@ -51,6 +51,17 @@ SPES.Sound = {
         this.sweep(980, 260, 0.19, 'sine', 0.07, 0);
         this.tone(520, 0.08, 'triangle', 0.04, 0.05);
       },
+      jarvisMsg: () => {
+        // Futuristic robot incoming-message chime matching jarvisOpen
+        this.sweep(340, 1260, 0.16, 'sine', 0.075, 0);
+        this.tone(1040, 0.05, 'square', 0.028, 0.09);
+        this.tone(1560, 0.11, 'sine', 0.06, 0.14);
+      },
+      jarvisType: () => {
+        // Crisp, subtle sci-fi HUD word-typing blip
+        const f = 1150 + Math.random() * 260;
+        this.tone(f, 0.028, 'triangle', 0.026, 0);
+      },
       win: () => [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, .22, 'sine', .085, i * .1))
     };
     (m[n] || (() => {}))();

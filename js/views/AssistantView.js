@@ -987,6 +987,7 @@ SPES.Assistant = {
   async send(u, text) {
     this.unlockVoice();
     this.stopVoiceTyping();
+    this.stopStream();
     const clean = String(text || '').trim();
     if (!clean || !u || this.typing) return;
     this.ensureWelcome(u);
@@ -1029,12 +1030,50 @@ SPES.Assistant = {
     }
 
     this.typing = false;
-    this.msgs.push({ from: 'bot', text: botReply.text, action: botReply.action || null, ts: Date.now() });
+    this.streamReply(u, botReply);
+  },
+
+  _streamTimer: null,
+  stopStream() {
+    if (this._streamTimer) {
+      clearInterval(this._streamTimer);
+      this._streamTimer = null;
+    }
+    this.msgs.forEach(m => { if (m.streaming) { m.streaming = false; delete m.shown; } });
+  },
+
+  streamReply(u, botReply) {
+    this.stopStream();
+    const full = String((botReply && botReply.text) || '');
+    const msg = { from: 'bot', text: full, shown: '', streaming: true, action: (botReply && botReply.action) || null, ts: Date.now() };
+    this.msgs.push(msg);
     if (this.msgs.length > 40) this.msgs = this.msgs.slice(-40);
+    if (SPES.Sound) SPES.Sound.play('jarvisMsg');
     this.mountWidget(u);
-    this.speakText(botReply.text);
-    const inp = document.getElementById('aiInput');
-    if (inp) inp.focus();
+    setTimeout(() => { if (this.open) this.speakText(full); }, 180);
+
+    // Split into words while preserving spaces and line breaks
+    const parts = full.match(/\S+\s*/g) || [full];
+    let idx = 0;
+    const stepMs = parts.length > 45 ? 42 : 62;
+    this._streamTimer = setInterval(() => {
+      if (!this.open) { this.stopStream(); return; }
+      idx++;
+      msg.shown = parts.slice(0, idx).join('');
+      const el = document.getElementById('aiStreamTxt');
+      if (el) {
+        el.innerHTML = this.fmt(msg.shown) + (idx < parts.length ? '<span class="holo-cur">▌</span>' : '');
+      }
+      if (SPES.Sound) SPES.Sound.play('jarvisType');
+      const box = document.getElementById('aiMsgs');
+      if (box) box.scrollTop = box.scrollHeight;
+      if (idx >= parts.length) {
+        this.stopStream();
+        if (el) el.innerHTML = this.fmt(full);
+        const inp = document.getElementById('aiInput');
+        if (inp) inp.focus();
+      }
+    }, stepMs);
   },
 
   html(u) {
@@ -1057,7 +1096,7 @@ SPES.Assistant = {
           ${this.msgs.map((m, i) => `<div class="ai-row ${m.from}">
             ${m.from === 'bot' ? '<img class="ai-mini-bot" src="img/spes-bot.png" alt="">' : ''}
             <div class="ai-bub">
-              <div>${this.fmt(m.text)}</div>
+              <div${m.streaming ? ' id="aiStreamTxt"' : ''}>${this.fmt(m.streaming ? (m.shown || '') : m.text)}${m.streaming ? '<span class="holo-cur">▌</span>' : ''}</div>
               ${m.action ? `<button type="button" class="ai-go-btn" data-act="ai_nav" data-t="${this.esc(m.action[0])}">${this.esc(m.action[1])} →</button>` : ''}
               ${m.from === 'bot' ? `<button type="button" class="ai-play-btn" data-act="ai_speak" data-i="${i}" title="Listen">🔊</button>` : ''}
             </div>

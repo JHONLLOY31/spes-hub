@@ -2809,3 +2809,9 @@ html[data-theme="dark"] .ai-panel.holo-hud{
   0%,100%{opacity:.7;transform:translateX(-50%) scale(1)}
   50%{opacity:1;transform:translateX(-50%) scale(1.08)}
 }
+.holo-cur{
+  display:inline-block;margin-left:2px;color:#67e8f9;
+  text-shadow:0 0 8px #38bdf8;
+  animation:holoCurBlink .65s steps(2,end) infinite;
+}
+@keyframes holoCurBlink{0%{opacity:1}100%{opacity:0}}
