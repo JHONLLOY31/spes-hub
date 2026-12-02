@@ -91,26 +91,60 @@ SPES.Assistant = {
       .slice(0, 420);
   },
 
-  unlockVoice() {
-    if (this._voiceUnlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      const synth = window.speechSynthesis;
-      if (synth.getVoices) synth.getVoices();
-      const silent = new SpeechSynthesisUtterance(' ');
-      silent.volume = 0;
-      silent.rate = 2;
-      silent.lang = 'en-US';
-      this._utter = silent;
-      synth.speak(silent);
-      this._voiceUnlocked = true;
-    } catch {}
+  _audio: null,
+  _audioUnlocked: false,
+  _SILENT_WAV: 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA',
+
+  ensureAudio() {
+    if (this._audio || typeof Audio === 'undefined') return this._audio;
+    const a = new Audio();
+    a.preload = 'auto';
+    a.setAttribute('playsinline', '');
+    this._audio = a;
+    return a;
   },
 
-  speakText(rawText, fromUserGesture = false) {
-    if (!this.voiceOn || (SPES.Sound && SPES.Sound.on === false)) return;
+  stopSpeech() {
+    if (this._audio) {
+      try { this._audio.pause(); this._audio.currentTime = 0; } catch {}
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  },
+
+  unlockVoice() {
+    // 1) Unlock HTML5 Audio synchronously inside a direct user tap (works on Android Chrome, iOS Safari & WebViews)
+    if (!this._audioUnlocked) {
+      try {
+        const a = this.ensureAudio();
+        if (a) {
+          a.src = this._SILENT_WAV;
+          a.volume = 0.01;
+          const p = a.play();
+          if (p && p.then) p.then(() => { a.pause(); a.volume = 1; this._audioUnlocked = true; }).catch(() => {});
+          else this._audioUnlocked = true;
+        }
+      } catch {}
+    }
+    // 2) Also unlock Web Speech API as offline fallback
+    if (!this._voiceUnlocked && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const synth = window.speechSynthesis;
+        if (synth.getVoices) synth.getVoices();
+        const silent = new SpeechSynthesisUtterance(' ');
+        silent.volume = 0;
+        silent.rate = 2;
+        silent.lang = 'en-US';
+        this._utter = silent;
+        synth.speak(silent);
+        this._voiceUnlocked = true;
+      } catch {}
+    }
+  },
+
+  speakBrowserFallback(text, fromUserGesture = false) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const text = this.cleanForSpeech(rawText);
-    if (!text) return;
     try {
       const synth = window.speechSynthesis;
       const run = () => {
@@ -123,7 +157,6 @@ SPES.Assistant = {
           utter.pitch = 1.48;
           const v = this.pickBabyVoice();
           if (v) utter.voice = v;
-          // Keep strong reference so Android Chrome / iOS Safari does not garbage-collect mid-speech
           this._utter = utter;
           utter.onend = () => { if (this._utter === utter) this._utter = null; };
           utter.onerror = () => { if (this._utter === utter) this._utter = null; };
@@ -131,7 +164,6 @@ SPES.Assistant = {
           this._voiceUnlocked = true;
         } catch {}
       };
-      // On Android Chrome, calling cancel() and speak() in the exact same tick can silently drop the new utterance.
       if (synth.speaking || synth.pending) {
         synth.cancel();
         if (fromUserGesture) run();
@@ -140,6 +172,36 @@ SPES.Assistant = {
         run();
       }
     } catch {}
+  },
+
+  speakText(rawText, fromUserGesture = false) {
+    if (!this.voiceOn || (SPES.Sound && SPES.Sound.on === false)) return;
+    const text = this.cleanForSpeech(rawText);
+    if (!text) return;
+    // Use universal server TTS MP3 via HTML5 <audio> so PC and Mobile sound identical & work on every phone!
+    const a = this.ensureAudio();
+    if (a) {
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+          window.speechSynthesis.cancel();
+        }
+        a.pause();
+        a.volume = 1;
+        a.preservesPitch = false;
+        a.mozPreservesPitch = false;
+        a.webkitPreservesPitch = false;
+        a.playbackRate = 1.18;
+        a.onerror = () => this.speakBrowserFallback(text, fromUserGesture);
+        a.src = `/api/ai/tts?text=${encodeURIComponent(text)}`;
+        const p = a.play();
+        if (p && p.catch) {
+          p.catch(() => this.speakBrowserFallback(text, fromUserGesture));
+        }
+        this._audioUnlocked = true;
+        return;
+      } catch {}
+    }
+    this.speakBrowserFallback(text, fromUserGesture);
   },
 
   speakGreeting(u) {
@@ -194,12 +256,13 @@ SPES.Assistant = {
       return;
     }
     try {
+      this.stopSpeech();
       this.unlockVoice();
-      if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel();
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
       const rec = new SR();
       rec.lang = 'en-US';
       rec.interimResults = true;
-      rec.continuous = true;
+      rec.continuous = !isMobile;
       const inp = document.getElementById('aiInput');
       const baseText = inp && inp.value.trim() ? inp.value.trim() + ' ' : '';
       let heardAny = false;

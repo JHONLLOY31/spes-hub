@@ -1418,6 +1418,41 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
   return [200, { message: mapMessage(data) }];
 });
 
+// ---- Jarvis Universal Voice TTS (streams identical MP3 voice to both PC and Mobile browsers) ----
+route('GET', '/api/ai/tts', 'any', async ({ url, res }) => {
+  const raw = str(url.searchParams.get('text') || '', 450);
+  if (!raw) fail(400, 'Missing text.');
+  // Split cleanly into <=165-char chunks at punctuation/spaces
+  const chunks = [];
+  let rem = raw;
+  while (rem.length > 0 && chunks.length < 4) {
+    if (rem.length <= 165) { chunks.push(rem); break; }
+    let cut = rem.lastIndexOf('. ', 165);
+    if (cut < 50) cut = rem.lastIndexOf(', ', 165);
+    if (cut < 50) cut = rem.lastIndexOf(' ', 165);
+    if (cut < 20) cut = 165;
+    chunks.push(rem.slice(0, cut + 1).trim());
+    rem = rem.slice(cut + 1).trim();
+  }
+  const bufs = [];
+  for (const part of chunks) {
+    const r = await fetch(`https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en&q=${encodeURIComponent(part)}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    if (!r.ok) fail(502, 'Voice synthesis temporarily unavailable.');
+    bufs.push(Buffer.from(await r.arrayBuffer()));
+  }
+  const audio = Buffer.concat(bufs);
+  res.writeHead(200, {
+    'Content-Type': 'audio/mpeg',
+    'Content-Length': audio.length,
+    'Cache-Control': 'private, max-age=3600',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(audio);
+  return null;
+});
+
 // ---- Spes Hub Assistant AI Chat (Gemini API when GEMINI_API_KEY is set, graceful fallback otherwise) ----
 function getGeminiKey() {
   const raw = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GEMINI_KEY || '';

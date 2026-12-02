@@ -966,11 +966,12 @@ SPES.App = {
     }
     else if (a === 'ai_voice' && SPES.Assistant) {
       SPES.Assistant.voiceOn = !SPES.Assistant.voiceOn;
-      if (!SPES.Assistant.voiceOn && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} }
+      if (!SPES.Assistant.voiceOn) SPES.Assistant.stopSpeech();
+      else SPES.Assistant.unlockVoice();
       SPES.Assistant.mountWidget(u);
       return;
     }
-    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.stopVoiceTyping(); SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
+    else if (a === 'ai_close' && SPES.Assistant) { SPES.Assistant.stopVoiceTyping(); SPES.Assistant.stopSpeech(); SPES.Assistant.open = false; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_clear' && SPES.Assistant) { SPES.Assistant._uid = null; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_quick' && SPES.Assistant) { SPES.Assistant.send(u, d.q); return; }
     else if (a === 'ai_nav' && SPES.Assistant) { SPES.Assistant.open = false; return this.go(d.t); }
