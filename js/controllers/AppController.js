@@ -190,7 +190,7 @@ SPES.App = {
           this.refreshPresence();
         }
       }
-      if (this.s.keyOpen && this.s.tab === 'answers' && Date.now() - this.s.keyOpen > 600000) { this.s.keyOpen = 0; this.render(); }
+      if (this.s.keyOpen && this.s.tab === 'answers' && Date.now() - this.s.keyOpen > 600000) { this.s.keyOpen = 0; this.s.keyData = null; this.render(); }
     }, 15000);
 
     document.addEventListener('visibilitychange', () => {
@@ -465,7 +465,7 @@ SPES.App = {
   go(tab) {
     if (SPES.QrView) SPES.QrView.stopCamera();
     this.anim = true;
-    Object.assign(this.s, { tab, sideOpen: false, m: null, play: null, cert: false, room: null, pisBatch: null, pisUser: null, pisQ: '', keyOpen: 0, keyMode: '' });
+    Object.assign(this.s, { tab, sideOpen: false, m: null, play: null, cert: false, room: null, pisBatch: null, pisUser: null, pisQ: '', keyOpen: 0, keyMode: '', keyData: null });
     const lay = document.querySelector('#app > .layout');
     if (lay) lay.classList.remove('side-open');
     this.render();
@@ -715,7 +715,21 @@ SPES.App = {
       this.pendingReg = null;
     }
     else if (a === 'pis_batch') { s.pisBatch = d.code || null; s.pisUser = null; s.pisQ = ''; }
-    else if (a === 'pis_user') { s.pisUser = d.id || null; }
+    else if (a === 'pis_user') {
+      s.pisUser = d.id || null;
+      if (s.pisUser && u && u.role === 'head') {
+        const target = SPES.UserModel.byId(s.pisUser);
+        if (target && !target.pis) {
+          SPES.API.get(`/api/profile/${encodeURIComponent(s.pisUser)}/pis`).then(r => {
+            if (r.ok && r.data && r.data.pis) {
+              SPES.UserModel.updateLocal(s.pisUser, { pis: r.data.pis });
+              this.anim = false;
+              this.render();
+            }
+          });
+        }
+      }
+    }
     else if (a === 'awardjournal' && u.role === 'admin') {
       const uid = d.uid, day = +d.day, nextPts = Number(d.pts) || 0;
       SPES.DB.set('journals', SPES.JournalModel.all().map(j => j.userId === uid && j.day === day ? { ...j, pointsAwarded: nextPts } : j));
@@ -754,7 +768,7 @@ SPES.App = {
       });
       return;
     }
-    else if (a === 'keylock') { s.keyOpen = 0; s.keyMode = ''; }
+    else if (a === 'keylock') { s.keyOpen = 0; s.keyMode = ''; s.keyData = null; }
     else if (a === 'keymode') s.keyMode = d.v || '';
     else if (a === 'attday') s.day = +d.n;
     else if (a === 'jday') s.jday = +d.n;
@@ -1383,7 +1397,7 @@ SPES.App = {
         if (!r.ok) this.flash(r.error);
         else {
           SPES.DB.set('answerKeyHas', true);
-          s.keyOpen = Date.now(); s.keyMode = '';
+          s.keyOpen = Date.now(); s.keyMode = ''; s.keyData = (r.data && r.data.key) || null;
           if (action !== 'unlock') this.flash('Answer key password saved.', true);
         }
       } else if (form === 'note') {
@@ -1767,8 +1781,8 @@ SPES.App = {
     if (tab === 'answers') {
       if (u.role !== 'head') return '<h1>Not authorized</h1>';
       const K = SPES.KeyModel;
-      if (s.keyOpen && Date.now() - s.keyOpen < 600000) { s.keyOpen = Date.now(); return V.answers(SPES.GameModel, s.m, s.keyMode); }
-      s.keyOpen = 0;
+      if (s.keyOpen && s.keyData && Date.now() - s.keyOpen < 600000) { s.keyOpen = Date.now(); return V.answers(SPES.GameModel, s.m, s.keyMode, s.keyData); }
+      s.keyOpen = 0; s.keyData = null;
       return V.keyGate(K.has(), s.keyMode, K.locked(), s.m);
     }
     if (tab === 'admin') return V.admin(SPES.BatchModel.all(), M.all(), s.m, s.room, { date: s.roomDate || SPES.DB.get('serverDate') || A.day(), q: s.roomQ || '' });

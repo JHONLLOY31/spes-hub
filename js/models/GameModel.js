@@ -1,31 +1,31 @@
-// Game model — reads progress & points from API-synced cache; writes go through /api/games/answer.
+// Game model — server-graded (ZERO answers stored in the browser).
 SPES.GameModel = {
   CORRECT: 20, WRONG: -1,
   TITLES: ['Office Basics','Document Handling','Filing and Records','Customer Service','Workplace Safety','Email Etiquette','Government Offices','Time Management','Teamwork','Data Privacy','Basic Computer Skills','Spreadsheets','Word Processing','Communication','Professionalism','Problem Solving','Public Service Ethics','Meeting Procedures','Financial Basics','Leadership'],
   QUESTIONS: {
     0: [
-      { q: 'What should you do first when you arrive at the office?', o: ['Check your tasks and greet colleagues', 'Browse social media', 'Wait outside', 'Leave your bag and go out'], a: 0 },
-      { q: 'A visitor asks for the Office Head, who is away. You should:', o: ['Say nothing', 'Politely explain and offer to take a message', 'Tell them to leave', 'Ignore them'], a: 1 },
-      { q: 'The best way to keep your desk is:', o: ['Piled with papers', 'Clean and organized', 'Full of snacks', 'Covered with personal items'], a: 1 },
-      { q: 'If you do not understand a task, you should:', o: ['Guess', 'Skip it', 'Ask your supervisor to clarify', 'Ask a stranger'], a: 2 },
-      { q: 'Proper office attire for SPES beneficiaries is:', o: ['Beachwear', 'Neat and appropriate clothes', 'Pajamas', 'A costume'], a: 1 },
-      { q: 'Office phones should be answered:', o: ['Politely, with a greeting', 'After 10 rings', 'Only if you like the caller', 'Never'], a: 0 },
-      { q: 'Printing personal files on office printers is:', o: ['Always fine', 'Not allowed without permission', 'Encouraged', 'Required'], a: 1 },
-      { q: 'Before leaving at the end of the day you should:', o: ['Leave the computer and lights on', 'Tidy up, save work, and log out', 'Hide your work', 'Take office supplies home'], a: 1 },
-      { q: 'A coworker is busy and you need help. You should:', o: ['Shout', 'Wait for a good moment and ask politely', 'Take their things', 'Complain'], a: 1 },
-      { q: 'Being punctual shows:', o: ['Responsibility', 'Nothing', 'Boredom', 'Laziness'], a: 0 }
+      { q: 'What should you do first when you arrive at the office?', o: ['Browse social media', 'Check your tasks and greet colleagues', 'Wait outside', 'Leave your bag and go out'] },
+      { q: 'A visitor asks for the Office Head, who is away. You should:', o: ['Say nothing', 'Tell them to leave', 'Politely explain and offer to take a message', 'Ignore them'] },
+      { q: 'The best way to keep your desk is:', o: ['Piled with papers', 'Full of snacks', 'Covered with personal items', 'Clean and organized'] },
+      { q: 'If you do not understand a task, you should:', o: ['Ask your supervisor to clarify', 'Guess', 'Skip it', 'Ask a stranger'] },
+      { q: 'Proper office attire for SPES beneficiaries is:', o: ['Beachwear', 'Neat and appropriate clothes', 'Pajamas', 'A costume'] },
+      { q: 'Office phones should be answered:', o: ['After 10 rings', 'Only if you like the caller', 'Politely, with a greeting', 'Never'] },
+      { q: 'Printing personal files on office printers is:', o: ['Always fine', 'Encouraged', 'Required', 'Not allowed without permission'] },
+      { q: 'Before leaving at the end of the day you should:', o: ['Tidy up, save work, and log out', 'Leave the computer and lights on', 'Hide your work', 'Take office supplies home'] },
+      { q: 'A coworker is busy and you need help. You should:', o: ['Shout', 'Wait for a good moment and ask politely', 'Take their things', 'Complain'] },
+      { q: 'Being punctual shows:', o: ['Nothing', 'Boredom', 'Responsibility', 'Laziness'] }
     ],
     1: [
-      { q: 'Before filing a document you should:', o: ['Throw it away', 'Check it is complete and labeled', 'Fold it small', 'Leave it unsigned'], a: 1 },
-      { q: 'A confidential document should be:', o: ['Left on a desk', 'Stored securely', 'Posted publicly', 'Shared on social media'], a: 1 },
-      { q: 'Photocopying is used to:', o: ['Delete files', 'Make duplicates', 'Send email', 'Sign documents'], a: 1 },
-      { q: 'An incoming letter should be:', o: ['Logged with the date received', 'Hidden', 'Burned', 'Ignored'], a: 0 },
-      { q: 'A memo is mainly used for:', o: ['Internal communication', 'Advertising', 'Entertainment', 'Social invites only'], a: 0 },
-      { q: 'If a document has an error, you should:', o: ['Correct it properly or tell your supervisor', 'Pretend nothing is wrong', 'Tear it up', 'Hide it'], a: 0 },
-      { q: 'Documents are best arranged:', o: ['Randomly', 'In a consistent order (date or alphabet)', 'By paper color only', 'By weight'], a: 1 },
-      { q: 'Scanning a document creates:', o: ['A digital copy', 'A shredded copy', 'A new law', 'A signature'], a: 0 },
-      { q: 'Shredding is for documents that are:', o: ['Sensitive and no longer needed', 'Brand new', 'Still in use', 'Unread'], a: 0 },
-      { q: 'Documents should be handled with:', o: ['Care and accuracy', 'Speed only', 'Humor', 'Carelessness'], a: 0 }
+      { q: 'Before filing a document you should:', o: ['Throw it away', 'Fold it small', 'Check it is complete and labeled', 'Leave it unsigned'] },
+      { q: 'A confidential document should be:', o: ['Left on a desk', 'Stored securely', 'Posted publicly', 'Shared on social media'] },
+      { q: 'Photocopying is used to:', o: ['Delete files', 'Send email', 'Sign documents', 'Make duplicates'] },
+      { q: 'An incoming letter should be:', o: ['Logged with the date received', 'Hidden', 'Burned', 'Ignored'] },
+      { q: 'A memo is mainly used for:', o: ['Advertising', 'Internal communication', 'Entertainment', 'Social invites only'] },
+      { q: 'If a document has an error, you should:', o: ['Pretend nothing is wrong', 'Tear it up', 'Correct it properly or tell your supervisor', 'Hide it'] },
+      { q: 'Documents are best arranged:', o: ['Randomly', 'By paper color only', 'By weight', 'In a consistent order (date or alphabet)'] },
+      { q: 'Scanning a document creates:', o: ['A digital copy', 'A shredded copy', 'A new law', 'A signature'] },
+      { q: 'Shredding is for documents that are:', o: ['Brand new', 'Sensitive and no longer needed', 'Still in use', 'Unread'] },
+      { q: 'Documents should be handled with:', o: ['Speed only', 'Humor', 'Care and accuracy', 'Carelessness'] }
     ]
   },
   progress() { return SPES.DB.get('progress', {}); },
@@ -37,7 +37,17 @@ SPES.GameModel = {
   setTotal(id, total) { const p = this.pts(); p[id] = Math.max(0, total || 0); SPES.DB.set('points', p); },
   room(id, room) { return this.userProgress(id)[room] || { got: [], done: false, correct: 0, wrong: 0 }; },
   save(id, room, r) { const p = this.progress(); p[id] = p[id] || {}; p[id][room] = r; SPES.DB.set('progress', p); },
-  // Optimistic local update + server persistence
+
+  // Server-verified grading for MC, True/False, Guess the Word, 4 Pics, Scramble & Bible rooms
+  async check(id, room, key, payload) {
+    const res = await SPES.API.post('/api/games/answer', { room, key, ...payload });
+    if (!res.ok || !res.data) return { ok: false, delta: 0, error: res.error || 'Could not check answer.' };
+    if (typeof res.data.total === 'number') this.setTotal(id, res.data.total);
+    if (res.data.progress) this.save(id, room, res.data.progress);
+    return { ok: !!res.data.ok, delta: Number(res.data.delta) || 0 };
+  },
+
+  // Optimistic update for interactive visual puzzles (Memory Match, Color Match, Word Search)
   add(id, room, key, ok) {
     const r = this.room(id, room);
     if (r.done || (key !== null && r.got.includes(key))) return 0;

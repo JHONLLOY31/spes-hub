@@ -10,6 +10,7 @@ const {
 } = require('./supabase');
 const mailer = require('./mailer');
 const { buildOrganizedBackup } = require('./backupBuilder');
+const gameBank = require('./gameBank');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ljilybiftodjlicnrxta.supabase.co';
 
 const ROOT = path.join(__dirname, '..');
@@ -587,12 +588,10 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     batchesRes, usersRes, attRes, manRes, excRes, jrnRes, evRes, annRes, notifRes, actRes, fbRes, gpRes, ptsRes, presRes, keyRes, msgRes, bugsRes
   ] = await Promise.all([
     sb.from('batches').select('*').order('id', { ascending: false }),
-    user.role === 'head'
-      ? sb.from('profiles').select('*').order('created_at', { ascending: false })
-      : staff
-        ? sb.from('profiles').select('id, spes_id, name, gender, username, email, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at').order('created_at', { ascending: false })
-        : sb.from('profiles').select('id, spes_id, name, gender, username, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at')
-            .or(`id.eq.${user.id},role.eq.admin,and(role.eq.beneficiary,batch_code.eq.${user.batch_code},status.eq.approved)`),
+    staff
+      ? sb.from('profiles').select('id, spes_id, name, gender, username, email, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at').order('created_at', { ascending: false })
+      : sb.from('profiles').select('id, spes_id, name, gender, username, role, batch_code, status, start_date, avatar_path, av_border, note, settings, seen, created_at')
+          .or(`id.eq.${user.id},role.eq.admin,and(role.eq.beneficiary,batch_code.eq.${user.batch_code},status.eq.approved)`),
     staff
       ? sb.from('attendance').select('*').order('submitted_at', { ascending: true })
       : sb.from('attendance').select('*').eq('user_id', user.id).order('submitted_at', { ascending: true }),
@@ -1158,12 +1157,12 @@ route('POST', '/api/journals/:userId/:day/award', ['admin'], async ({ user, para
   return [200, { journal: mapJournal(data, true) }];
 });
 
-// ---- Games (server-scored) ----
+// ---- Games (100% server-graded — answers never leave server/gameBank.js) ----
 route('POST', '/api/games/answer', ['beneficiary'], async ({ user, body }) => {
   const room = Number(body.room);
   const key = body.key === null || body.key === undefined ? null : Number(body.key);
-  const ok = !!body.ok;
   if (!Number.isInteger(room) || room < 0 || room > 19) fail(400, 'Invalid room.');
+  const ok = gameBank.grade(room, key, body);
 
   const { data: cur } = await sb.from('game_progress').select('*').eq('user_id', user.id).eq('room', room).maybeSingle();
   const r = cur ? { got: [...(cur.got || [])], done: cur.done, correct: cur.correct, wrong: cur.wrong }
@@ -1171,7 +1170,7 @@ route('POST', '/api/games/answer', ['beneficiary'], async ({ user, body }) => {
 
   if (r.done || (key !== null && r.got.includes(key))) {
     const { data: ptRow } = await sb.from('points').select('total').eq('user_id', user.id).maybeSingle();
-    return [200, { delta: 0, total: ptRow ? ptRow.total : 0, progress: r }];
+    return [200, { ok, delta: 0, total: ptRow ? ptRow.total : 0, progress: r }];
   }
 
   if (key !== null && ok) r.got.push(key);
@@ -1186,7 +1185,14 @@ route('POST', '/api/games/answer', ['beneficiary'], async ({ user, body }) => {
   }, { onConflict: 'user_id,room' });
 
   if (justFinished) await logActivity(user.id, `Completed room ${room + 1}`);
-  return [200, { delta, total, progress: r }];
+  return [200, { ok, delta, total, progress: r }];
+});
+
+// ---- On-Demand Secure PIS Fetch (Office Head only — never bulk-dumped in /api/bootstrap) ----
+route('GET', '/api/profile/:id/pis', ['head'], async ({ params }) => {
+  const { data, error } = await sb.from('profiles').select('id, pis').eq('id', params.id).maybeSingle();
+  if (error || !data) fail(404, 'Beneficiary not found.');
+  return [200, { id: data.id, pis: data.pis || null }];
 });
 
 // ---- Events & Announcements ----
@@ -1571,16 +1577,12 @@ function getServerGameIndex() {
     if (nq.length >= 6 && tk.length >= 2) items.push({ nq, tk });
   };
   try {
-    const gm = fs.readFileSync(path.join(ROOT, 'js', 'models', 'GameModel.js'), 'utf8');
-    for (const m of gm.matchAll(/\{\s*q:\s*'([^']+)'/g)) addQ(m[1]);
-    const gd = fs.readFileSync(path.join(ROOT, 'js', 'models', 'GameData.js'), 'utf8');
-    for (const m of gd.matchAll(/`([\s\S]*?)`/g)) {
-      for (const line of m[1].split('\n')) {
-        if (!line.includes('|')) continue;
-        const q = line.split('|')[0].trim();
-        if (q) addQ(q);
+    Object.values(gameBank.QUESTIONS).forEach(list => {
+      if (!Array.isArray(list)) return;
+      for (const item of list) {
+        if (item && typeof item === 'object' && item.q) addQ(item.q);
       }
-    }
+    });
   } catch {}
   _serverGameIdx = { items, emojiSets, anagrams };
   return _serverGameIdx;
@@ -1890,7 +1892,7 @@ route('POST', '/api/answerkey', ['head'], async ({ user, body }) => {
     if (!stored || !verifySecret(body.pw || '', stored)) { miss(); fail(401, 'Wrong password.'); }
     keyFails.delete(user.id);
     await logActivity(user.id, 'Opened the game answers');
-    return [200, { ok: true }];
+    return [200, { ok: true, key: gameBank.fullAnswerKey() }];
   }
   const pw = typeof body.pw === 'string' ? body.pw : '';
   if (pw.length < 6) fail(400, 'The password needs at least 6 characters.');
@@ -1906,7 +1908,7 @@ route('POST', '/api/answerkey', ['head'], async ({ user, body }) => {
   }, { onConflict: 'key' });
   keyFails.delete(user.id);
   await logActivity(user.id, 'Set the game answers password');
-  return [200, { ok: true }];
+  return [200, { ok: true, key: gameBank.fullAnswerKey() }];
 });
 
 // ---- Request handling ----
@@ -1941,7 +1943,23 @@ const send = (res, code, obj, headers = {}, req = null) => {
   res.end(raw);
 };
 
+// ---- Lightweight IP Rate Limiter for Auth Endpoints ----
+const rateHits = new Map();
+const RATE_PATHS = new Set(['/api/login', '/api/register', '/api/auth/forgot-email', '/api/auth/forgot-verify-code', '/api/auth/forgot-confirm']);
+function enforceRateLimit(req, pathname) {
+  if (!RATE_PATHS.has(pathname)) return;
+  const ip = String((req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')).split(',')[0].trim();
+  const key = `${ip}:${pathname}`;
+  const now = Date.now();
+  const win = 5 * 60 * 1000; // 5 minutes
+  const arr = (rateHits.get(key) || []).filter(t => now - t < win);
+  if (arr.length >= 20) fail(429, 'Too many attempts. Please wait a few minutes and try again.');
+  arr.push(now);
+  rateHits.set(key, arr);
+}
+
 async function api(req, res, url) {
+  enforceRateLimit(req, url.pathname);
   if (req.method === 'GET' && url.pathname === '/api/photos') return servePhoto(req, res, url);
   if (req.method === 'GET' && url.pathname === '/api/auth/google') {
     const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();

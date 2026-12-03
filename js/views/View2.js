@@ -13,8 +13,12 @@ Object.assign(SPES.View, {
     else { title = 'Enter the answer key password'; note = 'The answer key is protected. It locks again when you leave this page, log out, or stay idle.'; form = `<form data-form="keyunlock">${f('pw', 'Password')}<button class="btn">Unlock</button></form><p class="muted"><button type="button" class="link" data-act="keymode" data-v="forgot">Forgot the password?</button></p>`; }
     return `<h1>Game answers</h1>${this.msg(m)}<div class="card keygate"><div class="mic">${this.LOCK}</div><h2>${title}</h2><p class="muted">${note}</p>${wait ? `<p class="msg">Too many wrong tries. Try again in ${wait} minute(s).</p>` : form}</div>`;
   },
-  answers(G, m, mode) {
-    const e = s => this.esc(s), K = G.KINDS || {}, kindOf = i => i === 13 ? 'color' : (K[i] || 'mc');
+  answers(G, m, mode, keyData) {
+    const e = s => this.esc(s);
+    const titles = (keyData && keyData.titles) || G.TITLES;
+    const K = (keyData && keyData.kinds) || G.KINDS || {};
+    const Q = (keyData && keyData.questions) || {};
+    const kindOf = i => i === 13 ? 'color' : (K[i] || 'mc');
     const names = { mc: 'Multiple choice', type: 'Type the answer', memory: 'Memory match', search: 'Word search', color: 'Color match' };
     const marks = items => `<div class="ansans">${items.map(x => `<mark>${e(x)}</mark>`).join(' ')}</div>`;
     const body = (i, items) => {
@@ -25,11 +29,11 @@ Object.assign(SPES.View, {
       if (k === 'type') return items.map((q, n) => `<li class="ansitem"><b>${n + 1}. ${e(q.q)}</b> <span class="muted">${e(q.prompt || '')}</span><div class="ansans">Answer: <mark>${e(q.ans)}</mark></div></li>`).join('');
       return items.map((q, n) => `<li class="ansitem"><b>${n + 1}. ${e(q.q)}</b><ul class="ansopts">${q.o.map((o, x) => `<li class="${x === q.a ? 'right' : ''}">${e(o)}${x === q.a ? ' &#10003;' : ''}</li>`).join('')}</ul></li>`).join('');
     };
-    return `<h1>Game answers</h1>${this.msg(m)}<div class="keybar"><span class="tag ok">Unlocked</span><button class="btn alt" data-act="keylock">Lock now</button><button class="btn alt" data-act="keymode" data-v="${mode === 'change' ? '' : 'change'}">Change password</button></div>
+    return `<h1>Game answers</h1>${this.msg(m)}<div class="keybar"><span class="tag ok">Unlocked (Server-Verified)</span><button class="btn alt" data-act="keylock">Lock now</button><button class="btn alt" data-act="keymode" data-v="${mode === 'change' ? '' : 'change'}">Change password</button></div>
       ${mode === 'change' ? `<form class="card" data-form="keychange" style="max-width:480px"><h3>Change the answer key password</h3><label for="k_cur">Current password</label><input id="k_cur" type="password" name="cur" required autocomplete="off"><label for="k_pw">New password</label><input id="k_pw" type="password" name="pw" required minlength="6" autocomplete="new-password"><label for="k_pw2">Repeat the new password</label><input id="k_pw2" type="password" name="pw2" required minlength="6" autocomplete="new-password"><button class="btn">Save new password</button></form>` : ''}
-      <p class="muted">The answer key for every learning game. Correct answers are highlighted.</p>
+      <p class="muted">The answer key for every learning game (loaded securely from the server only while unlocked). Correct answers are highlighted.</p>
       <label for="ansSearch">Search questions and answers</label><input id="ansSearch" type="search" placeholder="Type a word, for example printer" autocomplete="off">
-      ${G.TITLES.map((t, i) => `<details class="card ansroom"><summary><b>Room ${i + 1} · ${e(t)}</b><span class="tag">${names[kindOf(i)]}</span></summary><ul class="anslist">${body(i, G.QUESTIONS[i] || [])}</ul></details>`).join('')}`;
+      ${titles.map((t, i) => `<details class="card ansroom"><summary><b>Room ${i + 1} · ${e(t)}</b><span class="tag">${names[kindOf(i)]}</span></summary><ul class="anslist">${body(i, Q[i] || [])}</ul></details>`).join('')}`;
   },
   lockTile(w) { const early = w.state === 'early'; return `<div class="lockbox">${this.LOCK}<b>${early ? 'Opens at ' + w.opensAt : 'Closed for today'}</b><small>${early ? 'Come back then to send your photo.' : 'This slot is no longer open.'}</small></div>`; },
   noteLive(u) { return u.note && Date.now() - new Date(u.note.at).getTime() < 864e5 ? u.note : null; },

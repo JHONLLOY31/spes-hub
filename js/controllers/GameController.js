@@ -59,20 +59,43 @@ SPES.Games = {
     else if (a === 'cert') s.cert = true;
     else if (a === 'retry') { if (!p.fb || p.fb.ok) return 'skip'; p.fb = null; }
     else if (a === 'answer') {
-      if (p.fb && p.fb.ok) return 'skip';
+      if (p.checking || (p.fb && p.fb.ok)) return 'skip';
       if (p.fb && !p.fb.ok) p.fb = null;
-      const idx = p.order[p.n], ok = +d.i === SPES.GameModel.QUESTIONS[p.room][idx].a;
-      p.fb = { pick: +d.i, ok }; this.award(ok, idx);
+      const idx = p.order[p.n], item = SPES.GameModel.QUESTIONS[p.room][idx];
+      const pick = +d.i;
+      if (p.room === 13) {
+        const ok = pick === item.a;
+        p.fb = { pick, ok }; this.award(ok, idx);
+        return;
+      }
+      p.checking = true;
+      const choice = item && item.o ? item.o[pick] : '';
+      SPES.GameModel.check(this.user().id, p.room, idx, { choice, replay: !!p.replay }).then(res => {
+        p.checking = false;
+        p.fb = { pick, ok: !!res.ok };
+        if (!p.replay) p.pts += res.delta;
+        SPES.Sound.play(res.ok ? 'ok' : 'bad');
+        SPES.App.anim = false;
+        SPES.App.render();
+      });
+      return 'skip';
     } else if (a === 'next') { if (!p.fb || !p.fb.ok) return 'skip'; p.fb = null; if (++p.n >= p.order.length) this.done(); }
     else if (a === 'flip') return this.flip(+d.k);
     else if (a === 'cell') return this.cell(+d.r, +d.c);
   },
   type(val) {
     const p = this.s().play, idx = p.order[p.n];
-    if ((p.fb && p.fb.ok) || !val.trim()) return;
+    if (p.checking || (p.fb && p.fb.ok) || !val.trim()) return;
     if (p.fb && !p.fb.ok) p.fb = null;
-    const ok = val.trim().toUpperCase() === SPES.GameModel.QUESTIONS[p.room][idx].ans.toUpperCase();
-    p.fb = { pick: val, ok }; this.award(ok, idx);
+    p.checking = true;
+    SPES.GameModel.check(this.user().id, p.room, idx, { text: val.trim(), replay: !!p.replay }).then(res => {
+      p.checking = false;
+      p.fb = { pick: val, ok: !!res.ok };
+      if (!p.replay) p.pts += res.delta;
+      SPES.Sound.play(res.ok ? 'ok' : 'bad');
+      SPES.App.anim = false;
+      SPES.App.render();
+    });
   },
 
   el(sel) { return document.querySelector(sel); },
