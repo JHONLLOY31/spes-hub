@@ -237,9 +237,8 @@ Object.assign(SPES.View, {
       <div class="abpick" role="group" aria-label="Photo frame">${[['none', 'None'], ['gold', 'Gold'], ['champion', 'Champion'], ['spark', 'Spark'], ['pulse', 'Pulse'], ['checker', 'Checker'], ['star', 'Star']].map(([k, l]) => `<button type="button" class="abp ${this.frameOf(u, 'xl') === k ? 'on' : ''}" data-act="avborder" data-v="${k}" aria-pressed="${this.frameOf(u, 'xl') === k}"><span class="frame fr-${k} sm"><span class="av plain"></span></span><span>${l}</span></button>`).join('')}</div></div>
       <div class="profile-meta"><b>SPES ID:</b> ${this.esc(u.spesId || 'Not assigned')} · <b>Gender:</b> ${this.esc(u.gender || 'Not specified')}</div><form data-form="name"><label>Full name</label><input name="name" value="${this.esc(u.name)}" required><label>Gender identity</label><select name="gender" required><option value="Male" ${u.gender === 'Male' ? 'selected' : ''}>Male</option><option value="Female" ${u.gender === 'Female' ? 'selected' : ''}>Female</option></select><button class="btn">Save profile</button></form></div>
       <div class="stats">${stats.map((s, i) => `<div class="stat ${i === 0 ? 'hl' : ''}"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
-      ${u.role === 'beneficiary' && SPES.QrView ? SPES.QrView.profileSection(u) : ''}
-      ${u.role === 'beneficiary' && u.pis && SPES.PisView ? `<details class="card" style="margin-top:1rem"><summary style="cursor:pointer;font-weight:700">My Personal Information Sheet <span class="muted" style="font-weight:500">(click to expand)</span></summary><div style="margin-top:.8rem">${SPES.PisView.sheet(u, false)}</div></details>` : ''}
-      ${u.role === 'beneficiary' && SPES.IdCard ? SPES.IdCard.section(u) : ''}`;
+      ${u.role === 'beneficiary' && SPES.IdCard ? SPES.IdCard.section(u) : ''}
+      ${u.role === 'beneficiary' && u.pis && SPES.PisView ? `<details class="card" style="margin-top:1rem"><summary style="cursor:pointer;font-weight:700">My Personal Information Sheet <span class="muted" style="font-weight:500">(click to expand)</span></summary><div style="margin-top:.8rem">${SPES.PisView.sheet(u, false)}</div></details>` : ''}`;
   },
 
   settings(u, sub, hist, m) {
