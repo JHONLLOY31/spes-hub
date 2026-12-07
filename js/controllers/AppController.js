@@ -851,6 +851,14 @@ SPES.App = {
       this.render();
       const r = await SPES.API.patch(`/api/users/${d.id}/status`, { status: st });
       if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
+      else if (r.data && r.data.user) {
+        SPES.UserModel.updateLocal(d.id, { status: r.data.user.status, spesId: r.data.user.spesId });
+        if (st === 'approved' && r.data.user.spesId && target) {
+          this.flash(`${target.name} was approved · Assigned SPES ID: ${r.data.user.spesId}`, true);
+        }
+        this.anim = false;
+        this.render();
+      }
       return;
     }
     else if (a === 'notif_menu') {
@@ -1192,7 +1200,7 @@ SPES.App = {
           this.setFormErr(el, r.error);
           return;
         }
-        this.flash(`Account created (SPES ID: ${r.data.spesId})! A verification link has been sent to ${email}. Please verify your email and wait for administrator approval.`, true);
+        this.flash(`Account created! A verification link has been sent to ${email}. Please verify your email and wait for administrator approval — your official SPES ID will be assigned upon approval.`, true);
         s.mode = 'login'; s.as = this.portal();
         this.transition('Check your email!', 'Verify your email, then wait for approval', false);
         return;
@@ -1220,8 +1228,8 @@ SPES.App = {
         this.pendingReg = null;
         if (wasGoogle) { s.googleToken = null; s.googleData = null; }
         this.flash(wasGoogle
-          ? `Account & Personal Information submitted (SPES ID: ${r.data.spesId}). Please wait for the administrator to approve it before you log in.`
-          : `Account created (SPES ID: ${r.data.spesId})! A verification link has been sent to ${regEmail}. Please verify your email and wait for administrator approval.`, true);
+          ? `Account & Personal Information submitted. Please wait for the administrator to approve your account — your official SPES ID will be assigned upon approval.`
+          : `Account created! A verification link has been sent to ${regEmail}. Please verify your email and wait for administrator approval — your official SPES ID will be assigned upon approval.`, true);
         s.mode = 'login'; s.as = this.portal();
         this.transition(wasGoogle ? 'Registration submitted!' : 'Check your email!', wasGoogle ? 'Waiting for administrator approval' : 'Verify your email, then wait for approval', false);
         return;
@@ -1281,7 +1289,7 @@ SPES.App = {
           return;
         }
         s.googleToken = null; s.googleData = null;
-        this.flash(`Account created (SPES ID: ${r.data.spesId}). Please wait for the administrator to approve it before you log in.`, true);
+        this.flash(`Account created! Please wait for the administrator to approve it — your official SPES ID will be assigned upon approval.`, true);
         s.mode = 'login'; s.as = this.portal();
         this.transition('Registration submitted!', 'Waiting for administrator approval', false);
         return;
@@ -1475,7 +1483,7 @@ SPES.App = {
       return;
     }
     if (reg.kind === 'google_complete') { s.googleToken = null; s.googleData = null; }
-    this.flash(`Account created (SPES ID: ${r.data.spesId}). Please wait for the administrator to approve it before you log in.`, true);
+    this.flash(`Account created! Please wait for the administrator to approve it — your official SPES ID will be assigned upon approval.`, true);
     s.mode = 'login'; s.as = this.portal();
     this.transition('Account created!', 'Waiting for administrator approval', false);
   },

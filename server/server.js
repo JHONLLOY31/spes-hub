@@ -207,12 +207,7 @@ route('POST', '/api/register', undefined, async ({ req, body }) => {
   const { data: existingEmail } = await sb.from('profiles').select('id').ilike('email', email).maybeSingle();
   if (existingEmail) fail(409, 'That email address is already registered.');
 
-  // Generate next SPES ID for this batch
-  const { data: members } = await sb.from('profiles').select('spes_id').eq('batch_code', batch.code).eq('role', 'beneficiary');
-  const maxSeq = (members || []).reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0);
-  const prefix = ((batch.name || '').match(/B[12]/i) || [batch.code.startsWith('B2-') ? 'B2' : 'B1'])[0].toUpperCase();
-  const spesId = `${prefix}-${batch.year}-${String(maxSeq + 1).padStart(4, '0')}`;
-
+  // SPES ID is NOT assigned at sign-up — only assigned once the Administrator approves the verified account.
   const redirectTo = `${appOrigin(req)}/index.html?flow=verify`;
   let uid = null;
   let verifyUrl = null;
@@ -248,7 +243,7 @@ route('POST', '/api/register', undefined, async ({ req, body }) => {
 
   const { avatarPath, pis, settings } = await preparePis(uid, body);
   const { error: profErr } = await sb.from('profiles').insert({
-    id: uid, username, email, spes_id: spesId, name, gender,
+    id: uid, username, email, spes_id: null, name, gender,
     role: 'beneficiary', batch_code: batch.code, status: 'pending',
     start_date: nowInTz().date,
     avatar_path: avatarPath,
@@ -260,10 +255,10 @@ route('POST', '/api/register', undefined, async ({ req, body }) => {
     fail(500, 'Could not save profile: ' + profErr.message);
   }
   if (usedCustomMailer && verifyUrl) {
-    await mailer.sendVerificationEmail({ to: email, name, spesId, verifyUrl });
+    await mailer.sendVerificationEmail({ to: email, name, spesId: '', verifyUrl });
   }
   await pushNotif('staff', `${name} registered (${email}) and is waiting for approval`, 'approval');
-  return [201, { ok: true, spesId, email, verificationSent: true }];
+  return [201, { ok: true, spesId: null, email, verificationSent: true }];
 });
 
 route('POST', '/api/auth/resend-verification', undefined, async ({ req, body }) => {
@@ -561,14 +556,10 @@ route('POST', '/api/auth/google/complete', undefined, async ({ body }) => {
   const { data: taken } = await sb.from('profiles').select('id').ilike('username', username).maybeSingle();
   if (taken) fail(409, 'That username is already taken. Please choose another.');
 
-  const { data: members } = await sb.from('profiles').select('spes_id').eq('batch_code', batch.code).eq('role', 'beneficiary');
-  const maxSeq = (members || []).reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0);
-  const prefix = ((batch.name || '').match(/B[12]/i) || [batch.code.startsWith('B2-') ? 'B2' : 'B1'])[0].toUpperCase();
-  const spesId = `${prefix}-${batch.year}-${String(maxSeq + 1).padStart(4, '0')}`;
-
+  // SPES ID is assigned only when the Administrator approves the beneficiary.
   const { avatarPath, pis, settings } = await preparePis(gUser.id, body);
   const { error: profErr } = await sb.from('profiles').insert({
-    id: gUser.id, username, email: cleanEmail(gUser.email) || null, spes_id: spesId, name, gender,
+    id: gUser.id, username, email: cleanEmail(gUser.email) || null, spes_id: null, name, gender,
     role: 'beneficiary', batch_code: batch.code, status: 'pending',
     start_date: nowInTz().date,
     avatar_path: avatarPath,
@@ -578,7 +569,7 @@ route('POST', '/api/auth/google/complete', undefined, async ({ body }) => {
   if (profErr) fail(500, 'Could not save profile: ' + profErr.message);
 
   await pushNotif('staff', `${name} registered via Google and is waiting for approval`, 'approval');
-  return [201, { ok: true, spesId }];
+  return [201, { ok: true, spesId: null }];
 });
 
 // ---- Bootstrap (full role-scoped state for the SPA) ----
@@ -729,16 +720,37 @@ route('GET', '/api/users', ['admin', 'head'], async ({ url }) => {
   return [200, { users: (data || []).map(mapProfile) }];
 });
 
+async function assignNextSpesId(batchCode) {
+  if (!batchCode) return null;
+  const { data: batch } = await sb.from('batches').select('*').eq('code', batchCode).maybeSingle();
+  const { data: members } = await sb.from('profiles').select('spes_id').eq('batch_code', batchCode).eq('role', 'beneficiary');
+  const maxSeq = (members || []).reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0);
+  const yr = (batch && batch.year) || nowInTz().date.slice(0, 4);
+  const prefix = (((batch && batch.name) || '').match(/B[12]/i) || [String(batchCode).startsWith('B2-') ? 'B2' : 'B1'])[0].toUpperCase();
+  return `${prefix}-${yr}-${String(maxSeq + 1).padStart(4, '0')}`;
+}
+
 route('PATCH', '/api/users/:id/status', ['admin'], async ({ req, params, body }) => {
   if (!['pending', 'approved', 'rejected'].includes(body.status)) fail(400, 'Status must be pending, approved, or rejected.');
+  const { data: cur } = await sb.from('profiles').select('id, role, batch_code, spes_id').eq('id', params.id).eq('role', 'beneficiary').maybeSingle();
+  if (!cur) fail(404, 'Beneficiary not found.');
+
+  const patch = { status: body.status };
+  if (body.status === 'approved' && !cur.spes_id && cur.batch_code) {
+    patch.spes_id = await assignNextSpesId(cur.batch_code);
+  }
+
   const { data, error } = await sb.from('profiles')
-    .update({ status: body.status })
+    .update(patch)
     .eq('id', params.id)
     .eq('role', 'beneficiary')
     .select()
     .maybeSingle();
   if (error || !data) fail(404, 'Beneficiary not found.');
-  if (body.status === 'approved') await pushNotif(data.id, 'Your account was approved. Welcome to SPES Hub!', 'approval');
+  if (body.status === 'approved') {
+    const idNote = data.spes_id ? ` Your official SPES ID is ${data.spes_id}.` : '';
+    await pushNotif(data.id, `Your account was approved.${idNote} Welcome to SPES Hub!`, 'approval');
+  }
 
   let emailSent = false;
   if (body.status === 'approved' || body.status === 'rejected') {
