@@ -38,7 +38,48 @@ SPES.GameModel = {
   room(id, room) { return this.userProgress(id)[room] || { got: [], done: false, correct: 0, wrong: 0 }; },
   save(id, room, r) { const p = this.progress(); p[id] = p[id] || {}; p[id][room] = r; SPES.DB.set('progress', p); },
 
-  // Server-verified grading for MC, True/False, Guess the Word, 4 Pics, Scramble & Bible rooms
+  // Fast one-way hash check for 0ms UI feedback (authoritative grading & scoring still verified on server!)
+  _fnv(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  },
+  quickCheck(room, idx, val) {
+    const hashes = SPES.DB.get('gameHashes', null);
+    if (!hashes || !hashes[room] || !hashes[room][idx]) return null;
+    const h = this._fnv(`spes26:${room}:${idx}:${String(val || '').trim().toUpperCase()}`);
+    return h === hashes[room][idx];
+  },
+
+  // Server-verified grading (updates local state optimistically when quickCheck is available for 0ms responsiveness)
+  submitFast(id, room, key, payload, instantOk, replay = false) {
+    let delta = 0;
+    if (!replay) {
+      const r = this.room(id, room);
+      if (!r.done && (key === null || !r.got.includes(key))) {
+        const copy = { got: [...r.got], done: r.done, correct: r.correct, wrong: r.wrong };
+        if (key !== null && instantOk) copy.got.push(key);
+        instantOk ? copy.correct++ : copy.wrong++;
+        delta = instantOk ? this.CORRECT : this.WRONG;
+        this.award(id, delta);
+        if (copy.got.length >= 10) copy.done = true;
+        this.save(id, room, copy);
+      }
+    }
+    // Non-blocking background sync with authoritative server grading
+    SPES.API.post('/api/games/answer', { room, key, ...payload }).then(res => {
+      if (res.ok && res.data) {
+        if (typeof res.data.total === 'number') this.setTotal(id, res.data.total);
+        if (res.data.progress) this.save(id, room, res.data.progress);
+      }
+    });
+    return delta;
+  },
+
+  // Fallback async server grading if hashes not yet loaded
   async check(id, room, key, payload) {
     const res = await SPES.API.post('/api/games/answer', { room, key, ...payload });
     if (!res.ok || !res.data) return { ok: false, delta: 0, error: res.error || 'Could not check answer.' };

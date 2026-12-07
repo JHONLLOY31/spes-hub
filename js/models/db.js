@@ -65,6 +65,7 @@ SPES.API = {
     SPES.DB.set('points', d.points || {});
     SPES.DB.set('presence', d.presence || {});
     SPES.DB.set('messages', d.messages || []);
+    if (d.gameHashes) SPES.DB.set('gameHashes', d.gameHashes);
     SPES.DB.set('answerKeyHas', !!d.answerKeyHas);
     if (save) {
       try {

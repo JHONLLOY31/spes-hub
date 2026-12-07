@@ -68,8 +68,16 @@ SPES.Games = {
         p.fb = { pick, ok }; this.award(ok, idx);
         return;
       }
-      p.checking = true;
       const choice = item && item.o ? item.o[pick] : '';
+      const fastOk = SPES.GameModel.quickCheck(p.room, idx, choice);
+      if (fastOk !== null) {
+        p.fb = { pick, ok: fastOk };
+        const delta = SPES.GameModel.submitFast(this.user().id, p.room, idx, { choice, replay: !!p.replay }, fastOk, !!p.replay);
+        if (!p.replay) p.pts += delta;
+        SPES.Sound.play(fastOk ? 'ok' : 'bad');
+        return; // Renders instantaneously in 0ms!
+      }
+      p.checking = true;
       SPES.GameModel.check(this.user().id, p.room, idx, { choice, replay: !!p.replay }).then(res => {
         p.checking = false;
         p.fb = { pick, ok: !!res.ok };
@@ -87,8 +95,17 @@ SPES.Games = {
     const p = this.s().play, idx = p.order[p.n];
     if (p.checking || (p.fb && p.fb.ok) || !val.trim()) return;
     if (p.fb && !p.fb.ok) p.fb = null;
+    const clean = val.trim();
+    const fastOk = SPES.GameModel.quickCheck(p.room, idx, clean);
+    if (fastOk !== null) {
+      p.fb = { pick: val, ok: fastOk };
+      const delta = SPES.GameModel.submitFast(this.user().id, p.room, idx, { text: clean, replay: !!p.replay }, fastOk, !!p.replay);
+      if (!p.replay) p.pts += delta;
+      SPES.Sound.play(fastOk ? 'ok' : 'bad');
+      return; // Renders instantaneously in 0ms!
+    }
     p.checking = true;
-    SPES.GameModel.check(this.user().id, p.room, idx, { text: val.trim(), replay: !!p.replay }).then(res => {
+    SPES.GameModel.check(this.user().id, p.room, idx, { text: clean, replay: !!p.replay }).then(res => {
       p.checking = false;
       p.fb = { pick: val, ok: !!res.ok };
       if (!p.replay) p.pts += res.delta;

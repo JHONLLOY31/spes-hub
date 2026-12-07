@@ -140,6 +140,11 @@ SPES.App = {
         const q = e.target.value.trim().toLowerCase();
         document.querySelectorAll('[data-jrn-search]').forEach(el => { el.hidden = !el.dataset.jrnSearch.includes(q); });
       }
+      if (e.target.id === 'revSearch') {
+        this.s.revQ = e.target.value;
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('[data-rev-search]').forEach(el => { el.hidden = !el.dataset.revSearch.includes(q); });
+      }
       if (e.target.id === 'chatInput' && this.s.chatPeer) {
         const now = Date.now();
         if (!this._lastTypePing || now - this._lastTypePing > 2200) {
@@ -715,6 +720,7 @@ SPES.App = {
       this.pendingReg = null;
     }
     else if (a === 'pis_batch') { s.pisBatch = d.code || null; s.pisUser = null; s.pisQ = ''; }
+    else if (a === 'rev_batch') { s.revBatch = d.code || null; s.revQ = ''; this.anim = false; }
     else if (a === 'pis_user') {
       s.pisUser = d.id || null;
       if (s.pisUser && u && u.role === 'head') {
@@ -1767,7 +1773,7 @@ SPES.App = {
     if (tab === 'journals') return V.journalsBrowser(SPES.BatchModel.all(), M.all(), SPES.JournalModel.all(), s.jrn || {}, u.role === 'admin');
     if (tab === 'personal' && SPES.PisView) return u.role === 'head' ? SPES.PisView.adminIndex(SPES.BatchModel.all(), M.all(), s.pisBatch, s.pisUser, s.pisQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'accounts') return u.role === 'head' ? V.accountsList(M.all(), s.acctQ || '') : '<h1>Not authorized</h1>';
-    if (tab === 'review') return u.role === 'admin' ? V.review(A.all().slice().reverse().map(a => ({ ...a, name: names[a.userId] || 'Beneficiary', label: A.SLOTS[a.slot] ? A.SLOTS[a.slot].label : 'Attendance' })), s.m, A.excuses().map(ex => ({ ...ex, name: names[ex.userId] || 'Beneficiary' }))) : '<h1>Not authorized</h1>';
+    if (tab === 'review') return u.role === 'admin' ? V.review(A.all().slice().reverse().map(a => ({ ...a, name: names[a.userId] || 'Beneficiary', label: A.SLOTS[a.slot] ? A.SLOTS[a.slot].label : 'Attendance' })), s.m, A.excuses().map(ex => ({ ...ex, name: names[ex.userId] || 'Beneficiary' })), SPES.BatchModel.all(), M.all(), s.revBatch || null, s.revQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'qrscan' && SPES.QrView) {
       if (u.role !== 'admin') return '<h1>Not authorized</h1>';
       const today = SPES.DB.get('serverDate') || A.day();

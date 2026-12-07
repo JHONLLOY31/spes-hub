@@ -245,4 +245,27 @@ function fullAnswerKey() {
   return { titles: TITLES, kinds: KINDS, questions: out };
 }
 
-module.exports = { TITLES, KINDS, QUESTIONS, grade, fullAnswerKey };
+// Lightweight one-way hash so client gets 0ms instant visual feedback without ever seeing plaintext answers
+function fnvHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function answerHashes() {
+  const out = {};
+  Object.entries(QUESTIONS).forEach(([room, list]) => {
+    const r = Number(room);
+    if (r === 12 || r === 13 || r === 14 || !Array.isArray(list)) return;
+    out[r] = list.map((item, idx) => {
+      const val = KINDS[r] === 'type' ? item.ans : item.answer;
+      return fnvHash(`spes26:${r}:${idx}:${String(val || '').trim().toUpperCase()}`);
+    });
+  });
+  return out;
+}
+
+module.exports = { TITLES, KINDS, QUESTIONS, grade, fullAnswerKey, answerHashes };

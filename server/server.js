@@ -667,6 +667,7 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     points,
     presence,
     messages: (msgRes.data || []).slice().reverse().map(mapMessage),
+    gameHashes: user.role === 'beneficiary' ? gameBank.answerHashes() : null,
     answerKeyHas: !!(keyRes.data && keyRes.data.value && keyRes.data.value.hash)
   }];
 });

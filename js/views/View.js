@@ -343,7 +343,102 @@ SPES.View = {
           </div>`).join('') || '<div class="card"><p class="muted" style="margin:0">Other ranked beneficiaries will appear here.</p></div>'}</div>`}`;
   },
 
-  review(rows, m, excuses = []) {
+  review(rows, m, excuses = [], batches = [], users = [], revBatch = null, revQ = '') {
+    const A = SPES.AttendanceModel, U = SPES.UserModel;
+    const today = SPES.DB.get('serverDate') || A.day();
+    const allAtt = A.all();
+    const benAll = users.filter(u => u.role === 'beneficiary' && u.status === 'approved');
+    const manilaMin = iso => {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour12: false, hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso));
+        const h = Number(parts.find(p => p.type === 'hour')?.value || 0) % 24;
+        const mn = Number(parts.find(p => p.type === 'minute')?.value || 0);
+        return h * 60 + mn;
+      } catch { return 999; }
+    };
+    const manilaClock = iso => {
+      try { return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); }
+      catch { return ''; }
+    };
+
+    const curBatch = revBatch ? batches.find(b => b.code === revBatch) : null;
+    let batchHtml = '';
+    if (!curBatch) {
+      batchHtml = `<div class="card">
+        <div class="ch"><div><h3 style="margin:0">All Batches — Attendance Summary</h3><p class="muted" style="margin:.2rem 0 0">Click any batch below to view all beneficiaries with their Present, Absent, Excused, Late, and Very Early summary.</p></div><span class="tag gold">${batches.length} batch${batches.length === 1 ? '' : 'es'}</span></div>
+        <div class="tiles" style="margin-top:.75rem">${batches.map(b => {
+          const members = benAll.filter(u => u.batch === b.code);
+          const presentToday = members.filter(u => {
+            const st = A.dayStatus(u.id, today, false)[1];
+            return st === 'full' || st === 'part';
+          }).length;
+          const pend = members.reduce((n, u) => n + allAtt.filter(x => x.userId === u.id && x.status === 'pending').length, 0);
+          return `<button type="button" class="gt" data-act="rev_batch" data-code="${this.esc(b.code)}" style="text-align:left">
+            <span class="gi">👥</span>
+            <b>${this.esc(b.name)}</b>
+            <small>${this.esc(b.code)} · ${members.length} beneficiar${members.length === 1 ? 'y' : 'ies'}</small>
+            <em>Today: ${presentToday} active${pend ? ` · ${pend} pending` : ''}</em>
+          </button>`;
+        }).join('') || '<p class="muted">No batches created yet.</p>'}</div>
+      </div>`;
+    } else {
+      const members = benAll.filter(u => u.batch === curBatch.code);
+      const qLow = String(revQ || '').trim().toLowerCase();
+      const filtered = qLow ? members.filter(u => (u.name + ' ' + (u.spesId || '')).toLowerCase().includes(qLow)) : members;
+      const summaryRows = filtered.map(u => {
+        const dates = U.workDates(u);
+        let present = 0, absent = 0, excused = 0;
+        for (const ds of dates) {
+          if (ds > today) continue;
+          const [, st] = A.dayStatus(u.id, ds, ds === today);
+          if (st === 'full') present++;
+          else if (st === 'exc') excused++;
+          else if (st === 'abs') absent++;
+        }
+        const uAtt = allAtt.filter(a => a.userId === u.id && a.status !== 'rejected');
+        const lateSlots = uAtt.filter(a => (a.lateMinutes || 0) > 0);
+        const lateMins = lateSlots.reduce((s, a) => s + (a.lateMinutes || 0), 0);
+        // Very Early = Morning Time-In (AM_IN) before 7:00 AM (420 mins; opens 6:00 AM, late 7:30 AM+)
+        const earlyDays = new Set(uAtt.filter(a => a.slot === 'AM_IN' && a.onTime && manilaMin(a.submittedAt) < 420).map(a => a.date)).size;
+        const todayAmIn = uAtt.find(a => a.date === today && a.slot === 'AM_IN');
+        const [todayLbl, todayCode] = A.dayStatus(u.id, today, true);
+        let todayBadge = '';
+        if (todayAmIn) {
+          const mins = manilaMin(todayAmIn.submittedAt);
+          const clk = manilaClock(todayAmIn.submittedAt);
+          if (todayAmIn.onTime && mins < 420) todayBadge = `<span class="tag gold">🌟 Very Early (${clk})</span>`;
+          else if (todayAmIn.onTime) todayBadge = `<span class="tag ok">✓ On Time (${clk})</span>`;
+          else todayBadge = `<span class="tag bad">⏰ Late ${todayAmIn.lateMinutes || 0}m (${clk})</span>`;
+        } else if (todayCode === 'full') todayBadge = `<span class="tag ok">✓ Present</span>`;
+        else if (todayCode === 'exc') todayBadge = `<span class="tag exc">Excused</span>`;
+        else if (todayCode === 'hol') todayBadge = `<span class="tag gold">Holiday</span>`;
+        else todayBadge = `<span class="tag">${this.esc(todayLbl)}</span>`;
+
+        return `<tr data-rev-search="${this.esc((u.name + ' ' + (u.spesId || '')).toLowerCase())}">
+          <td data-label="Beneficiary"><div class="mwho">${this.av(u)}<div><b>${this.esc(u.name)}</b><div class="muted">${this.esc(u.spesId || 'No ID')}</div></div></div></td>
+          <td data-label="Present"><span class="tag ok">${present}</span></td>
+          <td data-label="Absent"><span class="tag ${absent ? 'bad' : ''}">${absent}</span></td>
+          <td data-label="Excused"><span class="tag ${excused ? 'exc' : ''}">${excused}</span></td>
+          <td data-label="Late"><span class="tag ${lateSlots.length ? 'bad' : ''}">${lateSlots.length}${lateMins ? ` (${lateMins}m)` : ''}</span></td>
+          <td data-label="Today / Early">${todayBadge}${earlyDays ? `<br><small class="muted">🌟 ${earlyDays} early day${earlyDays === 1 ? '' : 's'}</small>` : ''}</td>
+        </tr>`;
+      }).join('');
+
+      batchHtml = `<div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:.6rem">
+          <button type="button" class="back" style="margin:0" data-act="rev_batch" data-code="">← All Batches</button>
+          <span class="tag gold">${this.esc(curBatch.code)} · ${members.length} beneficiaries</span>
+        </div>
+        <h3 style="margin:.1rem 0 .25rem">${this.esc(curBatch.name)} — Attendance Summary</h3>
+        <p class="muted" style="margin:0 0 .65rem">Shows Present, Absent, Excused, Late, and <b>🌟 Very Early</b> (Morning Time-In before 7:00 AM) for today (<b>${today}</b>).</p>
+        <input id="revSearch" type="search" value="${this.esc(revQ)}" placeholder="Search beneficiary by name or SPES ID..." autocomplete="off" style="margin-bottom:.75rem">
+        <div class="tablewrap"><table class="stack">
+          <tr><th>Beneficiary</th><th>Present</th><th>Absent</th><th>Excused</th><th>Late</th><th>Today / Early</th></tr>
+          ${summaryRows || '<tr><td colspan="6" class="muted">No beneficiaries found in this batch.</td></tr>'}
+        </table></div>
+      </div>`;
+    }
+
     const excHtml = `<div class="card"><h3>Excuse requests (${excuses.filter(e => e.status === 'pending').length} pending)</h3>
       <p class="muted">Approving an excuse marks the day Excused and can grant <b>+1 make-up workday</b> so the beneficiary can still complete 20 paid days.</p>
       <div class="tablewrap"><table class="stack">
@@ -359,7 +454,7 @@ SPES.View = {
             : `<span class="tag ${ex.status === 'approved' ? 'exc' : 'bad'}">${ex.status === 'approved' ? (ex.makeupGranted ? 'Excused (+1 make-up)' : 'Excused') : 'Rejected'}</span>`}</td>
         </tr>`).join('') || '<tr><td colspan="4" class="muted">No excuse requests yet.</td></tr>'}
       </table></div></div>`;
-    return `<h2>Attendance review</h2>${this.msg(m)}${excHtml}<div class="card"><h3>Photo proof submissions</h3><div class="tablewrap"><table class="stack">
+    return `<h2>Attendance review</h2>${this.msg(m)}${batchHtml}${excHtml}<div class="card"><h3>Photo proof submissions</h3><div class="tablewrap"><table class="stack">
       <tr><th>Beneficiary</th><th>Slot</th><th>Submitted</th><th>Photo</th><th>Status</th></tr>
       ${rows.map(r => `<tr><td data-label="Beneficiary">${this.esc(r.name)}</td><td data-label="Slot">${r.label}</td><td data-label="Submitted">${this.when(r.submittedAt)}<br>
         <span class="tag ${r.onTime ? 'ok' : 'bad'}">${r.onTime ? 'On time' : (r.lateMinutes ? `Late ${r.lateMinutes} min (−${r.pointsDeducted || r.lateMinutes * 2} pts${r.status === 'pending' ? ' on approve' : ''})` : 'Late')}</span></td>
