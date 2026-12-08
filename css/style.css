@@ -703,46 +703,46 @@ body,.card,.stat,.day,.cd,.back,.pills button,.seg,.seg button,.side nav button,
 /* Front Card — Pure Black Header + Golden Yellow V-Chevron + White Formal Body */
 .idc-front{background:#ffffff;color:#111}
 .idc-hero{
-  background:#111111;color:#fff;padding:24px 10px 44px;position:relative;flex:none;
+  background:#111111;color:#fff;padding:22px 10px 46px;position:relative;flex:none;
 }
-.idc-brand{display:flex;align-items:center;justify-content:space-between;gap:5px;position:relative;z-index:2}
+.idc-brand{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:2}
 .idc-brand img{width:40px;height:40px;object-fit:contain;flex:none}
-.idc-brand-txt{text-align:center;line-height:1.18;flex:1;min-width:0}
-.idc-brand-txt small{display:block;font-size:.46rem;color:#fff;font-weight:600;opacity:.92}
-.idc-brand-txt b{display:block;font-size:.66rem;font-weight:800;color:#ffc400}
-.idc-brand-txt span{display:block;font-size:.45rem;font-weight:600;color:#e5e7eb}
-.idc-brand-txt em{display:block;font-style:normal;font-size:.5rem;font-weight:800;color:#ffc400;letter-spacing:.04em;margin-top:2px}
-.idc-chev-top{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:50px;display:block;pointer-events:none}
+.idc-brand-txt{text-align:center;line-height:1.28;flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.idc-brand-txt small{display:block;font-size:.47rem;color:#e5e7eb;font-weight:600;letter-spacing:.03em}
+.idc-brand-txt b{display:block;font-size:.66rem;font-weight:800;color:#ffc400;letter-spacing:.01em}
+.idc-brand-txt span{display:block;font-size:.45rem;font-weight:600;color:#cbd5e1}
+.idc-brand-txt em{display:block;font-style:normal;font-size:.48rem;font-weight:800;color:#ffc400;letter-spacing:.06em;margin-top:2px;padding-top:2px;border-top:1px solid rgba(255,196,0,.35)}
+.idc-chev-top{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:38px;display:block;pointer-events:none}
 
 .idc-avatar-ring{
-  width:104px;height:104px;border-radius:50%;flex:none;
-  margin:-48px auto 0;position:relative;z-index:3;
-  background:#fff;padding:2px;
+  width:122px;height:122px;border-radius:50%;flex:none;
+  margin:-28px auto 0;position:relative;z-index:3;
+  background:#fff;padding:3px;
   border:4px solid #ffc400;
-  box-shadow:0 0 0 2px #111,0 8px 20px rgba(0,0,0,.24);
+  box-shadow:0 0 0 2px #111,0 10px 22px rgba(0,0,0,.22);
   overflow:hidden;display:grid;place-items:center;
 }
 .idc-avatar-ring img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.idc-photo-empty{font-size:.66rem;font-weight:700;color:#666;text-align:center;line-height:1.25}
+.idc-photo-empty{font-size:.7rem;font-weight:700;color:#666;text-align:center;line-height:1.25}
 
 .idc-front-body{
   flex:1;display:flex;flex-direction:column;align-items:center;
   padding:8px 16px 6px;text-align:center;position:relative;min-height:0;
 }
 .idc-nick{
-  margin-top:4px;background:#111;color:#ffc400;padding:4px 20px;border-radius:999px;
-  font-weight:800;font-size:.94rem;letter-spacing:.04em;max-width:100%;
+  margin-top:2px;background:#111;color:#ffc400;padding:4px 22px;border-radius:999px;
+  font-weight:800;font-size:.9rem;letter-spacing:.05em;max-width:100%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;z-index:1;
 }
-.idc-fullname{margin-top:8px;font-weight:800;font-size:.86rem;line-height:1.18;color:#111;word-break:break-word;position:relative;z-index:1}
-.idc-role{font-size:.58rem;font-weight:700;color:#333;margin-top:2px;position:relative;z-index:1}
+.idc-fullname{margin-top:6px;font-weight:800;font-size:.82rem;line-height:1.18;color:#111;word-break:break-word;position:relative;z-index:1}
+.idc-role{font-size:.56rem;font-weight:700;color:#333;margin-top:2px;position:relative;z-index:1}
 .idc-sig{
   margin-top:auto;width:100%;background:#fff;border:1.5px solid #111;border-radius:10px;
-  padding:7px 10px;line-height:1.2;position:relative;z-index:1;
+  padding:6px 10px;line-height:1.18;position:relative;z-index:1;
 }
-.idc-sig b{display:block;font-size:.72rem;font-weight:800;color:#111;border-bottom:2px solid #ffc400;padding-bottom:3px;margin-bottom:3px}
-.idc-sig span{display:block;font-size:.58rem;font-weight:600;color:#222}
-.idc-chev-bot{width:100%;height:26px;display:block;flex:none}
+.idc-sig b{display:block;font-size:.7rem;font-weight:800;color:#111;border-bottom:2px solid #ffc400;padding-bottom:2px;margin-bottom:2px}
+.idc-sig span{display:block;font-size:.56rem;font-weight:600;color:#222}
+.idc-chev-bot{width:100%;height:24px;display:block;flex:none}
 
 /* Back Card — Golden Yellow Body + Pure Black Header & Wave + Embedded QR */
 .idc-back{

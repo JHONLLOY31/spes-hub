@@ -246,47 +246,49 @@ SPES.IdCard = {
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(W, 0);
-    ctx.lineTo(W, 260);
-    ctx.lineTo(W / 2, 392);
-    ctx.lineTo(0, 260);
+    ctx.lineTo(W, 232);
+    ctx.lineTo(W / 2, 326);
+    ctx.lineTo(0, 232);
     ctx.closePath();
     ctx.fill();
 
     // Bold Golden Yellow V-chevron accent stripe
     ctx.strokeStyle = '#ffc400';
-    ctx.lineWidth = 22;
+    ctx.lineWidth = 20;
     ctx.beginPath();
-    ctx.moveTo(-10, 256);
-    ctx.lineTo(W / 2, 392);
-    ctx.lineTo(W + 10, 256);
+    ctx.moveTo(-10, 228);
+    ctx.lineTo(W / 2, 326);
+    ctx.lineTo(W + 10, 228);
     ctx.stroke();
 
     // Lanyard slot cutout
     ctx.fillStyle = '#e5e7eb';
-    this.roundRect(ctx, W / 2 - 44, 24, 88, 16, 8);
+    this.roundRect(ctx, W / 2 - 44, 22, 88, 15, 8);
     ctx.fill();
 
-    // Transparent Logos & Formal Government Header
-    if (imgs.dvo) ctx.drawImage(imgs.dvo, 32, 68, 96, 96);
-    if (imgs.peso) ctx.drawImage(imgs.peso, W - 128, 68, 96, 96);
+    // Transparent Logos & Formal Government Header (cleanly organized above photo with zero overlap)
+    if (imgs.dvo) ctx.drawImage(imgs.dvo, 30, 62, 92, 92);
+    if (imgs.peso) ctx.drawImage(imgs.peso, W - 122, 62, 92, 92);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#e5e7eb';
     ctx.font = '600 16px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('Republic of the Philippines', W / 2, 82);
+    ctx.fillText('Republic of the Philippines', W / 2, 70);
     ctx.fillStyle = '#ffc400';
     ctx.font = '800 23px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('Province of Davao Oriental', W / 2, 112);
-    ctx.fillStyle = '#e5e7eb';
+    ctx.fillText('Province of Davao Oriental', W / 2, 100);
+    ctx.fillStyle = '#cbd5e1';
     ctx.font = '600 15px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('Public Employment Service Office', W / 2, 138);
+    ctx.fillText('Public Employment Service Office', W / 2, 126);
+    ctx.fillStyle = 'rgba(255,196,0,0.4)';
+    ctx.fillRect(W / 2 - 140, 144, 280, 1.5);
     ctx.fillStyle = '#ffc400';
     ctx.font = '800 15px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('PESO DAVAO ORIENTAL  ·  SPES', W / 2, 166);
+    ctx.fillText('PESO DAVAO ORIENTAL  ·  SPES', W / 2, 162);
 
-    // Circular Formal Portrait Photo centered on V-chevron apex
-    const cx = W / 2, cy = 354, r = 122;
+    // Bigger, Perfectly Centered Circular Formal Portrait Photo cleanly below header text
+    const cx = W / 2, cy = 358, r = 136;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.26)';
     ctx.shadowBlur = 24;
@@ -310,7 +312,7 @@ SPES.IdCard = {
       ctx.fillStyle = '#f3f4f6';
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
       ctx.fillStyle = '#6b7280';
-      ctx.font = '700 20px "Plus Jakarta Sans", Arial, sans-serif';
+      ctx.font = '700 22px "Plus Jakarta Sans", Arial, sans-serif';
       ctx.fillText('FORMAL PHOTO', cx, cy);
     }
     ctx.restore();
@@ -318,24 +320,24 @@ SPES.IdCard = {
     // Nickname Pure Black Pill with Golden Yellow Text
     const nick = (d.nickname || d.fullName.split(' ')[0] || 'NICKNAME').toUpperCase();
     ctx.fillStyle = '#111111';
-    this.roundRect(ctx, cx - 175, 516, 350, 62, 31);
+    this.roundRect(ctx, cx - 175, 532, 350, 60, 30);
     ctx.fill();
     ctx.fillStyle = '#ffc400';
-    ctx.font = '800 34px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText(nick.slice(0, 18), cx, 548);
+    ctx.font = '800 33px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(nick.slice(0, 18), cx, 563);
 
     // Complete Name & SPES Beneficiary ID
     ctx.fillStyle = '#111111';
-    ctx.font = '800 30px "Plus Jakarta Sans", Arial, sans-serif';
-    this.wrapText(ctx, (d.fullName || 'COMPLETE NAME').toUpperCase(), cx, 632, 540, 36, 2);
+    ctx.font = '800 29px "Plus Jakarta Sans", Arial, sans-serif';
+    this.wrapText(ctx, (d.fullName || 'COMPLETE NAME').toUpperCase(), cx, 642, 540, 34, 2);
 
     ctx.fillStyle = '#333333';
-    ctx.font = '700 19px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText(`SPES BENEFICIARY  ·  ${d.spesId}`, cx, 694);
+    ctx.font = '700 18px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(`SPES BENEFICIARY  ·  ${d.spesId}`, cx, 702);
 
     // Formal PESO Officer In-Charge Signatory Box (IN FRONT)
     ctx.fillStyle = '#ffffff';
-    this.roundRect(ctx, cx - 224, 756, 448, 126, 18);
+    this.roundRect(ctx, cx - 224, 756, 448, 124, 18);
     ctx.fill();
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 3.5;
