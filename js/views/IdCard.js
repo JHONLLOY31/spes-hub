@@ -287,8 +287,8 @@ SPES.IdCard = {
     ctx.font = '800 15px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText('PESO DAVAO ORIENTAL  ·  SPES', W / 2, 162);
 
-    // Bigger, Perfectly Centered Circular Formal Portrait Photo cleanly below header text
-    const cx = W / 2, cy = 358, r = 136;
+    // Bigger, Perfectly Centered Circular Formal Portrait Photo lowered cleanly below the golden V-chevron
+    const cx = W / 2, cy = 390, r = 152;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.26)';
     ctx.shadowBlur = 24;
@@ -320,37 +320,37 @@ SPES.IdCard = {
     // Nickname Pure Black Pill with Golden Yellow Text
     const nick = (d.nickname || d.fullName.split(' ')[0] || 'NICKNAME').toUpperCase();
     ctx.fillStyle = '#111111';
-    this.roundRect(ctx, cx - 175, 532, 350, 60, 30);
+    this.roundRect(ctx, cx - 170, 578, 340, 56, 28);
     ctx.fill();
     ctx.fillStyle = '#ffc400';
-    ctx.font = '800 33px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText(nick.slice(0, 18), cx, 563);
+    ctx.font = '800 32px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(nick.slice(0, 18), cx, 607);
 
     // Complete Name & SPES Beneficiary ID
     ctx.fillStyle = '#111111';
-    ctx.font = '800 29px "Plus Jakarta Sans", Arial, sans-serif';
-    this.wrapText(ctx, (d.fullName || 'COMPLETE NAME').toUpperCase(), cx, 642, 540, 34, 2);
+    ctx.font = '800 28px "Plus Jakarta Sans", Arial, sans-serif';
+    this.wrapText(ctx, (d.fullName || 'COMPLETE NAME').toUpperCase(), cx, 676, 540, 32, 2);
 
     ctx.fillStyle = '#333333';
     ctx.font = '700 18px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText(`SPES BENEFICIARY  ·  ${d.spesId}`, cx, 702);
+    ctx.fillText(`SPES BENEFICIARY  ·  ${d.spesId}`, cx, 730);
 
     // Formal PESO Officer In-Charge Signatory Box (IN FRONT)
     ctx.fillStyle = '#ffffff';
-    this.roundRect(ctx, cx - 224, 756, 448, 124, 18);
+    this.roundRect(ctx, cx - 224, 774, 448, 114, 18);
     ctx.fill();
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 3.5;
     ctx.stroke();
 
     ctx.fillStyle = '#111111';
-    ctx.font = '800 26px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('JAY O. DAYANGHIRANG', cx, 804);
+    ctx.font = '800 25px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('JAY O. DAYANGHIRANG', cx, 816);
     ctx.fillStyle = '#ffc400';
-    ctx.fillRect(cx - 160, 826, 320, 4);
+    ctx.fillRect(cx - 160, 836, 320, 4);
     ctx.fillStyle = '#111111';
-    ctx.font = '600 19px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('PESO Officer In-Charge', cx, 854);
+    ctx.font = '600 18px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('PESO Officer In-Charge', cx, 862);
 
     // Bottom Pure Black + Golden Yellow V-Chevron Footer
     ctx.fillStyle = '#111111';
