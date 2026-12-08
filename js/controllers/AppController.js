@@ -479,18 +479,24 @@ SPES.App = {
   },
 
   async submitQrScan(code) {
+    if (SPES.Sound) SPES.Sound.unlockVoice();
     if (SPES.QrView) SPES.QrView._busy = true;
     const slot = this.s.qrSlot && this.s.qrSlot !== 'AUTO' ? this.s.qrSlot : 'AUTO';
     const r = await SPES.API.post('/api/attendance/qr-scan', { code: String(code || '').trim(), slot });
     if (SPES.QrView) SPES.QrView._busy = false;
     if (!r.ok) {
-      SPES.Sound.play('bad');
-      this.flash(r.error);
+      SPES.Sound.play('qrFail');
+      setTimeout(() => SPES.Sound.announce('Please try again'), 160);
+      this.s.lastQrResult = { ok: false, error: r.error || 'Scan failed. Please try again.', at: Date.now() };
+      this.flash(`Please try again — ${r.error || 'QR scan failed.'}`);
     } else {
-      SPES.Sound.play('ok');
+      const recSlot = (r.data && r.data.record && r.data.record.slot) || slot;
+      const isOut = /OUT$/i.test(String(recSlot));
+      SPES.Sound.play(isOut ? 'qrCheckOut' : 'qrCheckIn');
+      setTimeout(() => SPES.Sound.announce(isOut ? 'Check out' : 'Check in'), 140);
       SPES.DB.set('attendance', [...SPES.AttendanceModel.all(), r.data.record]);
-      this.s.lastQrResult = r.data;
-      this.flash(`${r.data.beneficiary.name} — ${r.data.slotLabel} approved via QR!`, true);
+      this.s.lastQrResult = { ...r.data, ok: true, kind: isOut ? 'out' : 'in', at: Date.now() };
+      this.flash(`${r.data.beneficiary.name} — ${isOut ? 'Check Out' : 'Check In'} (${r.data.slotLabel}) approved!`, true);
     }
     this.anim = false;
     this.render();
@@ -972,6 +978,7 @@ SPES.App = {
       return;
     }
     else if (a === 'qr_start' && SPES.QrView && u.role === 'admin') {
+      if (SPES.Sound) SPES.Sound.unlockVoice();
       SPES.QrView.startCamera(code => this.submitQrScan(code));
       return;
     }

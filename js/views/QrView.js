@@ -143,11 +143,13 @@ SPES.QrView = {
   adminScanner(slot, lastResult, todayScans, m) {
     const slots = [
       ['AUTO', 'Auto-detect by time (Recommended)'],
-      ['AM_IN', 'Morning Time-In (7:00 AM+)'],
+      ['AM_IN', 'Morning Time-In (6:00 AM+)'],
       ['AM_OUT', 'Morning Time-Out (12:00 PM+)'],
       ['PM_IN', 'Afternoon Time-In (12:30 PM+)'],
-      ['PM_OUT', 'Afternoon Time-Out (5:00 PM+)']
+      ['PM_OUT', 'Afternoon Time-Out (6:00 PM+)']
     ];
+    const isFail = lastResult && lastResult.ok === false;
+    const isOk = lastResult && lastResult.ok !== false && lastResult.beneficiary;
     return `<h1>QR Attendance Scanner</h1>
       <p class="muted">Scan a beneficiary's Attendance QR Pass to immediately record and approve their Time-In or Time-Out (no extra approval needed).</p>
       ${SPES.View.msg(m)}
@@ -162,16 +164,21 @@ SPES.QrView = {
             <button type="button" class="btn alt" style="margin:0" data-act="qr_stop">Stop Camera</button>
           </div>
         </div>
-        <div id="qrReader" class="qr-reader"></div>
+        <div id="qrReader" class="qr-reader ${isFail ? 'is-fail' : isOk ? 'is-ok' : ''}"></div>
         <form data-form="qr_manual" class="row" style="margin-top:.9rem">
-          <input name="code" placeholder="Or type SPES ID manually (e.g. B1-2026-0001)" required style="flex:1;min-width:200px">
+          <input name="code" placeholder="Or type SPES ID manually (e.g. B2-2026-0001)" required style="flex:1;min-width:200px">
           <button class="btn" type="submit" style="margin:0">Record Attendance</button>
         </form>
       </div>
-      ${lastResult ? `<div class="card qr-result">
+      ${isFail ? `<div class="card qr-result qr-result-fail">
+        <span class="tag bad">✕ Scan Failed</span>
+        <h2 style="margin:.35rem 0 .2rem;color:#ef4444">Please try again</h2>
+        <p style="margin:0;font-weight:600">${this.e(lastResult.error || 'Could not verify QR code.')}</p>
+      </div>` : ''}
+      ${isOk ? `<div class="card qr-result qr-result-ok">
         <div class="mwho">${SPES.View.av(lastResult.beneficiary, 'xl')}
           <div>
-            <span class="tag ok">✓ Attendance Approved via QR</span>
+            <span class="tag ok">✓ ${lastResult.kind === 'out' ? 'Check Out' : 'Check In'} Approved via QR</span>
             <h2 style="margin:.35rem 0 .15rem">${this.e(lastResult.beneficiary.name)}</h2>
             <div class="muted">ID: <b>${this.e(lastResult.beneficiary.spesId || '—')}</b> · Batch: <b>${this.e(lastResult.beneficiary.batch || '—')}</b></div>
             <p style="margin:.45rem 0 0"><b>${this.e(lastResult.slotLabel)}</b> · ${lastResult.lateMinutes ? `<span class="tag bad">Late ${lastResult.lateMinutes} min (−${lastResult.pointsDeducted} pts)</span>` : '<span class="tag ok">On time</span>'}</p>

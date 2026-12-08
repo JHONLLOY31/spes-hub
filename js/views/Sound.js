@@ -29,10 +29,51 @@ SPES.Sound = {
       o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.02);
     } catch (e) { /* sound is optional */ }
   },
+  _ttsAudio: null,
+  _ttsUnlocked: false,
+  unlockVoice() {
+    if (this._ttsUnlocked || typeof Audio === 'undefined') return;
+    try {
+      const a = this._ttsAudio || (this._ttsAudio = new Audio());
+      a.setAttribute('playsinline', '');
+      a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      a.volume = 0.01;
+      const p = a.play();
+      if (p && p.then) p.then(() => { a.pause(); a.volume = 1; this._ttsUnlocked = true; }).catch(() => {});
+      else this._ttsUnlocked = true;
+    } catch {}
+  },
+  announce(phrase) {
+    if (!this.on || !phrase) return;
+    const speakFb = () => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        const s = window.speechSynthesis;
+        if (s.speaking || s.pending) s.cancel();
+        const u = new SpeechSynthesisUtterance(phrase);
+        u.lang = 'en-US'; u.rate = 1.05; u.pitch = 1.05;
+        s.speak(u);
+      } catch {}
+    };
+    try {
+      const a = this._ttsAudio || (this._ttsAudio = new Audio());
+      a.setAttribute('playsinline', '');
+      a.pause();
+      a.volume = 1;
+      a.playbackRate = 1.05;
+      a.onerror = speakFb;
+      a.src = `/api/ai/tts?tl=en-US&text=${encodeURIComponent(phrase)}`;
+      const p = a.play();
+      if (p && p.catch) p.catch(speakFb);
+    } catch { speakFb(); }
+  },
   play(n) {
     const m = {
       ok: () => { this.tone(523.25, .14, 'sine', .08, 0); this.tone(659.25, .18, 'sine', .08, .08); },
       bad: () => { this.tone(240, .12, 'triangle', .06, 0); this.tone(190, .16, 'triangle', .06, .09); },
+      qrCheckIn: () => { this.tone(880, .09, 'sine', .12, 0); this.tone(1318.5, .18, 'sine', .13, .08); },
+      qrCheckOut: () => { this.tone(1046.5, .09, 'sine', .12, 0); this.tone(783.99, .18, 'sine', .13, .08); },
+      qrFail: () => { this.tone(220, .14, 'sawtooth', .09, 0); this.tone(170, .22, 'sawtooth', .1, .14); },
       click: () => {},
       tile: () => {},
       flip: () => this.tone(480, .05, 'sine', .045, 0),
