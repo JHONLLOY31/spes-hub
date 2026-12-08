@@ -1683,7 +1683,7 @@ SPES.App = {
 
     // Today's breakdown (Present, Absent, Late, Excused)
     let presentCnt = 0, lateCnt = 0, excusedCnt = 0, absentCnt = 0;
-    const fmtClock = iso => iso ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)) : '—';
+    const fmtClock = iso => iso ? new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)) : '—';
     const recentRows = approved.slice(0, 8).map(b => {
       const dayRecs = all.filter(a => a.userId === b.id && a.date === today);
       const hasMan = A.isManual(b.id, today);

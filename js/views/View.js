@@ -1,7 +1,16 @@
 // Views only build HTML strings. They never read or write data themselves.
 SPES.View = {
   esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
-  when(iso) { return new Date(iso).toLocaleString(); },
+  when(iso) {
+    if (!iso) return '—';
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Manila',
+        month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true
+      }).format(new Date(iso));
+    } catch { return new Date(iso).toLocaleString('en-US', { hour12: true }); }
+  },
   mount(html) { document.getElementById('app').innerHTML = html; },
   GOOGLE_G: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h5.9a5 5 0 01-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.4-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.1-4.5H2.3v2.8A11 11 0 0012 23z"/><path fill="#FBBC05" d="M5.9 14.1a6.6 6.6 0 010-4.2V7.1H2.3a11 11 0 000 9.8l3.6-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 002.3 7.1l3.6 2.8C6.700 7.300 9.100 5.400 12 5.400z"/></svg>',
   // Animated login background: drifting grid + rising yellow and white sparks (pure CSS)
