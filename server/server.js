@@ -1956,23 +1956,50 @@ const send = (res, code, obj, headers = {}, req = null) => {
   res.end(raw);
 };
 
-// ---- Lightweight IP Rate Limiter for Auth Endpoints ----
+// ---- Persistent DB Rate Limiter for Auth Endpoints (survives Vercel serverless restarts) ----
 const rateHits = new Map();
 const RATE_PATHS = new Set(['/api/login', '/api/register', '/api/auth/forgot-email', '/api/auth/forgot-verify-code', '/api/auth/forgot-confirm']);
-function enforceRateLimit(req, pathname) {
+async function enforceRateLimit(req, pathname) {
   if (!RATE_PATHS.has(pathname)) return;
   const ip = String((req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')).split(',')[0].trim();
-  const key = `${ip}:${pathname}`;
+  const key = `${sha(ip).slice(0, 16)}:${pathname}`;
   const now = Date.now();
-  const win = 5 * 60 * 1000; // 5 minutes
-  const arr = (rateHits.get(key) || []).filter(t => now - t < win);
-  if (arr.length >= 20) fail(429, 'Too many attempts. Please wait a few minutes and try again.');
+  const winMs = 5 * 60 * 1000; // 5 minutes
+  const maxHits = 15;
+
+  try {
+    const { data: row } = await sb.from('rate_limits').select('hits, window_start, blocked_until').eq('key', key).maybeSingle();
+    if (row && row.blocked_until && new Date(row.blocked_until).getTime() > now) {
+      const mins = Math.max(1, Math.ceil((new Date(row.blocked_until).getTime() - now) / 60000));
+      fail(429, `Too many attempts. Please wait ${mins} minute(s) and try again.`);
+    }
+    const winStart = row && row.window_start ? new Date(row.window_start).getTime() : 0;
+    const within = row && (now - winStart < winMs);
+    const nextHits = within ? (row.hits || 0) + 1 : 1;
+    const blockedUntil = nextHits > maxHits ? new Date(now + winMs).toISOString() : null;
+    await sb.from('rate_limits').upsert({
+      key,
+      hits: nextHits,
+      window_start: within ? row.window_start : new Date(now).toISOString(),
+      blocked_until: blockedUntil
+    }, { onConflict: 'key' });
+    if (blockedUntil) {
+      fail(429, 'Too many attempts. Please wait 5 minutes and try again.');
+    }
+    return;
+  } catch (e) {
+    if (e && e.status === 429) throw e;
+    // Fallback to in-memory if DB is transiently unreachable
+  }
+
+  const arr = (rateHits.get(key) || []).filter(t => now - t < winMs);
+  if (arr.length >= maxHits) fail(429, 'Too many attempts. Please wait a few minutes and try again.');
   arr.push(now);
   rateHits.set(key, arr);
 }
 
 async function api(req, res, url) {
-  enforceRateLimit(req, url.pathname);
+  await enforceRateLimit(req, url.pathname);
   if (req.method === 'GET' && url.pathname === '/api/photos') return servePhoto(req, res, url);
   if (req.method === 'GET' && url.pathname === '/api/auth/google') {
     const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
