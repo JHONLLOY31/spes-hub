@@ -2929,3 +2929,27 @@ html[data-theme="dark"] .ai-panel.holo-hud{
   .auth .panel .gbtn{min-height:38px}
   .auth .panel .or{margin:.42rem 0 .38rem}
 }
+/* extra-compact phones (334x624 and similar small viewports): fit all content with zero scroll */
+@media(max-width:360px),(max-width:800px) and (max-height:640px){
+  .auth .hero{padding:.65rem .9rem .35rem}
+  .auth .hero img{width:36px!important;margin-bottom:.15rem!important}
+  .auth .hero b{font-size:1.45rem;line-height:1}
+  .auth .hero p{font-size:.67rem;line-height:1.22;margin-top:.15rem;max-width:36ch}
+  .auth .panel{width:calc(100% - 1.2rem);margin:0 auto .5rem;padding:.72rem .85rem .75rem;border-radius:16px}
+  .auth .panel h2{font-size:1.05rem;margin:0 0 .1rem}
+  .auth .portal-tag{font-size:.66rem;padding:.08rem .5rem;margin:.05rem 0 .1rem}
+  .auth .panel label,.auth .panel .field-lbl{margin:.3rem 0 .1rem;font-size:.76rem}
+  .auth .panel input,.auth .panel select{padding:.38rem .62rem;font-size:14px;border-radius:8px}
+  .auth .panel > p[style*="text-align:right"]{margin:.22rem 0 0!important;font-size:.74rem}
+  .auth .panel .btn{margin-top:.4rem;padding:.45rem .85rem;min-height:35px;font-size:.86rem}
+  .auth .panel .or{margin:.34rem 0 .3rem;font-size:.7rem}
+  .auth .panel .gbtn{min-height:35px;padding:.38rem .85rem;font-size:.84rem;gap:.45rem}
+  .auth .panel p.muted{margin:.38rem 0 0;font-size:.75rem}
+  .lamp-wire{height:6px}
+  .lamp-shade{width:36px;height:16px}
+  .lamp-bulb{width:12px;height:6px}
+  .lamp-cord i{height:9px}
+  .lamp-cord b{width:7px;height:7px}
+  .lamp-hint{font-size:.54rem;padding:1px 5px;margin-top:2px}
+  .lamp-rig{right:8px}
+}
