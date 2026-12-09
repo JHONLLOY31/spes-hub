@@ -94,6 +94,5 @@ npm start
 ```
 
 ## Authors
-- **Jhon Lloyd Javilles** — Davao Oriental State University (FCET)
-- **Kent Rafael Larrobis** — Davao Oriental State University (FCET)
-- **Rachel Mae Lemente** — Davao Oriental State University (FCET)
+- **Jhon Lloyd Javilles** — Davao Oriental State University (FaCET)
+
