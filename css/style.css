@@ -2888,42 +2888,44 @@ html[data-theme="dark"] .ai-panel.holo-hud{
 }
 
 
-/* ==== Compact Mobile Login: whole login form fits on one phone screen (no scrolling) ==== */
+/* ==== Compact Mobile Login: original stacked layout, cleanly scaled down to fit one screen ==== */
 @media(max-width:800px){
   .auth{min-height:100vh;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto 1fr;align-content:start}
-  .auth .hero{flex-direction:row;align-items:center;justify-content:center;gap:.6rem;padding:3.4rem 1rem .6rem;text-align:left}
-  .auth .hero img{width:46px!important;margin:0!important}
-  .auth .hero b{font-size:1.9rem;line-height:1}
-  .auth .hero p{display:none}
-  .auth .panel{align-self:start;margin:0 auto 1rem;width:calc(100% - 1.6rem);max-width:400px;padding:1rem 1.05rem 1.05rem;border-radius:20px}
-  .auth .panel h2{font-size:1.25rem;margin:0 0 .15rem}
-  .auth .portal-tag{font-size:.74rem;padding:.12rem .65rem;margin:.1rem 0 .2rem}
-  .auth .panel label,.auth .panel .field-lbl{margin:.5rem 0 .18rem;font-size:.86rem}
-  .auth .panel input,.auth .panel select{padding:.52rem .75rem;font-size:16px;border-radius:9px}
-  .auth .panel .btn{margin-top:.7rem;padding:.62rem 1rem;min-height:42px}
-  .auth .panel .or{margin:.6rem 0 .5rem;font-size:.78rem}
-  .auth .panel .gbtn{min-height:42px;padding:.5rem 1rem}
-  .auth .panel p.muted{margin:.55rem 0 0;font-size:.85rem;text-align:center}
-  .auth .panel .back{margin-bottom:.4rem;padding:.35rem .7rem;font-size:.82rem}
-  .auth .panel .msg{margin:.35rem 0;padding:.5rem .7rem;font-size:.84rem}
-  .auth .panel > p[style*="text-align:right"]{margin:.35rem 0 0!important;font-size:.84rem}
-  /* smaller hanging lamp so it does not touch the card or push content down */
-  .lamp-wire{height:10px}
+  .auth .hero{flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:1.15rem 1.25rem .65rem;text-align:left}
+  .auth .hero img{width:54px!important;margin-bottom:.3rem!important}
+  .auth .hero b{font-size:1.85rem;line-height:1.05}
+  .auth .hero p{display:block;font-size:.76rem;line-height:1.32;max-width:34ch;margin:.25rem 0 0}
+  .auth .panel{align-self:start;margin:0 auto .85rem;width:calc(100% - 2rem);max-width:380px;padding:1rem 1.1rem 1.05rem;border-radius:20px}
+  .auth .panel h2{font-size:1.2rem;margin:0 0 .15rem}
+  .auth .portal-tag{font-size:.72rem;padding:.12rem .6rem;margin:.1rem 0 .15rem}
+  .auth .panel label,.auth .panel .field-lbl{margin:.45rem 0 .16rem;font-size:.82rem}
+  .auth .panel input,.auth .panel select{padding:.48rem .72rem;font-size:15px;border-radius:9px}
+  .auth .panel .btn{margin-top:.65rem;padding:.58rem 1rem;min-height:40px;font-size:.92rem}
+  .auth .panel .or{margin:.55rem 0 .45rem;font-size:.76rem}
+  .auth .panel .gbtn{min-height:40px;padding:.48rem 1rem;font-size:.9rem}
+  .auth .panel p.muted{margin:.5rem 0 0;font-size:.82rem}
+  .auth .panel .back{margin-bottom:.35rem;padding:.32rem .65rem;font-size:.8rem}
+  .auth .panel .msg{margin:.3rem 0;padding:.45rem .65rem;font-size:.82rem}
+  .auth .panel > p[style*="text-align:right"]{margin:.32rem 0 0!important;font-size:.8rem}
+  /* proportional smaller hanging lamp sitting cleanly above subtitle text */
+  .lamp-wire{height:8px}
   .lamp-shade{width:42px;height:20px}
   .lamp-bulb{width:14px;height:8px}
-  .lamp-cord i{height:12px}
-  .lamp-cord b{width:9px;height:9px}
-  .lamp-hint{display:none}
-  .lamp-rig{right:14px;padding:0 6px 6px}
+  .lamp-cord i{height:11px}
+  .lamp-cord b{width:8px;height:8px}
+  .lamp-hint{font-size:.58rem;padding:1px 6px;margin-top:2px}
+  .lamp-rig{right:10px;padding:0 4px 4px}
 }
-/* very short phones (e.g. iPhone SE 667px tall): tighten a bit more */
+/* very short phones (e.g. iPhone SE 667px tall): slightly smaller scale */
 @media(max-width:800px) and (max-height:700px){
-  .auth .hero{padding-top:3rem;padding-bottom:.4rem}
-  .auth .hero img{width:38px!important}
+  .auth .hero{padding:.9rem 1.2rem .5rem}
+  .auth .hero img{width:44px!important;margin-bottom:.2rem!important}
   .auth .hero b{font-size:1.65rem}
-  .auth .panel{padding:.85rem .95rem .9rem}
-  .auth .panel label,.auth .panel .field-lbl{margin:.4rem 0 .14rem}
-  .auth .panel input{padding:.46rem .7rem}
-  .auth .panel .btn{margin-top:.55rem}
-  .auth .panel .or{margin:.45rem 0 .4rem}
+  .auth .hero p{font-size:.72rem;line-height:1.25}
+  .auth .panel{padding:.85rem 1rem .9rem}
+  .auth .panel label,.auth .panel .field-lbl{margin:.36rem 0 .12rem}
+  .auth .panel input{padding:.42rem .68rem}
+  .auth .panel .btn{margin-top:.5rem;min-height:38px}
+  .auth .panel .gbtn{min-height:38px}
+  .auth .panel .or{margin:.42rem 0 .38rem}
 }
