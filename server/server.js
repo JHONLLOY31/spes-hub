@@ -10,6 +10,7 @@ const {
 } = require('./supabase');
 const mailer = require('./mailer');
 const { buildOrganizedBackup } = require('./backupBuilder');
+const { buildJournalDocx } = require('./journalDocx');
 const gameBank = require('./gameBank');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ljilybiftodjlicnrxta.supabase.co';
 
@@ -1924,6 +1925,66 @@ async function listAllStoragePhotos(prefix = '') {
   }
   return out;
 }
+
+// ---- 20-Day Accomplishment Journal .docx Export (with Embedded Photos) ----
+route('GET', '/api/journals/export', 'any', async ({ user, res, url }) => {
+  const staff = user.role === 'admin' || user.role === 'head';
+  const targetId = (staff && url.searchParams.get('userId')) ? url.searchParams.get('userId') : user.id;
+
+  const { data: profile } = await sb.from('profiles')
+    .select('id, name, spes_id, batch_code, start_date, role')
+    .eq('id', targetId)
+    .maybeSingle();
+  if (!profile) fail(404, 'Beneficiary profile not found.');
+
+  const [batchRes, jrnRes] = await Promise.all([
+    profile.batch_code
+      ? sb.from('batches').select('*').eq('code', profile.batch_code).maybeSingle()
+      : Promise.resolve({ data: null }),
+    sb.from('journals').select('*').eq('user_id', targetId).order('day', { ascending: true })
+  ]);
+
+  const journals = jrnRes.data || [];
+  const submittedCount = journals.filter(j => j.status === 'submitted').length;
+  if (!staff && submittedCount < 20) {
+    fail(400, `Complete and submit all 20 days of your journal first (${submittedCount} / 20 submitted).`);
+  }
+
+  // Download private storage photos cleanly (cap total photo bytes to stay safely within Vercel 4.5MB response limit)
+  let totalPhotoBytes = 0;
+  const MAX_PHOTO_BYTES = 3.5 * 1024 * 1024;
+  const fetchPhotoBuffer = async (storagePath) => {
+    if (!storagePath || totalPhotoBytes >= MAX_PHOTO_BYTES) return null;
+    const clean = String(storagePath).replace(/^\/api\/photo\?p=/, '');
+    const decoded = decodeURIComponent(clean);
+    const { data, error } = await sb.storage.from('photos').download(decoded);
+    if (error || !data) return null;
+    const buf = Buffer.from(await data.arrayBuffer());
+    if (totalPhotoBytes + buf.length > MAX_PHOTO_BYTES) return null;
+    totalPhotoBytes += buf.length;
+    return buf;
+  };
+
+  const docxBuf = await buildJournalDocx({
+    profile,
+    batch: batchRes.data || null,
+    journals,
+    fetchPhotoBuffer
+  });
+
+  const safeName = String(profile.name || 'Beneficiary').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const safeId = String(profile.spes_id || profile.batch_code || 'SPES').replace(/[^a-zA-Z0-9-]+/g, '_');
+  const fileName = `SPES_20Day_Journal_${safeId}_${safeName}.docx`;
+
+  res.writeHead(200, {
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'Content-Disposition': `attachment; filename="${fileName}"`,
+    'Content-Length': docxBuf.length,
+    'Cache-Control': 'no-store'
+  });
+  res.end(docxBuf);
+  return null;
+});
 
 route('GET', '/api/backup', ['head'], async ({ user, res, url }) => {
   const tables = [

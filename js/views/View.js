@@ -217,7 +217,22 @@ SPES.View = {
   },
   journal(days, sel, entry, events, pics, m) {
     const d = days[sel - 1], st = entry ? entry.status : 'none', lock = st === 'submitted';
-    return `<h1>Daily journal</h1><p class="muted">Every day is open, so you can write or edit any journal anytime. Save a draft, submit it, or unsubmit to edit again.</p>${this.dayPicker(days, sel, 'jday')}${this.msg(m)}
+    const submittedCount = days.filter(x => x.status === 'submitted').length;
+    const readyDocx = submittedCount >= 20;
+    const exportBanner = `<div class="card" style="margin:.75rem 0;border:1.5px solid ${readyDocx ? 'var(--ok)' : 'var(--line)'}">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:.65rem;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px">
+          <b>20-Day Accomplishment Journal (.docx)</b>
+          <div class="muted" style="font-size:.86rem;margin-top:.15rem">${readyDocx
+            ? 'All 20 days completed! Download your complete Word document with your name, SPES ID, batch, completion date, daily task descriptions, and all uploaded pictures.'
+            : `Progress: <b>${submittedCount} / 20 days submitted</b>. Complete and submit all 20 days to unlock your downloadable Word file (.docx) with pictures and daily tasks.`}</div>
+        </div>
+        ${readyDocx
+          ? `<a class="btn" href="/api/journals/export" download style="margin:0;text-decoration:none;display:inline-flex;align-items:center;gap:.4rem">Download 20-Day Journal (.docx)</a>`
+          : `<button type="button" class="btn alt" disabled style="margin:0;opacity:.65;cursor:not-allowed">Locked (${submittedCount}/20 days)</button>`}
+      </div>
+    </div>`;
+    return `<h1>Daily journal</h1><p class="muted">Every day is open, so you can write or edit any journal anytime. Save a draft, submit it, or unsubmit to edit again.</p>${this.dayPicker(days, sel, 'jday')}${exportBanner}${this.msg(m)}
       <form class="card" data-form="journal" data-day="${sel}">
         <div class="row"><h2 style="margin:0">Day ${sel}</h2><span class="tag ${lock ? 'ok' : st === 'draft' ? 'gold' : ''}">${st === 'none' ? 'Not started' : st}</span></div>
         ${events.length ? `<p>${events.map(e => `<span class="tag gold">${this.esc(e.type)}: ${this.esc(e.title)}</span>`).join(' ')}</p>` : ''}
@@ -473,7 +488,33 @@ SPES.View = {
           : `<span class="tag ${r.status === 'approved' ? 'ok' : 'bad'}">${r.status}</span>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No submissions yet.</td></tr>'}</table></div></div>`;
   },
 
-  adminMember(u) { const A = SPES.AttendanceModel, G = SPES.GameModel, J = SPES.JournalModel; const at = A.forUser(u.id), approved = at.filter(x => x.status === 'approved').length, pending = at.filter(x => x.status === 'pending').length, journals = J.forUser(u.id).filter(x => x.status === 'submitted').length, pts = G.total(u.id), jpts = J.pointsForUser(u.id); return `<article class="card classroom-user" data-search="${this.esc((u.name+' '+(u.spesId||'')).toLowerCase())}"><div class="ch"><div class="mwho"><span class="avw">${this.av(u)}<i class="dot" data-presence="${u.id}"></i></span><div><b>${this.esc(u.name)}</b><div class="muted">${this.esc(u.spesId || 'SPES ID pending')} · ${this.esc(u.gender || 'Not specified')}</div><small class="muted">Day 1: ${SPES.UserModel.startDate(u)}</small><br><small class="muted" data-pres-text="${u.id}"></small>${this.noteLive(u) ? `<div class="mnote">${this.esc(this.noteLive(u).text)}</div>` : ''}</div></div><span class="tag">${u.status}</span></div><div class="stats compact"><div class="stat"><span>Approved slots</span><b>${approved}</b></div><div class="stat"><span>Journals</span><b>${journals}</b></div><div class="stat"><span>Game points</span><b>${pts}</b></div><div class="stat hl"><span>Journal pts (Admin)</span><b>${jpts}</b></div></div><details class="record-details"><summary>View attendance, journal entries and scores</summary><h4>Attendance submissions</h4>${at.length ? at.map(a => `<div class="act"><span>${A.SLOTS[a.slot]?.label || 'Attendance'} · ${a.date}</span><span class="tag ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'gold'}">${a.status}</span>${a.photo ? `<a href="${a.photo}" target="_blank" rel="noopener">View photo</a>` : ''}</div>`).join('') : '<p class="muted">No attendance records yet.</p>'}<h4>Daily journals</h4>${J.forUser(u.id).map(j => `<div class="act"><span>Day ${j.day} · ${j.date}<small>${this.esc(j.text)}</small></span><span class="tag">${j.status}${j.pointsAwarded ? ' · +' + j.pointsAwarded + ' pts' : ''}</span></div>${j.photos.map(photo => `<a href="${photo}" target="_blank" rel="noopener"><img class="thumb" src="${photo}" alt="Journal proof"></a>`).join('')}`).join('') || '<p class="muted">No journal entries yet.</p>'}<p><b>Game points: ${pts}</b> · <b>Journal points: ${jpts}</b> · <b>Combined: ${pts + jpts} pts</b> · ${G.completed(u.id)} / 20 rooms</p></details><div class="row"><button class="btn alt" data-act="tab" data-t="review">Review photos</button></div></article>`; },
+  adminMember(u) {
+    const A = SPES.AttendanceModel, G = SPES.GameModel, J = SPES.JournalModel;
+    const at = A.forUser(u.id), approved = at.filter(x => x.status === 'approved').length, journals = J.forUser(u.id).filter(x => x.status === 'submitted').length, pts = G.total(u.id), jpts = J.pointsForUser(u.id);
+    const today = A.day(), dates = SPES.UserModel.workDates(u);
+    let present = 0, absent = 0, excused = 0;
+    for (const ds of dates) {
+      if (ds > today) continue;
+      const [, st] = A.dayStatus(u.id, ds, ds === today);
+      if (st === 'full') present++;
+      else if (st === 'exc') excused++;
+      else if (st === 'abs') absent++;
+    }
+    const lateSlots = at.filter(a => a.status !== 'rejected' && (a.lateMinutes || 0) > 0);
+    const lateMins = lateSlots.reduce((s, a) => s + (a.lateMinutes || 0), 0);
+    return `<article class="card classroom-user" data-search="${this.esc((u.name+' '+(u.spesId||'')).toLowerCase())}">
+      <div class="ch"><div class="mwho"><span class="avw">${this.av(u)}<i class="dot" data-presence="${u.id}"></i></span><div><b>${this.esc(u.name)}</b><div class="muted">${this.esc(u.spesId || 'SPES ID pending')} · ${this.esc(u.gender || 'Not specified')}</div><small class="muted">Day 1: ${SPES.UserModel.startDate(u)}</small><br><small class="muted" data-pres-text="${u.id}"></small>${this.noteLive(u) ? `<div class="mnote">${this.esc(this.noteLive(u).text)}</div>` : ''}</div></div><span class="tag">${u.status}</span></div>
+      <div class="stats compact"><div class="stat"><span>Approved slots</span><b>${approved}</b></div><div class="stat"><span>Journals</span><b>${journals}</b></div><div class="stat"><span>Game points</span><b>${pts}</b></div><div class="stat hl"><span>Journal pts (Admin)</span><b>${jpts}</b></div></div>
+      <div class="row" style="gap:.4rem;margin:.6rem 0 .2rem;flex-wrap:wrap">
+        <span class="tag ok">Present: <b>${present}</b></span>
+        <span class="tag ${absent ? 'bad' : ''}">Absent: <b>${absent}</b></span>
+        <span class="tag ${lateSlots.length ? 'gold' : ''}">Late: <b>${lateSlots.length}${lateMins ? ` (${lateMins}m)` : ''}</b></span>
+        <span class="tag ${excused ? 'exc' : ''}">Excused: <b>${excused}</b></span>
+      </div>
+      <details class="record-details"><summary>View attendance, journal entries and scores</summary><h4>Attendance submissions</h4>${at.length ? at.map(a => `<div class="act"><span>${A.SLOTS[a.slot]?.label || 'Attendance'} · ${a.date}</span><span class="tag ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'gold'}">${a.status}</span>${a.photo ? `<a href="${a.photo}" target="_blank" rel="noopener">View photo</a>` : ''}</div>`).join('') : '<p class="muted">No attendance records yet.</p>'}<h4>Daily journals</h4>${J.forUser(u.id).map(j => `<div class="act"><span>Day ${j.day} · ${j.date}<small>${this.esc(j.text)}</small></span><span class="tag">${j.status}${j.pointsAwarded ? ' · +' + j.pointsAwarded + ' pts' : ''}</span></div>${j.photos.map(photo => `<a href="${photo}" target="_blank" rel="noopener"><img class="thumb" src="${photo}" alt="Journal proof"></a>`).join('')}`).join('') || '<p class="muted">No journal entries yet.</p>'}<p><b>Game points: ${pts}</b> · <b>Journal points: ${jpts}</b> · <b>Combined: ${pts + jpts} pts</b> · ${G.completed(u.id)} / 20 rooms</p></details>
+      <div class="row" style="gap:.45rem"><button class="btn alt" data-act="tab" data-t="review">Review photos</button><a class="btn alt" href="/api/journals/export?userId=${encodeURIComponent(u.id)}" download style="text-decoration:none;display:inline-flex;align-items:center">Journal (.docx)</a></div>
+    </article>`;
+  },
   // Admin: one "room" per batch. The list shows the rooms; opening one shows its beneficiaries with a name / SPES ID search.
   onlineInner(members) {
     const on = members.filter(u => SPES.PresenceModel.online(u.id));
