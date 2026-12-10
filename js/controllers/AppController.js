@@ -867,6 +867,19 @@ SPES.App = {
       }
       return;
     }
+    else if ((a === 'enroll_approve' || a === 'enroll_reject') && u.role === 'admin') {
+      const action = a === 'enroll_approve' ? 'approve' : 'reject';
+      const r = await SPES.API.post(`/api/enroll/${d.id}/review`, { action });
+      if (!r.ok) this.flash(r.error || 'Could not process batch request.');
+      else {
+        this.flash(action === 'approve'
+          ? `Approved! New SPES ID issued: ${r.data.newSpesId}`
+          : 'Returning batch request declined.', true);
+        await SPES.API.bootstrap();
+      }
+      this.render();
+      return;
+    }
     else if (a === 'notif_menu') {
       s.notifMenuId = String(s.notifMenuId) === String(d.id) ? null : d.id;
     }
@@ -1385,6 +1398,14 @@ SPES.App = {
         });
         if (r.ok) { M.UserModel.updateLocal(u.id, r.data.user); this.flash('Contact & emergency info saved to your Profile & ID Card.', true); }
         else this.flash(r.error);
+      } else if (form === 'enroll_batch') {
+        const code = (f.batch || '').trim().toUpperCase();
+        const r = await M.API.post('/api/enroll/request', { batch: code });
+        if (!r.ok) this.flash(r.error || 'Could not submit batch request.');
+        else {
+          await M.API.bootstrap();
+          this.flash(`Request to join batch ${code} sent! Waiting for PESO Admin approval.`, true);
+        }
       } else if (form === 'bugreport') {
         const file = el.screenshot && el.screenshot.files && el.screenshot.files[0];
         const screenshot = file ? await this.readImage(file, 960) : null;
@@ -1809,7 +1830,8 @@ SPES.App = {
     if (tab === 'admin') return V.admin(SPES.BatchModel.all(), M.all(), s.m, s.room, { date: s.roomDate || SPES.DB.get('serverDate') || A.day(), q: s.roomQ || '' });
     if (tab === 'approvals') {
       const bens = M.all().filter(x => x.role === 'beneficiary');
-      return V.approvals(bens.filter(x => x.status === 'pending'), bens.filter(x => x.status === 'rejected'), c => (SPES.BatchModel.find(c) || { name: c }).name, s.m);
+      const enrollReqs = (SPES.DB.get('enrollments', []) || []).filter(x => x.status === 'pending');
+      return V.approvals(bens.filter(x => x.status === 'pending'), bens.filter(x => x.status === 'rejected'), c => (SPES.BatchModel.find(c) || { name: c }).name, s.m, enrollReqs, id => M.byId(id));
     }
     if (tab === 'announce') return V.announce(SPES.BatchModel.all(), SPES.DB.get('ann', []), s.m);
     if (tab === 'feedback') return V.feedbackList(SPES.FeedbackModel.all(), SPES.DB.get('bugs', []));

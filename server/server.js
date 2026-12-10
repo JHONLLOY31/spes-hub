@@ -105,6 +105,11 @@ const mapMessage = m => ({
   editedAt: m.edited_at || null, reactions: m.reactions || {},
   readAt: m.read_at, ts: m.created_at
 });
+const mapEnrollment = e => ({
+  id: e.id, userId: e.user_id, batch: e.batch_code, spesId: e.spes_id || null,
+  year: e.year, status: e.status, requestedAt: e.requested_at,
+  approvedAt: e.approved_at || null, approvedBy: e.approved_by || null
+});
 
 async function pushNotif(target, text, kind = 'info') {
   await sb.from('notifications').insert({ target, text, kind });
@@ -576,7 +581,7 @@ route('POST', '/api/auth/google/complete', undefined, async ({ body }) => {
 route('GET', '/api/bootstrap', 'any', async ({ user }) => {
   const staff = user.role !== 'beneficiary';
   const [
-    batchesRes, usersRes, attRes, manRes, excRes, jrnRes, evRes, annRes, notifRes, actRes, fbRes, gpRes, ptsRes, presRes, keyRes, msgRes, bugsRes
+    batchesRes, usersRes, attRes, manRes, excRes, jrnRes, evRes, annRes, notifRes, actRes, fbRes, gpRes, ptsRes, presRes, keyRes, msgRes, bugsRes, enrRes
   ] = await Promise.all([
     sb.from('batches').select('*').order('id', { ascending: false }),
     staff
@@ -617,7 +622,11 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
       : Promise.resolve({ data: [] }),
     staff
       ? sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(100)
-      : sb.from('bug_reports').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40)
+      : sb.from('bug_reports').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40),
+    (staff
+      ? sb.from('batch_enrollments').select('*').order('requested_at', { ascending: false }).limit(200)
+      : sb.from('batch_enrollments').select('*').eq('user_id', user.id).order('requested_at', { ascending: false }).limit(20)
+    ).then(r => r, () => ({ data: [] }))
   ]);
 
   const progress = {};
@@ -654,6 +663,7 @@ route('GET', '/api/bootstrap', 'any', async ({ user }) => {
     activity: (actRes.data || []).map(mapActivity),
     feedback: (fbRes.data || []).map(mapFeedback),
     bugs: (bugsRes.data || []).map(mapBug),
+    enrollments: (enrRes && !enrRes.error && enrRes.data ? enrRes.data : []).map(mapEnrollment),
     progress,
     points,
     presence,
@@ -724,11 +734,112 @@ async function assignNextSpesId(batchCode) {
   if (!batchCode) return null;
   const { data: batch } = await sb.from('batches').select('*').eq('code', batchCode).maybeSingle();
   const { data: members } = await sb.from('profiles').select('spes_id').eq('batch_code', batchCode).eq('role', 'beneficiary');
-  const maxSeq = (members || []).reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0);
+  const enrRes = await sb.from('batch_enrollments').select('spes_id').eq('batch_code', batchCode).then(r => r, () => ({ data: [] }));
+  const allIds = [...(members || []), ...((enrRes && enrRes.data) || [])];
+  const maxSeq = allIds.reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0);
   const yr = (batch && batch.year) || nowInTz().date.slice(0, 4);
   const prefix = (((batch && batch.name) || '').match(/B[12]/i) || [String(batchCode).startsWith('B2-') ? 'B2' : 'B1'])[0].toUpperCase();
   return `${prefix}-${yr}-${String(maxSeq + 1).padStart(4, '0')}`;
 }
+
+// ---- Multi-Year Batch Re-Enrollment (Beneficiary Request + Admin Approval) ----
+route('POST', '/api/enroll/request', ['beneficiary'], async ({ user, body }) => {
+  const code = String(body.batch || '').trim().toUpperCase();
+  if (!code) fail(400, 'Please enter a batch code (e.g. B1-2027).');
+
+  const { data: batch } = await sb.from('batches').select('*').ilike('code', code).maybeSingle();
+  if (!batch) fail(404, `Batch code "${code}" was not found. Please check with PESO Admin.`);
+  if (user.batch_code && user.batch_code.toUpperCase() === batch.code.toUpperCase()) {
+    fail(400, `You are already enrolled in batch ${batch.code}.`);
+  }
+
+  const { data: existing, error: exErr } = await sb.from('batch_enrollments')
+    .select('*').eq('user_id', user.id).eq('batch_code', batch.code).maybeSingle();
+  if (exErr && String(exErr.message || '').includes('batch_enrollments')) {
+    fail(500, 'Multi-year enrollment table is not initialized yet. Ask Admin to run 014_batch_enrollments.sql in Supabase.');
+  }
+  if (existing && existing.status === 'pending') {
+    fail(400, `Your request to join ${batch.code} is already pending Admin approval.`);
+  }
+  if (existing && existing.status === 'active') {
+    fail(400, `You are already active in batch ${batch.code}.`);
+  }
+
+  const row = {
+    user_id: user.id,
+    batch_code: batch.code,
+    year: batch.year || Number(nowInTz().date.slice(0, 4)),
+    status: 'pending',
+    requested_at: new Date().toISOString(),
+    approved_at: null,
+    approved_by: null
+  };
+  const { data, error } = existing
+    ? await sb.from('batch_enrollments').update(row).eq('id', existing.id).select().single()
+    : await sb.from('batch_enrollments').insert(row).select().single();
+  if (error || !data) fail(500, 'Could not submit batch request: ' + (error ? error.message : 'unknown'));
+
+  await pushNotif('staff', `${user.name} requested to join new batch ${batch.code} (${batch.year}).`, 'approval');
+  await logActivity(user.id, `Requested to join batch ${batch.code} (${batch.year})`);
+  return [200, { ok: true, enrollment: mapEnrollment(data) }];
+});
+
+route('POST', '/api/enroll/:id/review', ['admin'], async ({ user, params, body }) => {
+  const action = String(body.action || '').toLowerCase();
+  if (!['approve', 'reject'].includes(action)) fail(400, 'Action must be approve or reject.');
+
+  const { data: reqRow } = await sb.from('batch_enrollments').select('*').eq('id', params.id).maybeSingle();
+  if (!reqRow) fail(404, 'Enrollment request not found.');
+  if (reqRow.status !== 'pending') fail(400, 'This request has already been processed.');
+
+  const { data: ben } = await sb.from('profiles').select('id, name, batch_code, spes_id, start_date, created_at').eq('id', reqRow.user_id).maybeSingle();
+  if (!ben) fail(404, 'Beneficiary not found.');
+
+  if (action === 'reject') {
+    const { data, error } = await sb.from('batch_enrollments')
+      .update({ status: 'rejected', approved_by: user.name, approved_at: new Date().toISOString() })
+      .eq('id', reqRow.id).select().single();
+    if (error) fail(500, error.message);
+    await pushNotif(ben.id, `Your request to join batch ${reqRow.batch_code} was declined by Admin.`, 'approval');
+    return [200, { ok: true, enrollment: mapEnrollment(data) }];
+  }
+
+  const { data: newBatch } = await sb.from('batches').select('*').eq('code', reqRow.batch_code).maybeSingle();
+  if (!newBatch) fail(404, 'Target batch no longer exists.');
+
+  // 1. Archive current batch into batch_enrollments as 'completed' so past SPES year & ID are preserved
+  if (ben.batch_code && ben.batch_code !== newBatch.code) {
+    const { data: oldBatch } = await sb.from('batches').select('year').eq('code', ben.batch_code).maybeSingle();
+    const oldYear = (oldBatch && oldBatch.year) || Number(String(ben.start_date || ben.created_at || '').slice(0, 4)) || Number(nowInTz().date.slice(0, 4));
+    await sb.from('batch_enrollments').upsert({
+      user_id: ben.id,
+      batch_code: ben.batch_code,
+      spes_id: ben.spes_id || null,
+      year: oldYear,
+      status: 'completed',
+      approved_by: user.name,
+      approved_at: new Date().toISOString()
+    }, { onConflict: 'user_id,batch_code' });
+  }
+
+  // 2. Assign fresh official SPES ID for the new year batch
+  const newSpesId = await assignNextSpesId(newBatch.code);
+
+  // 3. Mark enrollment active and update beneficiary profile to new batch + SPES ID + start_date
+  const { data: updatedEnr, error: enrErr } = await sb.from('batch_enrollments')
+    .update({ status: 'active', spes_id: newSpesId, approved_by: user.name, approved_at: new Date().toISOString() })
+    .eq('id', reqRow.id).select().single();
+  if (enrErr) fail(500, enrErr.message);
+
+  const { error: profErr } = await sb.from('profiles')
+    .update({ batch_code: newBatch.code, spes_id: newSpesId, start_date: newBatch.start_date || nowInTz().date })
+    .eq('id', ben.id);
+  if (profErr) fail(500, profErr.message);
+
+  await pushNotif(ben.id, `Approved! You are now enrolled in batch ${newBatch.code} (${newBatch.year}). Your new SPES ID is ${newSpesId}.`, 'approval');
+  await logActivity(ben.id, `Enrolled in new batch ${newBatch.code} (SPES ID: ${newSpesId})`);
+  return [200, { ok: true, enrollment: mapEnrollment(updatedEnr), newSpesId }];
+});
 
 route('PATCH', '/api/users/:id/status', ['admin'], async ({ req, params, body }) => {
   if (!['pending', 'approved', 'rejected'].includes(body.status)) fail(400, 'Status must be pending, approved, or rejected.');

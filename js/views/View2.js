@@ -273,6 +273,25 @@ Object.assign(SPES.View, {
           </div>
         </div>` : ''}
         <form class="card" data-form="name"><h3>Change display name</h3><input name="name" value="${e(u.name)}" required><button class="btn">Save name</button></form>
+        ${u.role === 'beneficiary' ? (() => {
+          const enrs = (SPES.DB.get('enrollments', []) || []).filter(x => x.userId === u.id);
+          const pendingReq = enrs.find(x => x.status === 'pending');
+          const historyHtml = enrs.length
+            ? `<div style="margin:.55rem 0 .7rem"><small class="muted" style="display:block;margin-bottom:.3rem;font-weight:700">Your SPES Batch History</small><div class="row" style="gap:.4rem;flex-wrap:wrap">${enrs.map(x => {
+                const cls = x.status === 'active' ? 'ok' : x.status === 'pending' ? 'gold' : x.status === 'rejected' ? 'bad' : '';
+                const lbl = x.status === 'active' ? 'Active' : x.status === 'pending' ? 'Pending Approval' : x.status === 'completed' ? 'Completed' : 'Declined';
+                return `<span class="tag ${cls}">${e(x.batch)} (${e(x.year)})${x.spesId ? ` · ${e(x.spesId)}` : ''} — ${lbl}</span>`;
+              }).join('')}</div></div>`
+            : '';
+          return `<form class="card" data-form="enroll_batch">
+            <h3>🎓 Join New Year Batch (Returning SPES)</h3>
+            <p class="muted" style="margin:.15rem 0 .5rem">Returning for another SPES year? Enter the new batch code provided by PESO. Requires Administrator approval — your previous year's SPES ID and records stay safely preserved.</p>
+            ${historyHtml}
+            ${pendingReq
+              ? `<div class="msg info" role="status">Your request to join <b>${e(pendingReq.batch)} (${e(pendingReq.year)})</b> is waiting for PESO Admin approval.</div>`
+              : `<label>New Year Batch Code</label><input name="batch" required placeholder="e.g. B1-2027" autocomplete="off"><button class="btn" type="submit">Request to Join Batch</button>`}
+          </form>`;
+        })() : ''}
         ${u.role === 'beneficiary' ? `<form class="card" data-form="contact">
           <h3>Contact &amp; Emergency Info</h3>
           <p class="muted" style="margin:.15rem 0 .6rem">Updates your SPES ID Card and Personal Information Sheet automatically.</p>
@@ -517,12 +536,19 @@ Object.assign(SPES.View, {
         }).join('') || '<tr><td colspan="8" class="muted">No accounts found.</td></tr>'}
       </table></div></div>`;
   },
-  approvals(list, declined, bname, m) {
-    return `<h1>Approvals</h1><p class="muted">New beneficiaries must be approved before they can log in.</p>${this.msg(m)}
-      <h2 style="margin-top:1rem">Pending (${list.length})</h2>
+  approvals(list, declined, bname, m, enrollReqs = [], userById = () => null) {
+    return `<h1>Approvals</h1><p class="muted">New beneficiaries and returning multi-year batch requests must be approved by an Administrator.</p>${this.msg(m)}
+      <h2 style="margin-top:1rem">New Account Approvals (${list.length})</h2>
       ${list.map(x => `<div class="card row">${this.av(x)}<div><b>${this.esc(x.name)}</b><div class="muted">@${this.esc(x.username)} · ${this.esc(bname(x.batch))}</div></div>
-        <span class="row" style="margin-left:auto"><button class="btn" style="margin:0" data-act="approve" data-id="${x.id}">Approve</button><button class="btn bad" style="margin:0" data-act="decline" data-id="${x.id}">Decline</button></span></div>`).join('') || '<p class="muted">No one is waiting for approval.</p>'}
-      <h2 style="margin-top:1.6rem">Declined (${declined.length})</h2>
+        <span class="row" style="margin-left:auto"><button class="btn" style="margin:0" data-act="approve" data-id="${x.id}">Approve</button><button class="btn bad" style="margin:0" data-act="decline" data-id="${x.id}">Decline</button></span></div>`).join('') || '<p class="muted">No new accounts are waiting for approval.</p>'}
+      <h2 style="margin-top:1.6rem">🎓 Returning Batch Requests (${enrollReqs.length})</h2>
+      <p class="muted">Approving archives the beneficiary’s previous year SPES ID in history and assigns a fresh SPES ID for the new batch.</p>
+      ${enrollReqs.map(r => {
+        const ben = userById(r.userId) || { name: 'Beneficiary', username: '', batch: '' };
+        return `<div class="card row">${this.av(ben)}<div><b>${this.esc(ben.name)}</b> <span class="tag gold">Returning SPES</span><div class="muted">${ben.batch ? `Current: ${this.esc(ben.batch)} → ` : ''}Requesting: <b>${this.esc(bname(r.batch))} (${this.esc(r.year)})</b></div></div>
+          <span class="row" style="margin-left:auto"><button class="btn" style="margin:0" data-act="enroll_approve" data-id="${r.id}">Approve &amp; Issue New ID</button><button class="btn bad" style="margin:0" data-act="enroll_reject" data-id="${r.id}">Decline</button></span></div>`;
+      }).join('') || '<p class="muted">No returning batch requests right now.</p>'}
+      <h2 style="margin-top:1.6rem">Declined Accounts (${declined.length})</h2>
       <p class="muted">Declined accounts stay here in case the beneficiary contacts you. You can approve them or move them back to pending.</p>
       ${declined.map(x => `<div class="card row">${this.av(x)}<div><b>${this.esc(x.name)}</b> <span class="tag bad">Declined</span><div class="muted">@${this.esc(x.username)} · ${this.esc(bname(x.batch))}</div></div>
         <span class="row" style="margin-left:auto"><button class="btn" style="margin:0" data-act="approve" data-id="${x.id}">Approve</button><button class="btn alt" style="margin:0" data-act="reopen" data-id="${x.id}">Back to pending</button></span></div>`).join('') || '<p class="muted">No declined accounts.</p>'}`;

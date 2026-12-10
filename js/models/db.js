@@ -61,6 +61,7 @@ SPES.API = {
     SPES.DB.set('activity', d.activity || []);
     SPES.DB.set('feedback', d.feedback || []);
     SPES.DB.set('bugs', d.bugs || []);
+    SPES.DB.set('enrollments', d.enrollments || []);
     SPES.DB.set('progress', d.progress || {});
     SPES.DB.set('points', d.points || {});
     SPES.DB.set('presence', d.presence || {});
