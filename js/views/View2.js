@@ -284,7 +284,7 @@ Object.assign(SPES.View, {
               }).join('')}</div></div>`
             : '';
           return `<form class="card" data-form="enroll_batch">
-            <h3>🎓 Join New Year Batch (Returning SPES)</h3>
+            <h3>Join New Year Batch (Returning SPES)</h3>
             <p class="muted" style="margin:.15rem 0 .5rem">Returning for another SPES year? Enter the new batch code provided by PESO. Requires Administrator approval — your previous year's SPES ID and records stay safely preserved.</p>
             ${historyHtml}
             ${pendingReq
@@ -367,17 +367,17 @@ Object.assign(SPES.View, {
     } else if (sub === 'help') {
       b = `<div class="card help-doc">
           <h3>Help &amp; Support Guide</h3>
-          <p><b>⏰ What is the 4-day duty schedule?</b><br>
+          <p><b>What is the 4-day duty schedule?</b><br>
             <b>Mon–Thu (On-site):</b> Morning Time-In opens <b>6:00 AM</b> (on-time up to 7:30 AM · <b>Late 7:31 AM+ = −2 pts/min</b>); Morning Time-Out is <b>12:00 PM – 12:30 PM only</b>; Afternoon Time-In opens <b>12:30 PM</b> (on-time 12:30–1:00 PM · <b>Late 1:01 PM+ = −2 pts/min</b>); Afternoon Time-Out is <b>6:00 PM onwards</b>.<br>
             <b>Friday:</b> Work From Home (WFH) — no attendance upload needed.</p>
-          <p><b>📸 Photo Proof vs. QR Code Attendance:</b><br>
+          <p><b>Photo Proof vs. QR Code Attendance:</b><br>
             You can either upload a timestamped duty photo in <b>Attendance</b> (waits for Admin approval) <b>or</b> show your unique <b>Attendance QR Code</b> (in your <b>Profile</b> tab) to the Admin QR Scanner for instant automatic approval.</p>
-          <p><b>🎉 Holidays &amp; Excuses (+1 Patch-Up / Make-Up Day):</b><br>
+          <p><b>Holidays &amp; Excuses (+1 Patch-Up / Make-Up Day):</b><br>
             When the Admin declares a <b>Holiday</b> on a workday, Attendance is automatically marked <b>Holiday</b> and <b>+1 patch-up workday</b> is added to your 20-day schedule. If you are sick or have an emergency, file an <b>Excuse</b> in the Attendance tab to request a +1 make-up day.</p>
-          <p><b>🔑 Forgot Password?</b><br>
+          <p><b>Forgot Password?</b><br>
             Click <b>Forgot password?</b> on the login page to receive a <b>6-digit verification code</b> in your registered email (or verify with Google) before creating a new password.</p>
-          <p><b>🐛 Found a Bug?</b><br>
-            Click the <b>🐛 Report bug</b> button beside the Dark/Light mode switch at the top right to send a report (with optional screenshot) directly to the Administrator.</p>
+          <p><b>Found a Bug?</b><br>
+            Click the <b>Report bug</b> button beside the Dark/Light mode switch at the top right to send a report (with optional screenshot) directly to the Administrator.</p>
         </div>`;
     } else {
       b = `<form class="card" data-form="feedback"><h3>Give feedback</h3><p class="muted">Tell us what to improve. Your first feedback gives you +20 points!</p><label>Rating</label><select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label>Comments and suggestions</label><textarea name="text" rows="5" required></textarea><button class="btn">Send feedback</button></form>`;
@@ -541,7 +541,7 @@ Object.assign(SPES.View, {
       <h2 style="margin-top:1rem">New Account Approvals (${list.length})</h2>
       ${list.map(x => `<div class="card row">${this.av(x)}<div><b>${this.esc(x.name)}</b><div class="muted">@${this.esc(x.username)} · ${this.esc(bname(x.batch))}</div></div>
         <span class="row" style="margin-left:auto"><button class="btn" style="margin:0" data-act="approve" data-id="${x.id}">Approve</button><button class="btn bad" style="margin:0" data-act="decline" data-id="${x.id}">Decline</button></span></div>`).join('') || '<p class="muted">No new accounts are waiting for approval.</p>'}
-      <h2 style="margin-top:1.6rem">🎓 Returning Batch Requests (${enrollReqs.length})</h2>
+      <h2 style="margin-top:1.6rem">Returning Batch Requests (${enrollReqs.length})</h2>
       <p class="muted">Approving archives the beneficiary’s previous year SPES ID in history and assigns a fresh SPES ID for the new batch.</p>
       ${enrollReqs.map(r => {
         const ben = userById(r.userId) || { name: 'Beneficiary', username: '', batch: '' };
