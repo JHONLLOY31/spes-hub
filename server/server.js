@@ -1926,10 +1926,9 @@ async function listAllStoragePhotos(prefix = '') {
   return out;
 }
 
-// ---- 20-Day Accomplishment Journal .docx Export (with Embedded Photos) ----
-route('GET', '/api/journals/export', 'any', async ({ user, res, url }) => {
-  const staff = user.role === 'admin' || user.role === 'head';
-  const targetId = (staff && url.searchParams.get('userId')) ? url.searchParams.get('userId') : user.id;
+// ---- 20-Day Accomplishment Journal .docx Export (Beneficiary Only — After 20 Days Submitted) ----
+route('GET', '/api/journals/export', ['beneficiary'], async ({ user, res }) => {
+  const targetId = user.id;
 
   const { data: profile } = await sb.from('profiles')
     .select('id, name, spes_id, batch_code, start_date, role')
@@ -1946,7 +1945,7 @@ route('GET', '/api/journals/export', 'any', async ({ user, res, url }) => {
 
   const journals = jrnRes.data || [];
   const submittedCount = journals.filter(j => j.status === 'submitted').length;
-  if (!staff && submittedCount < 20) {
+  if (submittedCount < 20) {
     fail(400, `Complete and submit all 20 days of your journal first (${submittedCount} / 20 submitted).`);
   }
 
