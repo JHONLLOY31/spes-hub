@@ -429,7 +429,11 @@ SPES.Assistant = {
   },
 
   clampPos(x, y) {
-    const pad = 10, w = 72, h = 74;
+    const pad = 8;
+    const widget = document.getElementById('spesAiWidget');
+    const rect = widget ? widget.getBoundingClientRect() : null;
+    const w = (rect && rect.width > 20) ? rect.width : (window.innerWidth <= 640 ? 54 : 72);
+    const h = (rect && rect.height > 20) ? rect.height : (window.innerWidth <= 640 ? 56 : 74);
     const maxX = Math.max(pad, window.innerWidth - w - pad);
     const maxY = Math.max(pad, window.innerHeight - h - pad);
     return {
@@ -456,20 +460,10 @@ SPES.Assistant = {
     const isTop = c.y < window.innerHeight * 0.42;
     widget.classList.toggle('is-left', isLeft);
     widget.classList.toggle('is-top', isTop);
-    if (isLeft) {
-      widget.style.left = c.x + 'px';
-      widget.style.right = 'auto';
-    } else {
-      widget.style.left = 'auto';
-      widget.style.right = Math.max(10, window.innerWidth - c.x - 70) + 'px';
-    }
-    if (isTop) {
-      widget.style.top = c.y + 'px';
-      widget.style.bottom = 'auto';
-    } else {
-      widget.style.top = 'auto';
-      widget.style.bottom = Math.max(10, window.innerHeight - c.y - 72) + 'px';
-    }
+    widget.style.left = c.x + 'px';
+    widget.style.top = c.y + 'px';
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
   },
 
   bindDrag() {
@@ -477,38 +471,53 @@ SPES.Assistant = {
     this._rotInit = true;
     let mode = null; // 'move' | 'spin'
     let startX = 0, startY = 0, startRot = 0, origX = 0, origY = 0, moved = false;
+    let captureEl = null, activePointerId = null;
 
     const start = e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const spinTarget = e.target && e.target.closest ? e.target.closest('[data-jarvis-spin="1"]') : null;
-      const fabTarget = !spinTarget && e.target && e.target.closest ? e.target.closest('#spesAiWidget .ai-fab') : null;
-      if (!spinTarget && !fabTarget) return;
+      const target = e.target;
+      if (!target || !target.closest) return;
+      const spinTarget = target.closest('[data-jarvis-spin="1"]');
+      const fabTarget = !spinTarget && target.closest('#spesAiWidget .ai-fab');
+      const headTarget = !spinTarget && !fabTarget && !target.closest('button') && target.closest('#spesAiWidget .ai-head');
+      if (!spinTarget && !fabTarget && !headTarget) return;
+
+      const widget = document.getElementById('spesAiWidget');
+      if (!widget) return;
 
       moved = false;
       this._wasDragged = false;
       startX = e.clientX;
       startY = e.clientY;
+      activePointerId = e.pointerId;
+      captureEl = spinTarget || fabTarget || headTarget;
 
       if (spinTarget) {
         mode = 'spin';
         startRot = this._rotY || 0;
       } else {
         mode = 'move';
-        const rect = fabTarget.getBoundingClientRect();
+        const rect = widget.getBoundingClientRect();
         origX = rect.left;
         origY = rect.top;
+      }
+      if (captureEl && captureEl.setPointerCapture) {
+        try { captureEl.setPointerCapture(e.pointerId); } catch {}
       }
     };
 
     const move = e => {
-      if (!mode) return;
+      if (!mode || (activePointerId !== null && e.pointerId !== activePointerId)) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (!moved && Math.hypot(dx, dy) >= 10) {
+      if (!moved && Math.hypot(dx, dy) >= 6) {
         moved = true;
         this._wasDragged = true;
+        const w = document.getElementById('spesAiWidget');
+        if (w) w.classList.add('is-dragging');
       }
       if (!moved) return;
+      if (e.cancelable) e.preventDefault();
       if (mode === 'spin') {
         this._rotY = startRot + dx * 2.2;
         this.applyRotation(false);
@@ -519,16 +528,23 @@ SPES.Assistant = {
       }
     };
 
-    const end = () => {
+    const end = e => {
       if (!mode) return;
+      if (captureEl && activePointerId !== null && captureEl.releasePointerCapture) {
+        try { captureEl.releasePointerCapture(activePointerId); } catch {}
+      }
+      const w = document.getElementById('spesAiWidget');
+      if (w) w.classList.remove('is-dragging');
       mode = null;
+      captureEl = null;
+      activePointerId = null;
       if (moved) {
-        setTimeout(() => { this._wasDragged = false; }, 140);
+        setTimeout(() => { this._wasDragged = false; }, 160);
       }
     };
 
     document.addEventListener('pointerdown', start);
-    window.addEventListener('pointermove', move);
+    window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
     window.addEventListener('resize', () => this.applyPos());

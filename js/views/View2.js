@@ -139,31 +139,63 @@ Object.assign(SPES.View, {
       </main>
     </div>`;
   },
-  bugModal() {
-    return `<div class="modal" role="dialog" aria-modal="true"><div class="mbox bug-mbox">
-      <div class="mic" style="font-size:1.5rem">🐛</div>
-      <h2 style="margin-bottom:.2rem">Report a Bug</h2>
-      <p class="muted" style="margin:0 0 .85rem">Found something not working? Send a report directly to the Administrator so we can fix it.</p>
+  bugModal(activeTab = '') {
+    const tabMap = {
+      attendance: 'Attendance / QR Code',
+      qrscan: 'Attendance / QR Code',
+      journal: 'Daily Journal',
+      journals: 'Daily Journal',
+      messages: 'Messages',
+      calendar: 'Calendar / Holidays',
+      games: 'Learning Games',
+      profile: 'Profile / SPES ID Card',
+      settings: 'Settings / Notifications',
+      notifs: 'Settings / Notifications'
+    };
+    const pages = [
+      'Attendance / QR Code',
+      'Daily Journal',
+      'Messages',
+      'Calendar / Holidays',
+      'Learning Games',
+      'Profile / SPES ID Card',
+      'Settings / Notifications',
+      'Login / Sign Up / Password',
+      'Other'
+    ];
+    const defPage = tabMap[activeTab] || 'Other';
+    const quickChips = [
+      'Page is slow or freezing',
+      'Button not responding',
+      'UI overlap on mobile',
+      'Photo upload failed',
+      'QR / Attendance issue'
+    ];
+    return `<div class="modal bug-modal-layer" id="bugModalLayer" role="dialog" aria-modal="true"><div class="mbox bug-mbox">
+      <div class="bug-hd">
+        <div class="bug-hd-ic">🐛</div>
+        <div>
+          <h2 style="margin:0;font-size:1.1rem">Report a Bug</h2>
+          <p class="muted" style="margin:.1rem 0 0;font-size:.78rem">Fast direct report to the Administrator</p>
+        </div>
+        <button type="button" class="x-btn" data-act="closebug" aria-label="Close">✕</button>
+      </div>
       <form data-form="bugreport" style="text-align:left">
-        <label>Where did the bug happen?</label>
+        <label style="margin-top:.35rem">Where did it happen?</label>
         <select name="page" required>
-          <option>Attendance / QR Code</option>
-          <option>Daily Journal</option>
-          <option>Messages</option>
-          <option>Calendar / Holidays</option>
-          <option>Learning Games</option>
-          <option>Profile / SPES ID Card</option>
-          <option>Settings / Notifications</option>
-          <option>Login / Sign Up / Password</option>
-          <option>Other</option>
+          ${pages.map(p => `<option${p === defPage ? ' selected' : ''}>${p}</option>`).join('')}
         </select>
+        <label>Quick issue (tap to fill)</label>
+        <div class="bug-chips">
+          ${quickChips.map(c => `<button type="button" class="bug-chip" data-act="bug_chip" data-txt="${this.esc(c)}">${this.esc(c)}</button>`).join('')}
+        </div>
         <label>Describe what happened</label>
-        <textarea name="description" rows="4" required minlength="5" placeholder="Explain what you clicked and what went wrong..."></textarea>
+        <textarea id="bugDescInput" name="description" rows="3" required minlength="5" placeholder="Explain what you tapped and what went wrong..."></textarea>
         <label>Screenshot (optional)</label>
         <input type="file" name="screenshot" class="pick" accept="image/*"><div class="pv"></div>
-        <div class="row" style="justify-content:center;margin-top:.8rem">
-          <button type="button" class="btn alt" data-act="closebug">Cancel</button>
-          <button type="submit" class="btn">Send Bug Report</button>
+        <div class="row bug-acts" style="justify-content:flex-end;margin-top:.8rem">
+          <button type="button" class="btn alt" style="margin:0" data-act="closebug">Cancel</button>
+          <button type="submit" class="btn" style="margin:0">Send Report</button>
         </div>
       </form>
     </div></div>`;

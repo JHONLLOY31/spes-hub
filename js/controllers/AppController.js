@@ -12,6 +12,11 @@ SPES.App = {
   async init() {
     const root = document.getElementById('app');
     root.addEventListener('click', e => {
+      if (e.target && e.target.id === 'bugModalLayer') {
+        this.s.bugModal = false;
+        e.target.remove();
+        return;
+      }
       const t = e.target.closest('[data-act]');
       if (t && t.tagName !== 'SELECT') this.act(t.dataset.act, t.dataset, t);
       const tog = e.target.closest('[data-gdd-toggle]');
@@ -1152,8 +1157,31 @@ SPES.App = {
     else if (a === 'ai_clear' && SPES.Assistant) { SPES.Assistant._uid = null; SPES.Assistant.mountWidget(u); return; }
     else if (a === 'ai_quick' && SPES.Assistant) { SPES.Assistant.send(u, d.q); return; }
     else if (a === 'ai_nav' && SPES.Assistant) { SPES.Assistant.open = false; return this.go(d.t); }
-    else if (a === 'openbug') { s.bugModal = true; this.anim = false; }
-    else if (a === 'closebug') { s.bugModal = false; this.anim = false; }
+    else if (a === 'openbug') {
+      s.bugModal = true;
+      const appEl = document.getElementById('app');
+      if (appEl && !document.getElementById('bugModalLayer')) {
+        appEl.insertAdjacentHTML('beforeend', SPES.View.bugModal(s.tab || 'dashboard'));
+        const ta = document.getElementById('bugDescInput');
+        if (ta && window.innerWidth > 640) ta.focus({ preventScroll: true });
+      }
+      return;
+    }
+    else if (a === 'closebug' || (a === 'closebug_bg' && btn && btn.id === 'bugModalLayer')) {
+      s.bugModal = false;
+      const layer = document.getElementById('bugModalLayer');
+      if (layer) layer.remove();
+      return;
+    }
+    else if (a === 'bug_chip') {
+      const ta = document.getElementById('bugDescInput');
+      if (ta && d.txt) {
+        const cur = ta.value.trim();
+        ta.value = cur ? (cur.includes(d.txt) ? cur : `${cur} — ${d.txt}`) : d.txt;
+        ta.focus({ preventScroll: true });
+      }
+      return;
+    }
     else if (a === 'toggleside') {
       const lay = document.querySelector('#app > .layout');
       if (window.innerWidth <= 960) {
@@ -1498,15 +1526,35 @@ SPES.App = {
           this.flash(`Request to join batch ${code} sent! Waiting for PESO Admin approval.`, true);
         }
       } else if (form === 'bugreport') {
+        const page = f.page || 'Other';
+        const description = (f.description || '').trim();
+        if (description.length < 5) { this.flash('Please enter at least 5 characters.'); return; }
         const file = el.screenshot && el.screenshot.files && el.screenshot.files[0];
-        const screenshot = file ? await this.readImage(file, 960) : null;
-        const r = await M.API.post('/api/bugs', { page: f.page, description: (f.description || '').trim(), screenshot });
-        if (!r.ok) this.flash(r.error);
-        else {
-          s.bugModal = false;
-          SPES.DB.set('bugs', [r.data.bug, ...SPES.DB.get('bugs', [])]);
-          this.flash('Bug report sent! The Administrator has been notified.', true);
-        }
+        // Close modal immediately for instant mobile UX, then compress & send in background
+        s.bugModal = false;
+        const layer = document.getElementById('bugModalLayer');
+        if (layer) layer.remove();
+        this.flash('Bug report sent! The Administrator has been notified.', true);
+        this.anim = false;
+        this.render();
+        (async () => {
+          try {
+            const screenshot = file ? await this.readImage(file, 720) : null;
+            const r = await M.API.post('/api/bugs', { page, description, screenshot });
+            if (r.ok && r.data && r.data.bug) {
+              SPES.DB.set('bugs', [r.data.bug, ...SPES.DB.get('bugs', [])]);
+            } else {
+              this.flash((r && r.error) || 'Could not deliver bug report. Please try again.');
+              this.anim = false;
+              this.render();
+            }
+          } catch {
+            this.flash('Could not deliver bug report. Check your internet connection.');
+            this.anim = false;
+            this.render();
+          }
+        })();
+        return;
       } else if (form === 'idcard') {
         const prev = (u.settings && u.settings.idCard) || {};
         const idCard = {

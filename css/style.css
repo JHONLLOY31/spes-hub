@@ -3615,10 +3615,30 @@ body{
   }
   .chat-note-pill{display:none!important}
 
-  /* Slightly smaller floating Jarvis button with generous page bottom padding so nothing is covered */
-  .ai-widget{right:10px!important;bottom:max(12px,env(safe-area-inset-bottom,0px))!important}
+  /* Slightly smaller floating Jarvis button (no !important on right/bottom so dragging works freely!) */
+  .ai-widget{right:10px;bottom:max(12px,env(safe-area-inset-bottom,0px))}
   .jarvis-fab{width:50px!important;height:52px!important}
 }
+
+/* ==== Fast Mobile Bug Report Modal + Free-Drag Jarvis Polish ==== */
+.bug-mbox{padding:1.05rem 1.1rem!important;text-align:left!important}
+.bug-hd{display:flex;align-items:center;gap:.6rem;margin-bottom:.75rem;padding-bottom:.65rem;border-bottom:1px solid var(--border-soft)}
+.bug-hd-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:1.25rem;background:rgba(250,204,21,.16);border:1px solid rgba(250,204,21,.35);flex:none}
+.bug-hd .x-btn{margin-left:auto;width:32px;height:32px;border-radius:999px;border:0;background:rgba(148,163,184,.16);color:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center}
+.bug-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .45rem}
+.bug-chip{
+  border:1px solid var(--border-soft);background:rgba(15,23,42,.05);color:inherit;
+  font-size:.75rem;font-weight:600;padding:.3rem .62rem;border-radius:999px;cursor:pointer;
+  transition:background .14s,border-color .14s,transform .12s;
+}
+html[data-theme="dark"] .bug-chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
+.bug-chip:hover,.bug-chip:active{background:rgba(250,204,21,.22);border-color:#facc15;transform:scale(.97)}
+.bug-acts .btn{min-height:42px;padding:.5rem 1.05rem}
+
+.ai-widget.is-dragging{user-select:none;-webkit-user-select:none;transition:none!important}
+.ai-widget.is-dragging .ai-fab{cursor:grabbing;transform:scale(1.06)}
+.ai-head{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.ai-widget.is-dragging .ai-head{cursor:grabbing}
 
 /* Extra-narrow phones (<= 360px, e.g. 320px–360px Android / iPhone SE) */
 @media(max-width:360px){
