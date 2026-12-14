@@ -242,10 +242,10 @@ SPES.ChatView = {
             <small>${typing ? '<span class="typing-txt">Typing...</span>' : (on ? 'Online now' : P.label(active.id))}</small>
           </div>
           ${note ? `<span class="chat-note-pill" title="24h note">“${this.e(note.text)}”</span>` : ''}
-          <div class="chat-call-acts">
+          ${!(u.role === 'beneficiary' && active.role === 'admin') ? `<div class="chat-call-acts">
             <button type="button" class="call-icon-btn" data-act="call_audio" data-id="${active.id}" title="Voice call ${this.e(active.name.split(' ')[0])}" aria-label="Voice call">${phoneCallSvg}</button>
             <button type="button" class="call-icon-btn video" data-act="call_video" data-id="${active.id}" title="Video call ${this.e(active.name.split(' ')[0])}" aria-label="Video call">${videoCallSvg}</button>
-          </div>
+          </div>` : ''}
         </div>
         <div class="chat-msgs" id="chatMsgs">
           ${th.map(m => {

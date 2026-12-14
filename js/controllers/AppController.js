@@ -1671,12 +1671,14 @@ SPES.App = {
     const tempId = 'tmp_' + Date.now();
     const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, audio, readAt: null, ts: new Date().toISOString() };
     SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
+    this._chatScrollBottom = true;
     this.anim = false;
     this.render();
     const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
     const r = await SPES.API.post('/api/messages', { to, body, image, audio });
     if (r.ok && r.data && r.data.message) {
       SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
+      this._chatScrollBottom = true;
       this.anim = false;
       this.render();
       const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus({ preventScroll: true });
@@ -1874,10 +1876,10 @@ SPES.App = {
     document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
 
-    // Preserve exact Messenger scroll position (no forced auto-scroll); only snap to bottom when first opening a chat
+    // Auto-scroll to bottom when sending/opening or if already at bottom; keep exact position if scrolled up reading history
     const chatBox = document.getElementById('chatMsgs');
     if (chatBox) {
-      if (this._chatScrollBottom) {
+      if (this._chatScrollBottom || prevChatAtBottom) {
         this._chatScrollBottom = false;
         chatBox.scrollTop = chatBox.scrollHeight;
       } else if (typeof prevChatTop === 'number') {

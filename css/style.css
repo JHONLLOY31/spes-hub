@@ -3640,6 +3640,27 @@ html[data-theme="dark"] .bug-chip{background:rgba(255,255,255,.08);border-color:
 .ai-head{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
 .ai-widget.is-dragging .ai-head{cursor:grabbing}
 
+/* ==== Fix Messenger Bubble Word-Wrapping & Clean Horizontal Alignment ==== */
+.bub-row{max-width:82%!important}
+.bub-line{display:flex;align-items:center;gap:.38rem;max-width:100%}
+.bub-wrap{min-width:0;max-width:100%;flex:0 1 auto}
+.bubble{
+  display:inline-block;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  white-space:pre-wrap;
+  word-break:normal!important;
+  overflow-wrap:break-word!important;
+  text-align:left;
+  line-height:1.42;
+}
+.bubble span{
+  white-space:pre-wrap;
+  word-break:normal;
+  overflow-wrap:break-word;
+}
+
 /* Extra-narrow phones (<= 360px, e.g. 320px–360px Android / iPhone SE) */
 @media(max-width:360px){
   .topbar{padding:.4rem .45rem!important}

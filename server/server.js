@@ -1630,8 +1630,11 @@ route('POST', '/api/calls/signal', ['beneficiary', 'admin'], async ({ user, body
   const { data: peer } = await sb.from('profiles').select('id, role, status, batch_code').eq('id', to).maybeSingle();
   if (!peer || peer.status !== 'approved') fail(404, 'Recipient not found.');
   if (user.role === 'beneficiary') {
+    if (peer.role === 'admin' && kind === 'offer') {
+      fail(403, 'Beneficiaries can only message the Administrator; calling the Administrator is disabled.');
+    }
     const allowed = peer.role === 'admin' || (peer.role === 'beneficiary' && peer.batch_code === user.batch_code);
-    if (!allowed) fail(403, 'You can only call classmates in your own batch or the Administrator.');
+    if (!allowed) fail(403, 'You can only call classmates in your own batch.');
   } else if (user.role === 'admin') {
     if (peer.role !== 'beneficiary') fail(403, 'You can only call beneficiaries here.');
   }

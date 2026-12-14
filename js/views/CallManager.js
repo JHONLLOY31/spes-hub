@@ -209,6 +209,10 @@ SPES.Call = {
     }
     const peer = this._findPeer(peerId);
     if (!peer || peer.id === u.id) return;
+    if (u.role === 'beneficiary' && peer.role === 'admin') {
+      if (SPES.App && SPES.App.flash) SPES.App.flash('You can only message the Administrator; calling the Administrator is disabled.');
+      return;
+    }
 
     this.mode = mode === 'audio' ? 'audio' : 'video';
     this.callId = this.uuid();
