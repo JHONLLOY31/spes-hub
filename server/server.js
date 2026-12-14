@@ -1594,6 +1594,106 @@ route('POST', '/api/messages/:id/react', ['beneficiary', 'admin'], async ({ user
   return [200, { message: mapMessage(data) }];
 });
 
+// ---- 1-on-1 Native WebRTC Video & Voice Call Signaling (Ephemeral, Auto-Cleaned) ----
+const CALL_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CALL_KINDS = new Set(['offer', 'answer', 'ice', 'decline', 'end', 'busy']);
+
+route('POST', '/api/calls/signal', ['beneficiary', 'admin'], async ({ user, body }) => {
+  const to = str(body.to, 60);
+  const callId = str(body.callId, 60);
+  const kind = str(body.kind, 20);
+  const mode = body.mode === 'audio' ? 'audio' : 'video';
+  if (!to || to === user.id) fail(400, 'Invalid call recipient.');
+  if (!CALL_UUID_RE.test(callId)) fail(400, 'Invalid call ID.');
+  if (!CALL_KINDS.has(kind)) fail(400, 'Invalid signal kind.');
+  const payload = body.payload && typeof body.payload === 'object' ? body.payload : {};
+  if (JSON.stringify(payload).length > 32000) fail(400, 'Signal payload too large.');
+
+  const { data: peer } = await sb.from('profiles').select('id, role, status, batch_code').eq('id', to).maybeSingle();
+  if (!peer || peer.status !== 'approved') fail(404, 'Recipient not found.');
+  if (user.role === 'beneficiary') {
+    const allowed = peer.role === 'admin' || (peer.role === 'beneficiary' && peer.batch_code === user.batch_code);
+    if (!allowed) fail(403, 'You can only call classmates in your own batch or the Administrator.');
+  } else if (user.role === 'admin') {
+    if (peer.role !== 'beneficiary') fail(403, 'You can only call beneficiaries here.');
+  }
+
+  const callerId = kind === 'offer' ? user.id : (CALL_UUID_RE.test(str(body.callerId, 60)) ? str(body.callerId, 60) : to);
+  const calleeId = callerId === user.id ? to : user.id;
+
+  const { data, error } = await sb.from('call_signals').insert({
+    call_id: callId,
+    caller_id: callerId,
+    callee_id: calleeId,
+    sender_id: user.id,
+    receiver_id: to,
+    mode,
+    kind,
+    payload
+  }).select('id').single();
+  if (error) fail(500, 'Could not send call signal: ' + error.message);
+
+  // Opportunistic auto-cleanup of signals older than 5 minutes so the table stays tiny
+  if (kind === 'offer' || kind === 'end' || kind === 'decline') {
+    const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    sb.from('call_signals').delete().lt('created_at', cutoff).then(() => {}).catch(() => {});
+  }
+
+  return [201, { id: data.id, callId }];
+});
+
+route('GET', '/api/calls/poll', ['beneficiary', 'admin'], async ({ user, url }) => {
+  const after = Math.max(0, parseInt(url.searchParams.get('after') || '0', 10) || 0);
+  let q = sb.from('call_signals')
+    .select('id, call_id, caller_id, callee_id, sender_id, receiver_id, mode, kind, payload, created_at')
+    .eq('receiver_id', user.id)
+    .order('id', { ascending: true })
+    .limit(60);
+
+  if (after > 0) {
+    q = q.gt('id', after);
+  } else {
+    // Initial poll on page load: only look at fresh signals from the last 35 seconds
+    const freshSince = new Date(Date.now() - 35 * 1000).toISOString();
+    q = q.gte('created_at', freshSince);
+  }
+
+  const { data, error } = await q;
+  if (error) fail(500, 'Could not poll call signals.');
+  const rows = data || [];
+  let latestId = after;
+  for (const r of rows) { if (r.id > latestId) latestId = r.id; }
+
+  // Enrich incoming 'offer' signals with caller profile info for instant ringing banner
+  const offerSenderIds = [...new Set(rows.filter(r => r.kind === 'offer').map(r => r.sender_id))];
+  const callerMap = {};
+  if (offerSenderIds.length) {
+    const { data: profs } = await sb.from('profiles')
+      .select('id, name, role, batch_code, avatar_path')
+      .in('id', offerSenderIds);
+    for (const p of (profs || [])) {
+      callerMap[p.id] = {
+        id: p.id, name: p.name, role: p.role, batch: p.batch_code, avatar: photoUrl(p.avatar_path)
+      };
+    }
+  }
+
+  const signals = rows.map(r => ({
+    id: r.id,
+    callId: r.call_id,
+    callerId: r.caller_id,
+    calleeId: r.callee_id,
+    from: r.sender_id,
+    to: r.receiver_id,
+    mode: r.mode,
+    kind: r.kind,
+    payload: r.payload || {},
+    ts: r.created_at,
+    caller: callerMap[r.sender_id] || null
+  }));
+  return [200, { signals, latestId }];
+});
+
 // ---- Jarvis Universal Voice TTS (streams identical MP3 voice to both PC and Mobile browsers) ----
 route('GET', '/api/ai/tts', 'any', async ({ url, res }) => {
   const raw = str(url.searchParams.get('text') || '', 450);

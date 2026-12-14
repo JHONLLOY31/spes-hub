@@ -86,6 +86,28 @@ SPES.Sound = {
         this.tone(1046.5, 0.13, 'sine', 0.11, 0.085);
         this.tone(1318.5, 0.2, 'triangle', 0.08, 0.16);
       },
+      callRing: () => {
+        // Messenger-style warm incoming ringtone pulse
+        this.tone(659.25, 0.16, 'sine', 0.11, 0);
+        this.tone(783.99, 0.18, 'sine', 0.11, 0.14);
+        this.tone(1046.5, 0.28, 'triangle', 0.09, 0.28);
+        this.tone(783.99, 0.2, 'sine', 0.08, 0.56);
+      },
+      callDial: () => {
+        // Soft outgoing ringback tone
+        this.tone(440, 0.38, 'sine', 0.055, 0);
+        this.tone(480, 0.38, 'sine', 0.05, 0);
+      },
+      callJoin: () => {
+        // Crisp connected chime
+        this.tone(523.25, 0.1, 'sine', 0.09, 0);
+        this.tone(783.99, 0.16, 'sine', 0.1, 0.09);
+      },
+      callEnd: () => {
+        // Gentle descending call-ended tone
+        this.tone(523.25, 0.12, 'sine', 0.08, 0);
+        this.tone(349.23, 0.18, 'sine', 0.08, 0.11);
+      },
       click: () => {},
       tile: () => {},
       flip: () => this.tone(480, .05, 'sine', .045, 0),

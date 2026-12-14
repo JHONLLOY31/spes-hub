@@ -291,6 +291,7 @@ SPES.App = {
     setInterval(() => {
       if (!document.hidden && this.user() && this.s.tab !== 'messages') this.syncBg(true);
     }, 10000);
+    if (SPES.Call && SPES.Call.init) SPES.Call.init();
     // Unlock Web Audio silently on first user gesture so background message/notification chimes can play
     const unlockAudio = () => {
       try {
@@ -711,6 +712,7 @@ SPES.App = {
     else if (a === 'attcancel') { this.pendingAtt = null; s.attConfirm = false; }
     else if (a === 'attsubmit') { return this.uploadAttendance(btn); }
     else if (a === 'logout') {
+      if (SPES.Call && SPES.Call.stop) SPES.Call.stop();
       SPES.DB.clear();
       Object.assign(s, { tab: null, mode: 'login', m: null, play: null, confirm: false, delConfirm: null, room: null, keyOpen: 0, keyMode: '' });
       this.render(true);
@@ -983,6 +985,10 @@ SPES.App = {
       return;
     }
     else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; s.chatEmojiOpen = false; this.pendingChatImg = null; }
+    else if (a === 'call_video' || a === 'call_audio') {
+      if (SPES.Call && SPES.Call.start) SPES.Call.start(d.id, a === 'call_audio' ? 'audio' : 'video');
+      return;
+    }
     else if (a === 'chat_edit') { s.chatEditId = d.mid; s.chatMenuId = null; }
     else if (a === 'chat_edit_cancel') { s.chatEditId = null; }
     else if (a === 'chat_unsend') {
