@@ -69,17 +69,17 @@ const extractStoragePath = val => {
   return m ? decodeURIComponent(m[1]) : null;
 };
 
-// Upload a base64 data URL (image/jpeg, image/png, image/webp) to the private 'photos' bucket.
+// Upload a base64 data URL (image or voice audio) to the private 'photos' bucket.
 async function uploadDataUrl(storagePath, dataUrl) {
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
-  if (!m) throw { status: 400, msg: 'Invalid image format. Use JPEG, PNG, or WebP.' };
+  const m = /^data:(image\/(?:jpeg|png|webp|gif)|audio\/(?:webm|mp4|ogg|mpeg|wav))(?:;codecs=[^;,]+)?;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
+  if (!m) throw { status: 400, msg: 'Invalid media format. Use JPEG, PNG, WebP, GIF, or voice audio.' };
   const mime = m[1];
   const buf = Buffer.from(m[2], 'base64');
-  if (buf.length > 3 * 1024 * 1024) throw { status: 413, msg: 'Image is too large (max 3 MB).' };
+  if (buf.length > 3 * 1024 * 1024) throw { status: 413, msg: 'File is too large (max 3 MB).' };
   const { error } = await sb.storage.from('photos').upload(storagePath, buf, {
     contentType: mime, upsert: true
   });
-  if (error) throw { status: 500, msg: 'Could not upload photo: ' + error.message };
+  if (error) throw { status: 500, msg: 'Could not upload file: ' + error.message };
   return storagePath;
 }
 

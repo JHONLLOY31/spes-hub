@@ -1,9 +1,48 @@
 // Full Messenger-style chat: Beneficiary <-> Same-Batch Classmates + Beneficiary <-> Admin.
-// Features: Online status, 24h Notes strip, React, Edit, Unsend, Seen receipts, Live Typing indicator.
+// Features: Online status, 24h Notes, React, Edit, Unsend, Seen, Typing, Voice Notes, Photos, Stickers, GIFs, Emojis, Quick Like, Video/Voice Calls.
 window.SPES = window.SPES || {};
 
 SPES.ChatView = {
   EMOJIS: ['❤️', '😂', '😮', '😢', '😠', '👍'],
+  PICKER_EMOJIS: [
+    '😀','😁','😂','🤣','😊','😍','🥰','😘','😎','🤩','🥳','🤗',
+    '😅','😉','😌','🥺','😢','😭','😮','😱','🤔','🙄','😴','😤',
+    '👍','👎','👏','🙌','🙏','🤝','💪','✌️','👌','🫡','🔥','✨',
+    '❤️','🧡','💛','💚','💙','💜','💯','🎉','🎊','⭐','☕','📚'
+  ],
+  STICKERS: [
+    { id: 'awesome',  emoji: '👍', label: 'Awesome!',   bg: 'linear-gradient(135deg,#3b82f6,#1d4ed8)' },
+    { id: 'love',     emoji: '❤️', label: 'Love it!',   bg: 'linear-gradient(135deg,#f43f5e,#be123c)' },
+    { id: 'haha',     emoji: '😂', label: 'Haha!',      bg: 'linear-gradient(135deg,#f59e0b,#d97706)' },
+    { id: 'fire',     emoji: '🔥', label: 'On Fire!',   bg: 'linear-gradient(135deg,#f97316,#dc2626)' },
+    { id: 'congrats', emoji: '🎉', label: 'Congrats!',  bg: 'linear-gradient(135deg,#8b5cf6,#6d28d9)' },
+    { id: 'thanks',   emoji: '🙏', label: 'Thank you!', bg: 'linear-gradient(135deg,#10b981,#047857)' },
+    { id: 'hello',    emoji: '👋', label: 'Hello!',     bg: 'linear-gradient(135deg,#06b6d4,#0369a1)' },
+    { id: 'kaya',     emoji: '💪', label: 'Kaya natin!',bg: 'linear-gradient(135deg,#eab308,#b45309)' },
+    { id: 'party',    emoji: '🥳', label: 'Yehey!',     bg: 'linear-gradient(135deg,#ec4899,#9d174d)' },
+    { id: 'perfect',  emoji: '💯', label: '100%!',      bg: 'linear-gradient(135deg,#ef4444,#991b1b)' },
+    { id: 'cool',     emoji: '😎', label: 'Cool!',      bg: 'linear-gradient(135deg,#0ea5e9,#1e3a8a)' },
+    { id: 'please',   emoji: '🥺', label: 'Please!',    bg: 'linear-gradient(135deg,#a855f7,#6b21a8)' },
+    { id: 'bravo',    emoji: '👏', label: 'Bravo!',     bg: 'linear-gradient(135deg,#14b8a6,#0f766e)' },
+    { id: 'coffee',   emoji: '☕', label: 'Break time', bg: 'linear-gradient(135deg,#b45309,#78350f)' },
+    { id: 'study',    emoji: '📚', label: 'Studying',   bg: 'linear-gradient(135deg,#6366f1,#3730a3)' },
+    { id: 'done',     emoji: '✅', label: 'Done!',      bg: 'linear-gradient(135deg,#22c55e,#15803d)' }
+  ],
+  GIFS: [
+    { id: 'thumbs',   emoji: '👍', text: 'THUMBS UP!',   anim: 'bounce', bg: 'linear-gradient(135deg,#0084ff,#00c6ff)', tags: 'thumbs up like ok good yes nice' },
+    { id: 'lol',      emoji: '😂', text: 'HAHAHA LOL',   anim: 'shake',  bg: 'linear-gradient(135deg,#f59e0b,#ef4444)', tags: 'lol haha laugh funny' },
+    { id: 'congrats', emoji: '🎉', text: 'CONGRATS!',    anim: 'bounce', bg: 'linear-gradient(135deg,#a855f7,#ec4899)', tags: 'congrats party celebrate win' },
+    { id: 'thanks',   emoji: '🙏', text: 'THANK YOU!',   anim: 'float',  bg: 'linear-gradient(135deg,#10b981,#06b6d4)', tags: 'thank you thanks salamat appreciate' },
+    { id: 'morning',  emoji: '☀️', text: 'GOOD MORNING', anim: 'spin',   bg: 'linear-gradient(135deg,#facc15,#f97316)', tags: 'good morning hello hi sun' },
+    { id: 'omw',      emoji: '🏃', text: 'ON MY WAY!',   anim: 'slide',  bg: 'linear-gradient(135deg,#3b82f6,#6366f1)', tags: 'on my way omw coming fast run' },
+    { id: 'fire',     emoji: '🔥', text: 'SO FIRE!',     anim: 'pulse',  bg: 'linear-gradient(135deg,#ea580c,#dc2626)', tags: 'fire lit awesome cool hot' },
+    { id: 'love',     emoji: '💖', text: 'SENDING LOVE', anim: 'pulse',  bg: 'linear-gradient(135deg,#f43f5e,#e11d48)', tags: 'love heart care sweet' },
+    { id: 'clap',     emoji: '👏', text: 'GREAT JOB!',   anim: 'shake',  bg: 'linear-gradient(135deg,#14b8a6,#2563eb)', tags: 'clap bravo great job nice work' },
+    { id: 'okay',     emoji: '👌', text: 'OKAY GOT IT',  anim: 'bounce', bg: 'linear-gradient(135deg,#22c55e,#16a34a)', tags: 'ok okay got it copy noted' },
+    { id: 'star',     emoji: '⭐', text: 'SUPERSTAR!',   anim: 'spin',   bg: 'linear-gradient(135deg,#eab308,#d97706)', tags: 'star superstar best wow amazing' },
+    { id: 'wave',     emoji: '👋', text: 'HEY THERE!',   anim: 'shake',  bg: 'linear-gradient(135deg,#0ea5e9,#8b5cf6)', tags: 'wave hello hi hey' }
+  ],
+
   e(s) { return SPES.View.esc(s || ''); },
   all() { return SPES.DB.get('messages', []); },
   peersOf(u) {
@@ -35,7 +74,38 @@ SPES.ChatView = {
     return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
   },
 
-  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null) {
+  parseSpecial(body) {
+    const b = (body || '').trim();
+    if (b === '[like]') return { kind: 'like' };
+    const sm = /^\[sticker:([a-z0-9_-]+)\]$/i.exec(b);
+    if (sm) {
+      const st = this.STICKERS.find(x => x.id === sm[1]);
+      if (st) return { kind: 'sticker', item: st };
+    }
+    const gm = /^\[gif:([a-z0-9_-]+)\]$/i.exec(b);
+    if (gm) {
+      const gf = this.GIFS.find(x => x.id === gm[1]);
+      if (gf) return { kind: 'gif', item: gf };
+    }
+    return null;
+  },
+
+  previewOf(m) {
+    if (!m) return '';
+    if (m.unsent) return 'Message unsent';
+    if (m.audio) return '🎙️ Voice message';
+    const sp = this.parseSpecial(m.body);
+    if (sp) {
+      if (sp.kind === 'like') return '👍 Liked';
+      if (sp.kind === 'sticker') return `${sp.item.emoji} Sent a sticker`;
+      if (sp.kind === 'gif') return `🎞️ Sent a GIF`;
+    }
+    if (m.body) return m.body;
+    if (m.image) return '📷 Sent a photo';
+    return '';
+  },
+
+  render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null, ui = {}) {
     const V = SPES.View, P = SPES.PresenceModel;
     const peers = this.peersOf(u);
     const msgs = this.all();
@@ -79,7 +149,7 @@ SPES.ChatView = {
     const listHtml = sorted.map(p => {
       const th = this.thread(u, p.id), last = th[th.length - 1], un = this.unreadFrom(u, p.id);
       const on = P.online(p.id), note = V.noteLive(p), typing = this.isTypingToMe(p.id, u.id);
-      const lastBody = last ? (last.unsent ? 'Message unsent' : (last.body || (last.image ? '📷 Sent a photo' : ''))) : '';
+      const lastBody = this.previewOf(last);
       const preview = typing
         ? 'Typing...'
         : last
@@ -97,7 +167,14 @@ SPES.ChatView = {
       </button>`;
     }).join('') || '<p class="muted" style="padding:1rem">No contacts available yet.</p>';
 
-    const camSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><polyline points="21 15 16 10 5 19"/></svg>';
+    // Crisp Messenger-style composer icons
+    const micSvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
+    const gallerySvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>';
+    const stickerSvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7l8-8V6a3 3 0 0 0-3-3h-3z"/><path d="M13 21v-5a3 3 0 0 1 3-3h5"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M9.5 14.2a3.5 3.5 0 0 0 4.5.3"/></svg>';
+    const gifSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><text x="12" y="15" text-anchor="middle" font-size="8.2" font-weight="800" fill="currentColor" stroke="none" font-family="Plus Jakarta Sans,sans-serif">GIF</text></svg>';
+    const emojiSvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.4 2.2 3.5 2.2 3.5-2.2 3.5-2.2"/><circle cx="9" cy="9.8" r="1" fill="currentColor"/><circle cx="15" cy="9.8" r="1" fill="currentColor"/></svg>';
+    const likeSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10h4z"/><path d="M7 10l3.6-6.2A1.8 1.8 0 0 1 12.2 3c1.1 0 1.9.9 1.9 2v4h4.7a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.8A2.5 2.5 0 0 1 17.3 21H7"/></svg>';
+    const sendSvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M2.5 21L22 12 2.5 3l.01 7L16 12 2.51 14z"/></svg>';
     const phoneCallSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
     const videoCallSvg = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
 
@@ -108,6 +185,55 @@ SPES.ChatView = {
       const th = this.thread(u, active.id), on = P.online(active.id), note = V.noteLive(active);
       const typing = this.isTypingToMe(active.id, u.id);
       const lastMine = [...th].reverse().find(m => m.from === u.id && !m.unsent);
+      const tray = ui.tray || null;
+      const gifQ = (ui.gifQ || '').trim().toLowerCase();
+      const draft = ui.draft || '';
+      const hasDraft = !!(draft.trim() || pendingImg);
+      const rec = ui.rec && ui.rec.active ? ui.rec : null;
+
+      let trayHtml = '';
+      if (tray === 'emoji') {
+        trayHtml = `<div class="chat-tray">
+          <div class="chat-tray-hd"><b>Emojis</b><button type="button" class="x-btn" data-act="chat_tray" data-tray="">✕</button></div>
+          <div class="emoji-grid">${this.PICKER_EMOJIS.map(em => `<button type="button" class="em-pick" data-act="chat_emoji_ins" data-emoji="${em}">${em}</button>`).join('')}</div>
+        </div>`;
+      } else if (tray === 'sticker') {
+        trayHtml = `<div class="chat-tray">
+          <div class="chat-tray-hd"><b>Stickers</b><button type="button" class="x-btn" data-act="chat_tray" data-tray="">✕</button></div>
+          <div class="sticker-grid">${this.STICKERS.map(st => `<button type="button" class="stk-pick" data-act="chat_sticker" data-sid="${st.id}" style="background:${st.bg}"><span class="stk-em">${st.emoji}</span><small>${this.e(st.label)}</small></button>`).join('')}</div>
+        </div>`;
+      } else if (tray === 'gif') {
+        const filteredGifs = gifQ ? this.GIFS.filter(g => (g.text + ' ' + g.tags).toLowerCase().includes(gifQ)) : this.GIFS;
+        trayHtml = `<div class="chat-tray">
+          <div class="chat-tray-hd">
+            <b>GIFs</b>
+            <input id="chatGifSearch" class="gif-search" type="search" value="${this.e(ui.gifQ || '')}" placeholder="Search GIFs..." autocomplete="off">
+            <label class="gif-up-btn" title="Upload .GIF from device">+ Upload<input type="file" class="chatpick" accept="image/gif" hidden></label>
+            <button type="button" class="x-btn" data-act="chat_tray" data-tray="">✕</button>
+          </div>
+          <div class="gif-grid">${filteredGifs.map(g => `<button type="button" class="gif-card gif-a-${g.anim}" data-act="chat_gif" data-gid="${g.id}" style="background:${g.bg}" data-gif-search="${this.e((g.text + ' ' + g.tags).toLowerCase())}"><span class="gif-em">${g.emoji}</span><b>${this.e(g.text)}</b><em>GIF</em></button>`).join('') || '<p class="muted" style="grid-column:1/-1;text-align:center;margin:.6rem 0">No matching GIFs</p>'}</div>
+        </div>`;
+      }
+
+      const recFmt = rec ? `${Math.floor(rec.secs / 60)}:${String(rec.secs % 60).padStart(2, '0')}` : '0:00';
+      const composerHtml = rec
+        ? `<div class="chat-bar cm-rec-bar">
+            <button type="button" class="cm-btn bad" data-act="chat_voice_cancel" title="Cancel voice message">✕</button>
+            <div class="cm-rec-pill"><i class="rec-dot"></i><span>Recording voice message</span><b id="chatRecTimer">${recFmt}</b></div>
+            <button type="button" class="cm-btn send-ready" data-act="chat_voice_send" title="Send voice message">${sendSvg}</button>
+          </div>`
+        : `<form class="chat-bar cm-bar" data-form="chatmsg" data-to="${active.id}">
+            <button type="button" class="cm-btn" data-act="chat_voice_start" title="Send a voice message" aria-label="Voice message">${micSvg}</button>
+            <label class="cm-btn" title="Attach a photo or GIF" aria-label="Attach photo">${gallerySvg}<input type="file" class="chatpick" accept="image/*,image/gif" hidden></label>
+            <button type="button" class="cm-btn ${tray === 'sticker' ? 'on' : ''}" data-act="chat_tray" data-tray="sticker" title="Choose a sticker" aria-label="Stickers">${stickerSvg}</button>
+            <button type="button" class="cm-btn ${tray === 'gif' ? 'on' : ''}" data-act="chat_tray" data-tray="gif" title="Choose a GIF" aria-label="GIFs">${gifSvg}</button>
+            <div class="cm-pill">
+              <input name="body" id="chatInput" value="${this.e(draft)}" maxlength="1000" autocomplete="off" placeholder="${pendingImg ? 'Add caption...' : 'Message'}">
+              <button type="button" class="cm-emoji-in ${tray === 'emoji' ? 'on' : ''}" data-act="chat_tray" data-tray="emoji" title="Choose an emoji" aria-label="Emoji picker">${emojiSvg}</button>
+            </div>
+            <button type="${hasDraft ? 'submit' : 'button'}" id="chatSendOrLike" class="cm-btn ${hasDraft ? 'send-ready' : 'like-btn'}" ${hasDraft ? '' : `data-act="chat_like" data-to="${active.id}"`} title="${hasDraft ? 'Send message' : 'Send a Like 👍'}" aria-label="${hasDraft ? 'Send' : 'Like'}">${hasDraft ? sendSvg : likeSvg}</button>
+          </form>`;
+
       paneHtml = `<div class="chat-head">
           <button type="button" class="back chat-back" data-act="chatback" style="margin:0">${V.icon('back')}</button>
           <span class="avw">${V.av(active)}<i class="dot ${on ? 'on' : ''}"></i></span>
@@ -130,20 +256,42 @@ SPES.ChatView = {
             const reactBadges = Object.entries(reactCounts).map(([em, cnt]) => `<button type="button" class="rx-pill ${myRx === em ? 'mine' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="Toggle ${em} reaction"><span>${em}</span>${cnt > 1 ? `<b>${cnt}</b>` : ''}</button>`).join('');
             const isEditing = editingId === m.id;
             const isMenu = String(menuMid) === String(m.id);
-            const hasText = !!(m.body && m.body.trim());
+            const sp = !m.unsent ? this.parseSpecial(m.body) : null;
+            const hasText = !!(m.body && m.body.trim() && !sp);
+            const canEdit = hasText && !m.audio;
             const smileSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/></svg>';
+
+            let bubbleInner = '';
+            let bubbleCls = 'bubble';
+            if (m.unsent) {
+              bubbleInner = '<em>Message unsent</em>';
+            } else if (sp && sp.kind === 'like') {
+              bubbleCls = 'bubble sp-like';
+              bubbleInner = '<span class="big-like" aria-label="Thumbs up">👍</span>';
+            } else if (sp && sp.kind === 'sticker') {
+              bubbleCls = 'bubble sp-sticker';
+              bubbleInner = `<div class="msg-sticker" style="background:${sp.item.bg}"><span class="stk-em">${sp.item.emoji}</span><b>${this.e(sp.item.label)}</b></div>`;
+            } else if (sp && sp.kind === 'gif') {
+              bubbleCls = 'bubble sp-gif';
+              bubbleInner = `<div class="msg-gif gif-a-${sp.item.anim}" style="background:${sp.item.bg}"><span class="gif-em">${sp.item.emoji}</span><b>${this.e(sp.item.text)}</b><em>GIF</em></div>`;
+            } else if (m.audio) {
+              bubbleCls = 'bubble voice-bub';
+              bubbleInner = `<div class="voice-msg"><span class="voice-ic">🎙️</span><audio controls preload="metadata" src="${m.audio}"></audio></div>${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
+            } else {
+              if (m.image && !hasText) bubbleCls = 'bubble img-only';
+              bubbleInner = `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
+            }
+
             return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''}">
               <div class="bub-line">
                 ${mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React, edit, or unsend" aria-label="Message reactions">${smileSvg}</button>` : ''}
                 <div class="bub-wrap" ${!m.unsent && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
                   ${isEditing
                     ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
-                    : `<div class="bubble ${m.image && !hasText ? 'img-only' : ''}">
-                        ${m.unsent ? '<em>Message unsent</em>' : `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`}
-                      </div>`}
+                    : `<div class="${bubbleCls}">${bubbleInner}</div>`}
                   ${isMenu && !m.unsent && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
                     <div class="rx-bar">${this.EMOJIS.map((em, idx) => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" style="--ri:${idx}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
-                    ${mine ? `<div class="bub-sheet-acts">${hasText ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}">✏️ Edit</button>` : ''}<button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}">🗑️ Unsend</button></div>` : ''}
+                    ${mine ? `<div class="bub-sheet-acts">${canEdit ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}">✏️ Edit</button>` : ''}<button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}">🗑️ Unsend</button></div>` : ''}
                   </div>` : ''}
                 </div>
                 ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
@@ -155,11 +303,8 @@ SPES.ChatView = {
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}
         </div>
         ${pendingImg ? `<div class="chat-img-pv"><img src="${pendingImg}" alt="Preview"><span class="muted">Photo ready to send</span><button type="button" class="x-btn" data-act="chat_rm_img" aria-label="Remove image">✕</button></div>` : ''}
-        <form class="chat-bar" data-form="chatmsg" data-to="${active.id}">
-          <label class="chat-img-btn" title="Attach image">${camSvg}<input type="file" class="chatpick" accept="image/*" hidden></label>
-          <input name="body" id="chatInput" maxlength="1000" autocomplete="off" placeholder="${pendingImg ? 'Add caption...' : `Message ${this.e(active.name.split(' ')[0])}...`}">
-          <button class="btn chat-send-btn" type="submit" style="margin:0">Send</button>
-        </form>`;
+        ${trayHtml}
+        ${composerHtml}`;
     }
 
     return `<div class="chat-shell ${active ? 'has-active' : ''}">

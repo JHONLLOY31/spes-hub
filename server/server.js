@@ -99,13 +99,19 @@ const mapBug = b => ({
   page: b.page, description: b.description, screenshot: photoUrl(b.screenshot_path),
   status: b.status || 'open', resolvedBy: b.resolved_by || null, resolvedAt: b.resolved_at || null, ts: b.created_at
 });
-const mapMessage = m => ({
-  id: m.id, batch: m.batch_code, from: m.sender_id, to: m.receiver_id,
-  body: m.unsent ? '' : (m.body || ''), image: m.unsent ? null : photoUrl(m.image_path),
-  unsent: !!m.unsent,
-  editedAt: m.edited_at || null, reactions: m.reactions || {},
-  readAt: m.read_at, ts: m.created_at
-});
+const AUDIO_PATH_RE = /\.(webm|ogg|m4a|mp4|mp3|wav)$/i;
+const mapMessage = m => {
+  const isAudio = !!(m.image_path && AUDIO_PATH_RE.test(m.image_path));
+  return {
+    id: m.id, batch: m.batch_code, from: m.sender_id, to: m.receiver_id,
+    body: m.unsent ? '' : (m.body || ''),
+    image: (m.unsent || isAudio) ? null : photoUrl(m.image_path),
+    audio: (m.unsent || !isAudio) ? null : photoUrl(m.image_path),
+    unsent: !!m.unsent,
+    editedAt: m.edited_at || null, reactions: m.reactions || {},
+    readAt: m.read_at, ts: m.created_at
+  };
+};
 const mapEnrollment = e => ({
   id: e.id, userId: e.user_id, batch: e.batch_code, spesId: e.spes_id || null,
   year: e.year, status: e.status, requestedAt: e.requested_at,
@@ -695,8 +701,12 @@ async function servePhoto(req, res, url) {
   const { data, error } = await sb.storage.from('photos').download(p);
   if (error || !data) fail(404, 'Photo not found.');
   const buf = Buffer.from(await data.arrayBuffer());
+  const ext = (p.split('.').pop() || '').toLowerCase();
+  const extMime = { gif: 'image/gif', png: 'image/png', webp: 'image/webp', webm: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4', mp4: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' }[ext];
   res.writeHead(200, {
-    'Content-Type': data.type || 'image/jpeg',
+    'Content-Type': extMime || data.type || 'image/jpeg',
+    'Accept-Ranges': 'bytes',
+    'Content-Length': buf.length,
     'Cache-Control': 'private, max-age=3600',
     'X-Content-Type-Options': 'nosniff'
   });
@@ -1519,8 +1529,9 @@ route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) 
   const to = str(body.to, 60);
   const text = str(body.body, 1000);
   const rawImg = typeof body.image === 'string' && body.image.startsWith('data:image/') ? body.image : '';
+  const rawAud = typeof body.audio === 'string' && body.audio.startsWith('data:audio/') ? body.audio : '';
   if (!to || to === user.id) fail(400, 'Choose someone to message.');
-  if (!text && !rawImg) fail(400, 'Type a message or attach an image.');
+  if (!text && !rawImg && !rawAud) fail(400, 'Type a message or attach media.');
   const { data: peer } = await sb.from('profiles').select('id, role, status, batch_code').eq('id', to).maybeSingle();
   if (!peer || peer.status !== 'approved') fail(404, 'Recipient not found.');
   if (user.role === 'beneficiary') {
@@ -1530,8 +1541,15 @@ route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) 
     if (peer.role !== 'beneficiary') fail(403, 'You can only message beneficiaries here.');
   }
   let imagePath = null;
-  if (rawImg) {
-    imagePath = `messages/${user.id}/${Date.now()}_${crypto.randomBytes(3).toString('hex')}.jpg`;
+  if (rawAud) {
+    const am = /^data:audio\/(webm|mp4|ogg|mpeg|wav)/.exec(rawAud);
+    const aext = am ? (am[1] === 'mp4' ? 'm4a' : (am[1] === 'mpeg' ? 'mp3' : am[1])) : 'webm';
+    imagePath = `messages/${user.id}/${Date.now()}_${crypto.randomBytes(3).toString('hex')}.${aext}`;
+    await uploadDataUrl(imagePath, rawAud);
+  } else if (rawImg) {
+    const im = /^data:image\/(jpeg|png|webp|gif)/.exec(rawImg);
+    const iext = im ? (im[1] === 'jpeg' ? 'jpg' : im[1]) : 'jpg';
+    imagePath = `messages/${user.id}/${Date.now()}_${crypto.randomBytes(3).toString('hex')}.${iext}`;
     await uploadDataUrl(imagePath, rawImg);
   }
   const batchCode = user.role === 'beneficiary' ? user.batch_code : (peer.batch_code || null);

@@ -146,6 +146,8 @@ SPES.App = {
         document.querySelectorAll('[data-rev-search]').forEach(el => { el.hidden = !el.dataset.revSearch.includes(q); });
       }
       if (e.target.id === 'chatInput' && this.s.chatPeer) {
+        this.s.chatDraft = e.target.value;
+        this.syncChatSendBtn();
         const now = Date.now();
         if (!this._lastTypePing || now - this._lastTypePing > 2200) {
           this._lastTypePing = now;
@@ -153,6 +155,11 @@ SPES.App = {
         }
         clearTimeout(this._typeOffTimer);
         this._typeOffTimer = setTimeout(() => { SPES.API.post('/api/messages/typing', { to: null }); }, 4000);
+      }
+      if (e.target.id === 'chatGifSearch') {
+        this.s.chatGifQ = e.target.value;
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('[data-gif-search]').forEach(el => { el.hidden = !el.dataset.gifSearch.includes(q); });
       }
       if (e.target.id === 'noteModalInp') {
         const cnt = document.getElementById('noteCount');
@@ -209,12 +216,24 @@ SPES.App = {
       else if (i.dataset.act === 'qrslot') { this.s.qrSlot = i.value; }
       else if (i.dataset.act === 'lang') { this.pref('lang', i.value); }
       else if (i.classList.contains('pick')) { i.closest('form').querySelector('.pv').innerHTML = i.files[0] ? `<img class="thumb" src="${URL.createObjectURL(i.files[0])}" alt="Preview">` : ''; }
-      else if (i.classList.contains('chatpick') && i.files[0]) this.readImage(i.files[0], 960).then(img => {
-        this.pendingChatImg = img;
-        i.value = '';
-        this.anim = false;
-        this.render();
-      });
+      else if (i.classList.contains('chatpick') && i.files[0]) {
+        const file = i.files[0];
+        const done = img => {
+          this.pendingChatImg = img;
+          this.s.chatTray = null;
+          i.value = '';
+          this.anim = false;
+          this.render();
+        };
+        if (file.type === 'image/gif') {
+          if (file.size > 3 * 1024 * 1024) { this.flash('GIF must be under 3 MB.'); i.value = ''; this.render(); return; }
+          const fr = new FileReader();
+          fr.onload = () => done(fr.result);
+          fr.readAsDataURL(file);
+        } else {
+          this.readImage(file, 960).then(done);
+        }
+      }
       else if (i.classList.contains('jpick')) this.addPics([...i.files]).then(() => { i.value = ''; });
       else if (i.classList.contains('avpick') && i.files[0]) this.readImage(i.files[0], 220).then(async img => {
         SPES.UserModel.updateLocal(u.id, { avatar: img });
@@ -250,7 +269,7 @@ SPES.App = {
     setInterval(async () => {
       if (document.hidden) return;
       const u = this.user();
-      if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this.s.chatEditId || this.s.chatMenuId) return;
+      if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this.s.chatEditId || this.s.chatMenuId || this.s.chatTray || this._voiceRec) return;
       this._chatPollBusy = true;
       try {
         const r = await SPES.API.get('/api/messages');
@@ -973,7 +992,8 @@ SPES.App = {
       return;
     }
     else if (a === 'chatpeer') {
-      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null;
+      this.cancelVoiceRec();
+      s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; s.chatTray = null; s.chatDraft = ''; this.pendingChatImg = null;
       this._chatScrollBottom = true;
       const now = new Date().toISOString();
       const hadUnread = SPES.ChatView.unreadFrom(u, d.id) > 0;
@@ -984,7 +1004,60 @@ SPES.App = {
       this.render();
       return;
     }
-    else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; s.chatEmojiOpen = false; this.pendingChatImg = null; }
+    else if (a === 'chatback') { this.cancelVoiceRec(); s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; s.chatTray = null; s.chatDraft = ''; this.pendingChatImg = null; }
+    else if (a === 'chat_tray') {
+      const inp = document.getElementById('chatInput');
+      if (inp) s.chatDraft = inp.value;
+      const next = d.tray || null;
+      s.chatTray = (next && s.chatTray !== next) ? next : null;
+      this.anim = false;
+      this.render();
+      return;
+    }
+    else if (a === 'chat_emoji_ins') {
+      const em = d.emoji || '';
+      const inp = document.getElementById('chatInput');
+      if (inp && em) {
+        const st = inp.selectionStart ?? inp.value.length;
+        const en = inp.selectionEnd ?? inp.value.length;
+        inp.value = inp.value.slice(0, st) + em + inp.value.slice(en);
+        const pos = st + em.length;
+        inp.setSelectionRange(pos, pos);
+        inp.focus({ preventScroll: true });
+        s.chatDraft = inp.value;
+        this.syncChatSendBtn();
+      }
+      return;
+    }
+    else if (a === 'chat_sticker' && s.chatPeer) {
+      s.chatTray = null;
+      await this.sendChatPayload(u, s.chatPeer, { body: `[sticker:${d.sid}]` });
+      return;
+    }
+    else if (a === 'chat_gif' && s.chatPeer) {
+      s.chatTray = null;
+      await this.sendChatPayload(u, s.chatPeer, { body: `[gif:${d.gid}]` });
+      return;
+    }
+    else if (a === 'chat_like' && s.chatPeer) {
+      s.chatTray = null;
+      await this.sendChatPayload(u, s.chatPeer, { body: '[like]' });
+      return;
+    }
+    else if (a === 'chat_voice_start' && s.chatPeer) {
+      await this.startVoiceRec();
+      return;
+    }
+    else if (a === 'chat_voice_cancel') {
+      this.cancelVoiceRec();
+      this.anim = false;
+      this.render();
+      return;
+    }
+    else if (a === 'chat_voice_send' && s.chatPeer) {
+      await this.finishVoiceRec(u, s.chatPeer);
+      return;
+    }
     else if (a === 'call_video' || a === 'call_audio') {
       if (SPES.Call && SPES.Call.start) SPES.Call.start(d.id, a === 'call_audio' ? 'audio' : 'video');
       return;
@@ -1377,25 +1450,9 @@ SPES.App = {
         if (!to || (!body && !image)) return;
         this.pendingChatImg = null;
         s.chatMenuId = null;
-        s.chatEmojiOpen = false;
-        const tempId = 'tmp_' + Date.now();
-        const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, readAt: null, ts: new Date().toISOString() };
-        SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
-        this.anim = false;
-        this.render();
-        const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
-        const r = await M.API.post('/api/messages', { to, body, image });
-        if (r.ok && r.data && r.data.message) {
-          SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
-          this.anim = false;
-          this.render();
-          const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus({ preventScroll: true });
-        } else {
-          SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
-          this.flash(r.error || 'Could not send message.');
-          this.anim = false;
-          this.render();
-        }
+        s.chatTray = null;
+        s.chatDraft = '';
+        await this.sendChatPayload(u, to, { body, image });
         return;
       } else if (form === 'chatedit') {
         const mid = el.dataset.mid, body = (f.body || '').trim();
@@ -1536,6 +1593,118 @@ SPES.App = {
     } finally {
       if (needsNet) this.setBusy(btn, false);
     }
+  },
+
+  syncChatSendBtn() {
+    const btn = document.getElementById('chatSendOrLike');
+    const inp = document.getElementById('chatInput');
+    if (!btn || !inp) return;
+    const has = !!(inp.value.trim() || this.pendingChatImg);
+    const isSend = btn.type === 'submit';
+    if (has === isSend) return;
+    btn.type = has ? 'submit' : 'button';
+    btn.classList.toggle('send-ready', has);
+    btn.classList.toggle('like-btn', !has);
+    if (has) {
+      btn.removeAttribute('data-act');
+      btn.title = 'Send message';
+      btn.setAttribute('aria-label', 'Send');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M2.5 21L22 12 2.5 3l.01 7L16 12 2.51 14z"/></svg>';
+    } else {
+      btn.setAttribute('data-act', 'chat_like');
+      btn.title = 'Send a Like 👍';
+      btn.setAttribute('aria-label', 'Like');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10h4z"/><path d="M7 10l3.6-6.2A1.8 1.8 0 0 1 12.2 3c1.1 0 1.9.9 1.9 2v4h4.7a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.8A2.5 2.5 0 0 1 17.3 21H7"/></svg>';
+    }
+  },
+
+  async sendChatPayload(u, to, { body = '', image = null, audio = null } = {}) {
+    if (!u || !to || (!body && !image && !audio)) return;
+    const tempId = 'tmp_' + Date.now();
+    const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, audio, readAt: null, ts: new Date().toISOString() };
+    SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
+    this.anim = false;
+    this.render();
+    const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
+    const r = await SPES.API.post('/api/messages', { to, body, image, audio });
+    if (r.ok && r.data && r.data.message) {
+      SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
+      this.anim = false;
+      this.render();
+      const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus({ preventScroll: true });
+    } else {
+      SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
+      this.flash(r.error || 'Could not send message.');
+      this.anim = false;
+      this.render();
+    }
+  },
+
+  async startVoiceRec() {
+    if (this._voiceRec) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      this.flash('Voice recording is not supported in this browser.');
+      this.render();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+      const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const chunks = [];
+      mr.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      mr.start();
+      this.s.chatTray = null;
+      const rec = { active: true, secs: 0, mr, stream, chunks, mime: mr.mimeType || mime || 'audio/webm', timer: null };
+      rec.timer = setInterval(() => {
+        if (!this._voiceRec) return;
+        rec.secs++;
+        const el = document.getElementById('chatRecTimer');
+        if (el) el.textContent = `${Math.floor(rec.secs / 60)}:${String(rec.secs % 60).padStart(2, '0')}`;
+        if (rec.secs >= 60) this.finishVoiceRec(this.user(), this.s.chatPeer);
+      }, 1000);
+      this._voiceRec = rec;
+      this.anim = false;
+      this.render();
+    } catch (err) {
+      this.flash(err && err.name === 'NotAllowedError' ? 'Microphone permission was denied.' : 'Could not start voice recording.');
+      this.render();
+    }
+  },
+
+  cancelVoiceRec() {
+    const rec = this._voiceRec;
+    if (!rec) return;
+    clearInterval(rec.timer);
+    this._voiceRec = null;
+    try { if (rec.mr && rec.mr.state !== 'inactive') rec.mr.stop(); } catch {}
+    try { rec.stream && rec.stream.getTracks().forEach(t => t.stop()); } catch {}
+  },
+
+  async finishVoiceRec(u, to) {
+    const rec = this._voiceRec;
+    if (!rec || !u || !to) return;
+    clearInterval(rec.timer);
+    this._voiceRec = null;
+    const blob = await new Promise(resolve => {
+      rec.mr.onstop = () => {
+        try { rec.stream && rec.stream.getTracks().forEach(t => t.stop()); } catch {}
+        resolve(new Blob(rec.chunks, { type: (rec.mime || 'audio/webm').split(';')[0] }));
+      };
+      try { if (rec.mr.state !== 'inactive') rec.mr.stop(); else resolve(null); } catch { resolve(null); }
+    });
+    if (!blob || blob.size < 400) {
+      this.anim = false;
+      this.render();
+      return;
+    }
+    const dataUrl = await new Promise(resolve => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = () => resolve(null);
+      fr.readAsDataURL(blob);
+    });
+    if (dataUrl) await this.sendChatPayload(u, to, { audio: dataUrl });
   },
 
   async finishRegistration(btn) {
@@ -1864,7 +2033,7 @@ SPES.App = {
       const en = this.draft ? { ...(saved || { status: 'draft' }), text: this.draft.text, event: this.draft.event } : saved; this.draft = null;
       return V.journal(days, n, en, SPES.EventModel.on(d.date), this.jpics, s.m);
     }
-    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg);
+    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg, { tray: s.chatTray || null, gifQ: s.chatGifQ || '', rec: this._voiceRec || null, draft: s.chatDraft || '' });
     if (tab === 'journals') return V.journalsBrowser(SPES.BatchModel.all(), M.all(), SPES.JournalModel.all(), s.jrn || {}, u.role === 'admin');
     if (tab === 'personal' && SPES.PisView) return u.role === 'head' ? SPES.PisView.adminIndex(SPES.BatchModel.all(), M.all(), s.pisBatch, s.pisUser, s.pisQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'accounts') return u.role === 'head' ? V.accountsList(M.all(), s.acctQ || '') : '<h1>Not authorized</h1>';
