@@ -3675,3 +3675,224 @@ html[data-theme="dark"] .bug-chip{background:rgba(255,255,255,.08);border-color:
   .page-wrap{padding:.7rem .55rem 5.2rem!important}
   .stat b{font-size:1.22rem!important}
 }
+
+
+/* ==========================================================================
+   Glassmorphism Messenger UI: Edit, Unsend, Mic, Composer Icons, Reactions & Emojis
+   ========================================================================== */
+/* Frosted glass composer buttons (Mic, Gallery, Sticker, GIF, Like, Send) & Call icons */
+.cm-btn,.cm-emoji-in,.call-icon-btn{
+  position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.18))!important;
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid rgba(255,255,255,.65)!important;
+  box-shadow:0 4px 14px rgba(15,23,42,.08),inset 0 1px 1px rgba(255,255,255,.75)!important;
+  color:#0f172a!important;
+}
+html[data-theme="dark"] .cm-btn,
+html[data-theme="dark"] .cm-emoji-in,
+html[data-theme="dark"] .call-icon-btn{
+  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05))!important;
+  border:1px solid rgba(255,255,255,.22)!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.32),inset 0 1px 1px rgba(255,255,255,.28)!important;
+  color:#f8fafc!important;
+}
+.cm-btn:hover,.cm-btn.on,.cm-emoji-in:hover,.cm-emoji-in.on,.call-icon-btn:hover{
+  background:linear-gradient(135deg,rgba(250,204,21,.34),rgba(255,255,255,.24))!important;
+  border-color:rgba(250,204,21,.75)!important;
+  color:#d97706!important;
+  transform:translateY(-1px) scale(1.07);
+  box-shadow:0 8px 20px rgba(250,204,21,.22),inset 0 1px 1px rgba(255,255,255,.55)!important;
+}
+html[data-theme="dark"] .cm-btn:hover,
+html[data-theme="dark"] .cm-btn.on,
+html[data-theme="dark"] .cm-emoji-in:hover,
+html[data-theme="dark"] .cm-emoji-in.on,
+html[data-theme="dark"] .call-icon-btn:hover{
+  color:#fde047!important;
+}
+.cm-btn.send-ready{
+  background:linear-gradient(135deg,rgba(250,204,21,.92),rgba(245,158,11,.84))!important;
+  border-color:rgba(255,255,255,.65)!important;
+  color:#0f172a!important;
+  box-shadow:0 6px 18px rgba(245,158,11,.35),inset 0 1px 1px rgba(255,255,255,.75)!important;
+}
+.cm-pill{
+  background:linear-gradient(135deg,rgba(255,255,255,.65),rgba(255,255,255,.32))!important;
+  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid rgba(255,255,255,.7)!important;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.65),0 4px 14px rgba(15,23,42,.06)!important;
+}
+html[data-theme="dark"] .cm-pill{
+  background:linear-gradient(135deg,rgba(30,41,59,.58),rgba(15,23,42,.42))!important;
+  border-color:rgba(255,255,255,.18)!important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.15),0 4px 16px rgba(0,0,0,.28)!important;
+}
+
+/* Voice Note Glassmorphism Mic Tile */
+.voice-ic.glass-ic{
+  width:34px;height:34px;border-radius:11px;flex:none;
+  display:grid;place-items:center;
+  background:linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.12));
+  -webkit-backdrop-filter:blur(12px) saturate(160%);
+  backdrop-filter:blur(12px) saturate(160%);
+  border:1px solid rgba(255,255,255,.5);
+  box-shadow:0 4px 12px rgba(0,0,0,.14),inset 0 1px 1px rgba(255,255,255,.65);
+  color:currentColor;
+}
+
+/* Glassmorphism Reaction Trigger, Reaction Bar, Edit & Unsend Action Pills */
+.msg-rx-trig{
+  background:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,.12))!important;
+  -webkit-backdrop-filter:blur(12px) saturate(160%);
+  backdrop-filter:blur(12px) saturate(160%);
+  border:1px solid rgba(255,255,255,.45)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.14),inset 0 1px 1px rgba(255,255,255,.5);
+}
+html[data-theme="dark"] .msg-rx-trig{
+  background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.04))!important;
+  border-color:rgba(255,255,255,.2)!important;
+  color:#e2e8f0!important;
+}
+.msg-rx-pill{
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.38))!important;
+  -webkit-backdrop-filter:blur(22px) saturate(185%)!important;
+  backdrop-filter:blur(22px) saturate(185%)!important;
+  border:1px solid rgba(255,255,255,.78)!important;
+  box-shadow:0 18px 42px rgba(15,23,42,.22),inset 0 1px 1px rgba(255,255,255,.9)!important;
+}
+html[data-theme="dark"] .msg-rx-pill{
+  background:linear-gradient(145deg,rgba(30,41,59,.74),rgba(15,23,42,.56))!important;
+  border:1px solid rgba(255,255,255,.24)!important;
+  box-shadow:0 20px 48px rgba(0,0,0,.58),inset 0 1px 1px rgba(255,255,255,.24)!important;
+}
+.msg-rx-pill .rx-bar{
+  background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;gap:.24rem!important;
+}
+.msg-rx-pill .rx-btn{
+  background:linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.12))!important;
+  border:1px solid rgba(255,255,255,.48)!important;
+  box-shadow:0 4px 10px rgba(0,0,0,.1),inset 0 1px 1px rgba(255,255,255,.65)!important;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+html[data-theme="dark"] .msg-rx-pill .rx-btn{
+  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;
+  border-color:rgba(255,255,255,.2)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.32),inset 0 1px 1px rgba(255,255,255,.22)!important;
+}
+.msg-rx-pill .rx-btn:hover,.msg-rx-pill .rx-btn.on{
+  background:linear-gradient(135deg,rgba(250,204,21,.42),rgba(255,255,255,.28))!important;
+  border-color:rgba(250,204,21,.85)!important;
+  box-shadow:0 8px 18px rgba(250,204,21,.28),inset 0 1px 1px rgba(255,255,255,.8)!important;
+}
+
+/* Glassmorphism Edit & Unsend Buttons */
+.bt-btn.glass-act{
+  display:inline-flex!important;align-items:center;justify-content:center;gap:.36rem;
+  padding:.42rem .75rem!important;border-radius:12px!important;
+  font-size:.78rem!important;font-weight:700!important;
+  background:linear-gradient(135deg,rgba(255,255,255,.52),rgba(255,255,255,.18))!important;
+  -webkit-backdrop-filter:blur(12px) saturate(160%);
+  backdrop-filter:blur(12px) saturate(160%);
+  border:1px solid rgba(255,255,255,.6)!important;
+  box-shadow:0 4px 12px rgba(15,23,42,.1),inset 0 1px 1px rgba(255,255,255,.75)!important;
+  color:#0f172a!important;
+  transition:transform .15s,background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+html[data-theme="dark"] .bt-btn.glass-act{
+  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05))!important;
+  border-color:rgba(255,255,255,.22)!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.3),inset 0 1px 1px rgba(255,255,255,.22)!important;
+  color:#f8fafc!important;
+}
+.bt-btn.glass-act:hover{
+  transform:translateY(-1px);
+  background:linear-gradient(135deg,rgba(250,204,21,.38),rgba(255,255,255,.25))!important;
+  border-color:rgba(250,204,21,.8)!important;
+}
+.bt-btn.glass-act.bad{
+  color:#ef4444!important;
+  border-color:rgba(239,68,68,.35)!important;
+  background:linear-gradient(135deg,rgba(239,68,68,.18),rgba(239,68,68,.06))!important;
+}
+.bt-btn.glass-act.bad:hover{
+  background:linear-gradient(135deg,rgba(239,68,68,.38),rgba(220,38,38,.22))!important;
+  border-color:rgba(248,113,113,.8)!important;
+  color:#fff!important;
+}
+
+/* Glassmorphism Reaction Count Pills */
+.rx-pill{
+  background:linear-gradient(135deg,rgba(255,255,255,.68),rgba(255,255,255,.28))!important;
+  -webkit-backdrop-filter:blur(12px) saturate(160%);
+  backdrop-filter:blur(12px) saturate(160%);
+  border:1px solid rgba(255,255,255,.72)!important;
+  box-shadow:0 4px 12px rgba(15,23,42,.1),inset 0 1px 1px rgba(255,255,255,.8)!important;
+}
+html[data-theme="dark"] .rx-pill{
+  background:linear-gradient(135deg,rgba(30,41,59,.68),rgba(15,23,42,.48))!important;
+  border-color:rgba(255,255,255,.22)!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.2)!important;
+}
+.rx-pill.mine{
+  background:linear-gradient(135deg,rgba(250,204,21,.34),rgba(255,255,255,.2))!important;
+  border-color:rgba(250,204,21,.85)!important;
+}
+
+/* Glassmorphism Emoji Picker, Stickers, GIFs & Big Like Medallion */
+.chat-tray{
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.42))!important;
+  -webkit-backdrop-filter:blur(22px) saturate(180%)!important;
+  backdrop-filter:blur(22px) saturate(180%)!important;
+  border:1px solid rgba(255,255,255,.78)!important;
+  box-shadow:0 16px 40px rgba(15,23,42,.16),inset 0 1px 1px rgba(255,255,255,.88)!important;
+}
+html[data-theme="dark"] .chat-tray{
+  background:linear-gradient(145deg,rgba(30,41,59,.74),rgba(15,23,42,.58))!important;
+  border-color:rgba(255,255,255,.2)!important;
+  box-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 1px 1px rgba(255,255,255,.2)!important;
+}
+.em-pick{
+  background:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,.12))!important;
+  border:1px solid rgba(255,255,255,.52)!important;
+  box-shadow:0 3px 8px rgba(15,23,42,.06),inset 0 1px 1px rgba(255,255,255,.7);
+  border-radius:12px!important;
+}
+html[data-theme="dark"] .em-pick{
+  background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.03))!important;
+  border-color:rgba(255,255,255,.14)!important;
+  box-shadow:0 3px 10px rgba(0,0,0,.25),inset 0 1px 1px rgba(255,255,255,.16);
+}
+.em-pick:hover{
+  background:linear-gradient(135deg,rgba(250,204,21,.34),rgba(255,255,255,.24))!important;
+  border-color:rgba(250,204,21,.8)!important;
+}
+
+.stk-pick,.msg-sticker,.gif-card,.msg-gif{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.42)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.24),inset 0 1px 2px rgba(255,255,255,.65),inset 0 -1px 2px rgba(0,0,0,.18)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(170%);
+  backdrop-filter:blur(16px) saturate(170%);
+}
+.stk-pick::before,.msg-sticker::before,.gif-card::before,.msg-gif::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(140deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.08) 46%,rgba(255,255,255,0) 62%);
+}
+.big-like{
+  width:68px;height:68px;border-radius:22px;
+  display:inline-grid!important;place-items:center;
+  font-size:2.35rem!important;
+  background:linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.12));
+  -webkit-backdrop-filter:blur(16px) saturate(170%);
+  backdrop-filter:blur(16px) saturate(170%);
+  border:1px solid rgba(255,255,255,.55);
+  box-shadow:0 10px 26px rgba(15,23,42,.18),inset 0 1px 2px rgba(255,255,255,.78);
+}
+html[data-theme="dark"] .big-like{
+  background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.05));
+  border-color:rgba(255,255,255,.26);
+  box-shadow:0 12px 28px rgba(0,0,0,.42),inset 0 1px 2px rgba(255,255,255,.28);
+}

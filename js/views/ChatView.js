@@ -167,8 +167,11 @@ SPES.ChatView = {
       </button>`;
     }).join('') || '<p class="muted" style="padding:1rem">No contacts available yet.</p>';
 
-    // Crisp Messenger-style composer icons
-    const micSvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
+    // Crisp minimalist SVG icons for glassmorphism buttons (no emoji illustrations on Edit/Unsend/Mic)
+    const editSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const trashSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+    const micSmallSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
+    const micSvg = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
     const gallerySvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>';
     const stickerSvg = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7l8-8V6a3 3 0 0 0-3-3h-3z"/><path d="M13 21v-5a3 3 0 0 1 3-3h5"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M9.5 14.2a3.5 3.5 0 0 0 4.5.3"/></svg>';
     const gifSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><text x="12" y="15" text-anchor="middle" font-size="8.2" font-weight="800" fill="currentColor" stroke="none" font-family="Plus Jakarta Sans,sans-serif">GIF</text></svg>';
@@ -276,7 +279,7 @@ SPES.ChatView = {
               bubbleInner = `<div class="msg-gif gif-a-${sp.item.anim}" style="background:${sp.item.bg}"><span class="gif-em">${sp.item.emoji}</span><b>${this.e(sp.item.text)}</b><em>GIF</em></div>`;
             } else if (m.audio) {
               bubbleCls = 'bubble voice-bub';
-              bubbleInner = `<div class="voice-msg"><span class="voice-ic">🎙️</span><audio controls preload="metadata" src="${m.audio}"></audio></div>${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
+              bubbleInner = `<div class="voice-msg"><span class="voice-ic glass-ic">${micSmallSvg}</span><audio controls preload="metadata" src="${m.audio}"></audio></div>${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
             } else {
               if (m.image && !hasText) bubbleCls = 'bubble img-only';
               bubbleInner = `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
@@ -291,7 +294,7 @@ SPES.ChatView = {
                     : `<div class="${bubbleCls}">${bubbleInner}</div>`}
                   ${isMenu && !m.unsent && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
                     <div class="rx-bar">${this.EMOJIS.map((em, idx) => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" style="--ri:${idx}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
-                    ${mine ? `<div class="bub-sheet-acts">${canEdit ? `<button type="button" class="bt-btn" data-act="chat_edit" data-mid="${m.id}">✏️ Edit</button>` : ''}<button type="button" class="bt-btn bad" data-act="chat_unsend" data-mid="${m.id}">🗑️ Unsend</button></div>` : ''}
+                    ${mine ? `<div class="bub-sheet-acts">${canEdit ? `<button type="button" class="bt-btn glass-act" data-act="chat_edit" data-mid="${m.id}">${editSvg}<span>Edit</span></button>` : ''}<button type="button" class="bt-btn glass-act bad" data-act="chat_unsend" data-mid="${m.id}">${trashSvg}<span>Unsend</span></button></div>` : ''}
                   </div>` : ''}
                 </div>
                 ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
