@@ -3488,3 +3488,147 @@ html[data-theme="dark"] .gif-up-btn{background:rgba(56,189,248,.18);color:#38bdf
   .cm-pill{padding:.1rem .16rem .1rem .7rem}
   .voice-msg audio{max-width:180px}
 }
+
+
+/* ==========================================================================
+   Universal All-Device Mobile & Tablet UI/UX Compatibility (320px -> 4K)
+   Fixes topbar overlap, safe-area padding, floating Jarvis clearance,
+   narrow-screen cards, modals, and Messenger header/composer scaling.
+   ========================================================================== */
+html{
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+body{
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.topbar{
+  padding-top:max(.45rem,env(safe-area-inset-top,0px))!important;
+  flex-wrap:nowrap!important;
+  gap:.5rem!important;
+  width:100%;
+  box-sizing:border-box;
+}
+.tb-left{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  overflow:hidden;
+  gap:.45rem!important;
+}
+.tb-title{
+  flex:1 1 auto;
+  min-width:0;
+  overflow:hidden;
+}
+.tb-title b{
+  max-width:100%!important;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.tb-right{
+  flex:0 0 auto!important;
+  display:flex;
+  align-items:center;
+  gap:.4rem;
+  min-width:0;
+}
+
+/* Prevent horizontal overflow across every card, grid, and table on all devices */
+.page-wrap,.content-body,.card,.glass-card,.stat,.dgrid > *,.grid > *{
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.tablewrap{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.modal{
+  padding:max(.75rem,env(safe-area-inset-top,0px)) .75rem max(.75rem,env(safe-area-inset-bottom,0px))!important;
+}
+.mbox{
+  width:min(480px,calc(100vw - 1.5rem))!important;
+  max-height:calc(100dvh - 2rem)!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+}
+
+/* Tablet & Mobile (<= 960px): compact header & comfortable spacing */
+@media(max-width:960px){
+  .topbar{padding:.5rem .75rem!important;min-height:56px!important}
+  .topbar .live-clock{display:none!important}
+  .page-wrap{padding:.85rem .8rem 5.4rem!important}
+}
+
+/* Phones (<= 640px): eliminate topbar overlap completely (even on 320px–360px screens) */
+@media(max-width:640px){
+  .topbar{padding:.45rem .6rem!important;min-height:52px!important;gap:.35rem!important}
+  .tb-right{gap:.3rem!important}
+  .tb-menu,.tb-icon-btn{width:34px!important;height:34px!important;min-width:34px;border-radius:10px!important}
+  .tb-title b{font-size:.92rem!important}
+  .bug-pill{
+    width:34px!important;height:34px!important;min-height:34px!important;
+    padding:0!important;justify-content:center!important;border-radius:10px!important;
+    font-size:.95rem!important;
+  }
+  .bug-pill span{display:none!important}
+  /* Turn wide theme switch pill into a crisp 34x34 square icon toggle on phones */
+  .topbar .theme-switch,
+  .topbar .theme-toggle{
+    width:34px!important;height:34px!important;min-width:34px!important;
+    padding:0!important;border-radius:10px!important;
+    justify-content:center!important;gap:0!important;
+  }
+  .topbar .theme-switch .th-lbl,
+  .topbar .theme-switch .theme-track{display:none!important}
+  .topbar .theme-switch .theme-icon{width:auto!important;height:auto!important;margin:0!important}
+  .tb-user{padding:2px!important;border-radius:999px!important}
+  .tb-user .av{width:30px!important;height:30px!important;font-size:.76rem!important}
+
+  /* Clean mobile typography & cards */
+  .banner{padding:.85rem .95rem!important}
+  .banner h1{font-size:1.22rem!important;line-height:1.2!important;word-break:break-word}
+  .banner p{font-size:.82rem!important;line-height:1.45!important}
+  .ch{flex-wrap:wrap!important;gap:.5rem!important}
+  .ch h1{font-size:1.25rem!important}
+  .dgrid{grid-template-columns:1fr!important;gap:.75rem!important}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.6rem!important}
+  .stat{padding:.75rem .8rem!important}
+  .stat b{font-size:1.35rem!important}
+  .roomstats{flex-wrap:wrap!important;width:100%}
+  .roomstats .stat{flex:1 1 120px;min-width:0!important}
+
+  /* Keep Attendance Summary donut + legend neat on narrow phones */
+  .att-sum,.donut-row,.sd-donut-wrap{
+    flex-wrap:wrap!important;justify-content:center!important;gap:.75rem!important;
+  }
+
+  /* Messenger header: never crowd call buttons or clip names on phones */
+  .chat-head{gap:.42rem!important;padding:.55rem .6rem!important}
+  .chat-who{flex:1 1 auto;min-width:0;overflow:hidden}
+  .chat-who b{
+    display:flex;align-items:center;gap:.3rem;
+    font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .chat-note-pill{display:none!important}
+
+  /* Slightly smaller floating Jarvis button with generous page bottom padding so nothing is covered */
+  .ai-widget{right:10px!important;bottom:max(12px,env(safe-area-inset-bottom,0px))!important}
+  .jarvis-fab{width:50px!important;height:52px!important}
+}
+
+/* Extra-narrow phones (<= 360px, e.g. 320px–360px Android / iPhone SE) */
+@media(max-width:360px){
+  .topbar{padding:.4rem .45rem!important}
+  .tb-right{gap:.22rem!important}
+  .tb-menu,.tb-icon-btn,.bug-pill,.topbar .theme-switch,.topbar .theme-toggle{
+    width:31px!important;height:31px!important;min-width:31px!important;
+  }
+  .tb-user .av{width:27px!important;height:27px!important}
+  .tb-title b{font-size:.84rem!important}
+  .page-wrap{padding:.7rem .55rem 5.2rem!important}
+  .stat b{font-size:1.22rem!important}
+}
