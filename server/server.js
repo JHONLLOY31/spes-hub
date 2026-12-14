@@ -890,6 +890,22 @@ route('DELETE', '/api/users/:id', ['head'], async ({ params }) => {
   return [200, { ok: true, name: target.name }];
 });
 
+// ---- Set / Track Individual Beneficiary First Day (Admin & Office Head) ----
+route('PATCH', '/api/users/:id/start-date', ['admin', 'head'], async ({ user, params, body }) => {
+  const startDate = str(body.startDate || '', 20);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) fail(400, 'Please enter a valid start date (YYYY-MM-DD).');
+  const { data, error } = await sb.from('profiles')
+    .update({ start_date: startDate })
+    .eq('id', params.id)
+    .eq('role', 'beneficiary')
+    .select()
+    .maybeSingle();
+  if (error || !data) fail(404, 'Beneficiary not found.');
+  await pushNotif(data.id, `Your official Day 1 start date was updated to ${startDate} by ${user.name}.`, 'info');
+  await logActivity(data.id, `Official Day 1 start date set to ${startDate} by ${user.name}`);
+  return [200, { ok: true, user: mapProfile(data) }];
+});
+
 // ---- Profile & Settings ----
 route('PATCH', '/api/profile', 'any', async ({ user, body }) => {
   const patch = {};

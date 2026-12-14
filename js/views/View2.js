@@ -525,15 +525,34 @@ Object.assign(SPES.View, {
       </div>`;
   },
   accountsList(users, q = '') {
-    return `<h1>All Accounts</h1><p class="muted">Complete directory of all SPES Hub accounts across every batch.</p>
+    return `<h1>All Accounts &amp; First Day Tracker</h1><p class="muted">Complete directory of SPES Hub accounts with each beneficiary's scheduled Day 1, actual first duty logged, and expected Day 20.</p>
       <label for="acctSearch">Search by name, SPES ID, username, role, or batch</label>
       <input id="acctSearch" type="search" value="${this.esc(q)}" placeholder="Type a name, SPES ID, or batch..." autocomplete="off">
       <div class="card" style="margin-top:.8rem"><div class="tablewrap"><table class="stack">
-        <tr><th>Name</th><th>SPES ID</th><th>Gender</th><th>Username</th><th>Role</th><th>Batch</th><th>Status</th><th>Action</th></tr>
+        <tr><th>Name</th><th>SPES ID</th><th>Batch</th><th>First Day Tracker</th><th>Status</th><th>Action</th></tr>
         ${users.map(u => {
           const hay = `${u.name} ${u.spesId || ''} ${u.username || ''} ${u.role || ''} ${u.batch || ''}`.toLowerCase();
-          return `<tr data-acct-search="${this.esc(hay)}"><td data-label="Name"><b>${this.esc(u.name)}</b></td><td data-label="SPES ID">${this.esc(u.spesId || '—')}</td><td data-label="Gender">${this.esc(u.gender || '—')}</td><td data-label="Username">@${this.esc(u.username)}</td><td data-label="Role"><span class="tag">${this.esc(u.role)}</span></td><td data-label="Batch">${this.esc(u.batch || '—')}</td><td data-label="Status"><span class="tag ${u.status === 'approved' ? 'ok' : u.status === 'rejected' ? 'bad' : 'gold'}">${this.esc(u.status || 'approved')}</span></td><td data-label="Action">${u.role === 'beneficiary' ? `<button type="button" class="btn bad" style="margin:0;padding:.38rem .75rem;font-size:.82rem" data-act="deleteuser" data-id="${u.id}">Delete</button>` : '—'}</td></tr>`;
-        }).join('') || '<tr><td colspan="8" class="muted">No accounts found.</td></tr>'}
+          let fdCell = '—';
+          if (u.role === 'beneficiary') {
+            const fd = SPES.View.firstDayInfo(u);
+            fdCell = `<div style="min-width:190px">
+              <div style="font-size:.82rem"><b>Day 1:</b> ${this.esc(fd.scheduled)}${fd.endDate ? ` · <span class="muted">Day 20: ${this.esc(fd.endDate)}</span>` : ''}</div>
+              <div style="font-size:.78rem;margin:.15rem 0 .3rem">${fd.started ? `<span class="tag ok" style="font-size:.72rem">Started: ${this.esc(fd.actualDate)}${fd.actualTime ? ` (${this.esc(fd.actualTime)})` : ''}</span>` : '<span class="tag gold" style="font-size:.72rem">Not yet started</span>'}</div>
+              <form class="row" data-form="set_start_date" data-uid="${u.id}" style="gap:.3rem;align-items:center">
+                <input type="date" name="startDate" value="${this.esc(fd.scheduled)}" required style="width:130px;padding:.24rem .4rem;font-size:.76rem">
+                <button class="btn alt" type="submit" style="margin:0;padding:.26rem .55rem;font-size:.74rem">Set</button>
+              </form>
+            </div>`;
+          }
+          return `<tr data-acct-search="${this.esc(hay)}">
+            <td data-label="Name"><b>${this.esc(u.name)}</b><div class="muted" style="font-size:.78rem">@${this.esc(u.username)} · ${this.esc(u.gender || '—')} · <span class="tag" style="font-size:.7rem">${this.esc(u.role)}</span></div></td>
+            <td data-label="SPES ID">${this.esc(u.spesId || '—')}</td>
+            <td data-label="Batch">${this.esc(u.batch || '—')}</td>
+            <td data-label="First Day Tracker">${fdCell}</td>
+            <td data-label="Status"><span class="tag ${u.status === 'approved' ? 'ok' : u.status === 'rejected' ? 'bad' : 'gold'}">${this.esc(u.status || 'approved')}</span></td>
+            <td data-label="Action">${u.role === 'beneficiary' ? `<button type="button" class="btn bad" style="margin:0;padding:.38rem .75rem;font-size:.82rem" data-act="deleteuser" data-id="${u.id}">Delete</button>` : '—'}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="6" class="muted">No accounts found.</td></tr>'}
       </table></div></div>`;
   },
   approvals(list, declined, bname, m, enrollReqs = [], userById = () => null) {

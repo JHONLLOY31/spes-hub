@@ -438,8 +438,10 @@ SPES.View = {
         else if (todayCode === 'hol') todayBadge = `<span class="tag gold">Holiday</span>`;
         else todayBadge = `<span class="tag">${this.esc(todayLbl)}</span>`;
 
+        const fd = this.firstDayInfo(u);
         return `<tr data-rev-search="${this.esc((u.name + ' ' + (u.spesId || '')).toLowerCase())}">
           <td data-label="Beneficiary"><div class="mwho">${this.av(u)}<div><b>${this.esc(u.name)}</b><div class="muted">${this.esc(u.spesId || 'No ID')}</div></div></div></td>
+          <td data-label="First Day"><div><b>${this.esc(fd.scheduled)}</b></div><small class="muted">${fd.started ? `1st log: ${this.esc(fd.actualDate)}${fd.actualTime ? ` (${this.esc(fd.actualTime)})` : ''}` : 'Not yet started'}</small></td>
           <td data-label="Present"><span class="tag ok">${present}</span></td>
           <td data-label="Absent"><span class="tag ${absent ? 'bad' : ''}">${absent}</span></td>
           <td data-label="Excused"><span class="tag ${excused ? 'exc' : ''}">${excused}</span></td>
@@ -454,11 +456,11 @@ SPES.View = {
           <span class="tag gold">${this.esc(curBatch.code)} · ${members.length} beneficiaries</span>
         </div>
         <h3 style="margin:.1rem 0 .25rem">${this.esc(curBatch.name)} — Attendance Summary</h3>
-        <p class="muted" style="margin:0 0 .65rem">Shows Present, Absent, Excused, Late, and <b>🌟 Very Early</b> (Morning Time-In before 7:00 AM) for today (<b>${today}</b>).</p>
+        <p class="muted" style="margin:0 0 .65rem">Shows each beneficiary's First Day, Present, Absent, Excused, Late, and <b>🌟 Very Early</b> (Morning Time-In before 7:00 AM) for today (<b>${today}</b>).</p>
         <input id="revSearch" type="search" value="${this.esc(revQ)}" placeholder="Search beneficiary by name or SPES ID..." autocomplete="off" style="margin-bottom:.75rem">
         <div class="tablewrap"><table class="stack">
-          <tr><th>Beneficiary</th><th>Present</th><th>Absent</th><th>Excused</th><th>Late</th><th>Today / Early</th></tr>
-          ${summaryRows || '<tr><td colspan="6" class="muted">No beneficiaries found in this batch.</td></tr>'}
+          <tr><th>Beneficiary</th><th>First Day</th><th>Present</th><th>Absent</th><th>Excused</th><th>Late</th><th>Today / Early</th></tr>
+          ${summaryRows || '<tr><td colspan="7" class="muted">No beneficiaries found in this batch.</td></tr>'}
         </table></div>
       </div>`;
     }
@@ -488,10 +490,36 @@ SPES.View = {
           : `<span class="tag ${r.status === 'approved' ? 'ok' : 'bad'}">${r.status}</span>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No submissions yet.</td></tr>'}</table></div></div>`;
   },
 
+  firstDayInfo(u) {
+    const A = SPES.AttendanceModel, U = SPES.UserModel;
+    const scheduled = U.startDate(u) || '';
+    const dates = U.workDates(u) || [];
+    const endDate = dates.length ? dates[dates.length - 1] : '';
+    const att = A.forUser(u.id).filter(a => a.status !== 'rejected');
+    const man = (SPES.DB.get('attmanual', []) || []).filter(m => m.userId === u.id);
+    let actualDate = '', actualTime = '';
+    const allDates = [
+      ...att.map(a => ({ d: a.date, ts: a.submittedAt || '', src: 'log' })),
+      ...man.map(m => ({ d: m.date, ts: '', src: 'manual' }))
+    ].filter(x => x.d).sort((a, b) => a.d.localeCompare(b.d) || a.ts.localeCompare(b.ts));
+    if (allDates.length) {
+      actualDate = allDates[0].d;
+      if (allDates[0].ts) {
+        try {
+          actualTime = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(allDates[0].ts));
+        } catch {}
+      } else if (allDates[0].src === 'manual') {
+        actualTime = 'Manual';
+      }
+    }
+    return { scheduled, actualDate, actualTime, endDate, started: !!actualDate };
+  },
+
   adminMember(u) {
     const A = SPES.AttendanceModel, G = SPES.GameModel, J = SPES.JournalModel;
     const at = A.forUser(u.id), approved = at.filter(x => x.status === 'approved').length, journals = J.forUser(u.id).filter(x => x.status === 'submitted').length, pts = G.total(u.id), jpts = J.pointsForUser(u.id);
     const today = A.day(), dates = SPES.UserModel.workDates(u);
+    const fd = this.firstDayInfo(u);
     let present = 0, absent = 0, excused = 0;
     for (const ds of dates) {
       if (ds > today) continue;
@@ -503,7 +531,7 @@ SPES.View = {
     const lateSlots = at.filter(a => a.status !== 'rejected' && (a.lateMinutes || 0) > 0);
     const lateMins = lateSlots.reduce((s, a) => s + (a.lateMinutes || 0), 0);
     return `<article class="card classroom-user" data-search="${this.esc((u.name+' '+(u.spesId||'')).toLowerCase())}">
-      <div class="ch"><div class="mwho"><span class="avw">${this.av(u)}<i class="dot" data-presence="${u.id}"></i></span><div><b>${this.esc(u.name)}</b><div class="muted">${this.esc(u.spesId || 'SPES ID pending')} · ${this.esc(u.gender || 'Not specified')}</div><small class="muted">Day 1: ${SPES.UserModel.startDate(u)}</small><br><small class="muted" data-pres-text="${u.id}"></small>${this.noteLive(u) ? `<div class="mnote">${this.esc(this.noteLive(u).text)}</div>` : ''}</div></div><span class="tag">${u.status}</span></div>
+      <div class="ch"><div class="mwho"><span class="avw">${this.av(u)}<i class="dot" data-presence="${u.id}"></i></span><div><b>${this.esc(u.name)}</b><div class="muted">${this.esc(u.spesId || 'SPES ID pending')} · ${this.esc(u.gender || 'Not specified')}</div><small class="muted">Day 1: <b>${this.esc(fd.scheduled)}</b>${fd.endDate ? ` · Day 20: ${this.esc(fd.endDate)}` : ''}</small><br><small class="muted">Actual 1st Duty: ${fd.started ? `<b style="color:var(--ok)">${this.esc(fd.actualDate)}${fd.actualTime ? ` (${this.esc(fd.actualTime)})` : ''}</b>` : '<span style="color:var(--y)">Not yet started</span>'}</small><br><small class="muted" data-pres-text="${u.id}"></small>${this.noteLive(u) ? `<div class="mnote">${this.esc(this.noteLive(u).text)}</div>` : ''}</div></div><span class="tag">${u.status}</span></div>
       <div class="stats compact"><div class="stat"><span>Approved slots</span><b>${approved}</b></div><div class="stat"><span>Journals</span><b>${journals}</b></div><div class="stat"><span>Game points</span><b>${pts}</b></div><div class="stat hl"><span>Journal pts (Admin)</span><b>${jpts}</b></div></div>
       <div class="row" style="gap:.4rem;margin:.6rem 0 .2rem;flex-wrap:wrap">
         <span class="tag ok">Present: <b>${present}</b></span>
@@ -511,6 +539,11 @@ SPES.View = {
         <span class="tag ${lateSlots.length ? 'gold' : ''}">Late: <b>${lateSlots.length}${lateMins ? ` (${lateMins}m)` : ''}</b></span>
         <span class="tag ${excused ? 'exc' : ''}">Excused: <b>${excused}</b></span>
       </div>
+      <form class="row" data-form="set_start_date" data-uid="${u.id}" style="gap:.4rem;margin:.55rem 0 .35rem;align-items:center">
+        <label style="margin:0;font-size:.78rem;white-space:nowrap">Set Day 1:</label>
+        <input type="date" name="startDate" value="${this.esc(fd.scheduled)}" required style="flex:1;min-width:130px;padding:.34rem .55rem;font-size:.82rem">
+        <button class="btn alt" type="submit" style="margin:0;padding:.36rem .72rem;font-size:.8rem">Save</button>
+      </form>
       <details class="record-details"><summary>View attendance, journal entries and scores</summary><h4>Attendance submissions</h4>${at.length ? at.map(a => `<div class="act"><span>${A.SLOTS[a.slot]?.label || 'Attendance'} · ${a.date}</span><span class="tag ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'gold'}">${a.status}</span>${a.photo ? `<a href="${a.photo}" target="_blank" rel="noopener">View photo</a>` : ''}</div>`).join('') : '<p class="muted">No attendance records yet.</p>'}<h4>Daily journals</h4>${J.forUser(u.id).map(j => `<div class="act"><span>Day ${j.day} · ${j.date}<small>${this.esc(j.text)}</small></span><span class="tag">${j.status}${j.pointsAwarded ? ' · +' + j.pointsAwarded + ' pts' : ''}</span></div>${j.photos.map(photo => `<a href="${photo}" target="_blank" rel="noopener"><img class="thumb" src="${photo}" alt="Journal proof"></a>`).join('')}`).join('') || '<p class="muted">No journal entries yet.</p>'}<p><b>Game points: ${pts}</b> · <b>Journal points: ${jpts}</b> · <b>Combined: ${pts + jpts} pts</b> · ${G.completed(u.id)} / 20 rooms</p></details>
       <div class="row"><button class="btn alt" data-act="tab" data-t="review">Review photos</button></div>
     </article>`;

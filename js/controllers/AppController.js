@@ -1517,6 +1517,14 @@ SPES.App = {
           SPES.DB.set('batches', [r.data.batch, ...SPES.BatchModel.all()]);
           this.flash('Batch created. Code: ' + r.data.batch.code, true);
         } else this.flash(r.error);
+      } else if (form === 'set_start_date') {
+        const uid = el.dataset.uid;
+        const startDate = (f.startDate || '').trim();
+        const r = await M.API.patch(`/api/users/${uid}/start-date`, { startDate });
+        if (r.ok && r.data && r.data.user) {
+          M.UserModel.updateLocal(uid, r.data.user);
+          this.flash(`Updated ${r.data.user.name}'s official Day 1 to ${startDate}.`, true);
+        } else this.flash(r.error || 'Could not update start date.');
       }
       this.render();
     } finally {
