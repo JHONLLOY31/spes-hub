@@ -725,7 +725,14 @@ route('POST', '/api/batches', ['admin'], async ({ body }) => {
   const start = str(body.start || body.startDate, 10) || nowInTz().date;
   if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(start)) fail(400, 'Enter a batch name and a valid start date.');
   const { data: all } = await sb.from('batches').select('code, year');
-  const tag = (name.match(/B[12]/i) || [(all || []).some(x => x.year == year && x.code.startsWith('B1-')) ? 'B2' : 'B1'])[0].toUpperCase();
+  const existingCodes = new Set((all || []).map(x => String(x.code || '').toUpperCase()));
+  const explicitMatch = name.match(/\bB(\d+)\b/i);
+  let tag = explicitMatch ? `B${explicitMatch[1]}` : null;
+  if (!tag || existingCodes.has(`${tag}-${year}`)) {
+    let n = 1;
+    while (existingCodes.has(`B${n}-${year}`)) n++;
+    tag = `B${n}`;
+  }
   const code = str(body.code, 40).toUpperCase() || `${tag}-${year}`;
   const { data, error } = await sb.from('batches').insert({ name, code, year, start_date: start }).select().single();
   if (error) fail(409, `A batch with the code ${code} already exists.`);
@@ -744,13 +751,26 @@ route('GET', '/api/users', ['admin', 'head'], async ({ url }) => {
 async function assignNextSpesId(batchCode) {
   if (!batchCode) return null;
   const { data: batch } = await sb.from('batches').select('*').eq('code', batchCode).maybeSingle();
-  const { data: members } = await sb.from('profiles').select('spes_id').eq('batch_code', batchCode).eq('role', 'beneficiary');
-  const enrRes = await sb.from('batch_enrollments').select('spes_id').eq('batch_code', batchCode).then(r => r, () => ({ data: [] }));
-  const allIds = [...(members || []), ...((enrRes && enrRes.data) || [])];
-  const maxSeq = allIds.reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0);
   const yr = (batch && batch.year) || nowInTz().date.slice(0, 4);
-  const prefix = (((batch && batch.name) || '').match(/B[12]/i) || [String(batchCode).startsWith('B2-') ? 'B2' : 'B1'])[0].toUpperCase();
-  return `${prefix}-${yr}-${String(maxSeq + 1).padStart(4, '0')}`;
+  const codeTag = String(batchCode).match(/^(B\d+)-/i);
+  const nameTag = String((batch && batch.name) || '').match(/\b(B\d+)\b/i);
+  const prefix = (codeTag ? codeTag[1] : (nameTag ? nameTag[1] : 'B1')).toUpperCase();
+  const likePattern = `${prefix}-${yr}-%`;
+
+  // Check ALL profiles and batch_enrollments sharing the same SPES ID prefix (not just batch_code) so unique SPES IDs never collide
+  const [profRes, enrRes] = await Promise.all([
+    sb.from('profiles').select('spes_id').ilike('spes_id', likePattern),
+    sb.from('batch_enrollments').select('spes_id').ilike('spes_id', likePattern).then(r => r, () => ({ data: [] }))
+  ]);
+  const allIds = [...((profRes && profRes.data) || []), ...((enrRes && enrRes.data) || [])];
+  const used = new Set(allIds.map(r => String(r.spes_id || '').toUpperCase()));
+  let seq = allIds.reduce((m, r) => Math.max(m, Number(String(r.spes_id || '').split('-').pop()) || 0), 0) + 1;
+  let candidate = `${prefix}-${yr}-${String(seq).padStart(4, '0')}`;
+  while (used.has(candidate.toUpperCase())) {
+    seq++;
+    candidate = `${prefix}-${yr}-${String(seq).padStart(4, '0')}`;
+  }
+  return candidate;
 }
 
 // ---- Multi-Year Batch Re-Enrollment (Beneficiary Request + Admin Approval) ----
@@ -868,7 +888,8 @@ route('PATCH', '/api/users/:id/status', ['admin'], async ({ req, params, body })
     .eq('role', 'beneficiary')
     .select()
     .maybeSingle();
-  if (error || !data) fail(404, 'Beneficiary not found.');
+  if (error) fail(500, 'Could not update beneficiary status: ' + error.message);
+  if (!data) fail(404, 'Beneficiary not found.');
   if (body.status === 'approved') {
     const idNote = data.spes_id ? ` Your official SPES ID is ${data.spes_id}.` : '';
     await pushNotif(data.id, `Your account was approved.${idNote} Welcome to SPES Hub!`, 'approval');
