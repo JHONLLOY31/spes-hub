@@ -270,7 +270,7 @@ SPES.App = {
           const nextTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
           const changed = prevSig !== JSON.stringify(next) || prevTyping !== nextTyping;
           if (changed) {
-            if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('ok');
+            if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('msgIn');
             const input = document.getElementById('chatInput');
             const draft = input ? input.value : '';
             const focused = input && document.activeElement === input;
@@ -286,6 +286,20 @@ SPES.App = {
         }
       } finally { this._chatPollBusy = false; }
     }, 1800);
+
+    // Background check every 10s for new incoming messages & notifications across all tabs (Messenger-style sound)
+    setInterval(() => {
+      if (!document.hidden && this.user() && this.s.tab !== 'messages') this.syncBg(true);
+    }, 10000);
+    // Unlock Web Audio silently on first user gesture so background message/notification chimes can play
+    const unlockAudio = () => {
+      try {
+        if (SPES.Sound && !SPES.Sound.ctx) SPES.Sound.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (SPES.Sound && SPES.Sound.ctx && SPES.Sound.ctx.state === 'suspended') SPES.Sound.ctx.resume();
+      } catch {}
+    };
+    document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+    document.addEventListener('keydown', unlockAudio, { once: true, passive: true });
 
     setInterval(() => this.tickClock(), 1000);
     setInterval(() => {
@@ -366,10 +380,13 @@ SPES.App = {
 
   // Silent background refresh so clicks render in 0ms while staying up to date across devices
   syncBg(force = false) {
-    if (!this.user() || this._syncing || document.hidden) return;
+    const me0 = this.user();
+    if (!me0 || this._syncing || document.hidden) return;
     if (!force && Date.now() - this._syncAt < 25000) return;
     this._syncing = true;
     const prevTab = this.s.tab;
+    const prevMsgIds = new Set((SPES.DB.get('messages', []) || []).map(m => m.id));
+    const prevNotifIds = new Set((SPES.NotifModel ? SPES.NotifModel.for(me0) : []).map(n => n.id));
     SPES.API.bootstrap().then(r => {
       this._syncing = false;
       if (!r.ok) {
@@ -378,6 +395,18 @@ SPES.App = {
       }
       this._syncAt = Date.now();
       if (r.changed === false) return; // Skip pointless full-DOM re-render when nothing changed!
+
+      // Play Messenger-style sound when a genuinely new incoming message or notification arrives
+      const me1 = this.user();
+      if (me1 && SPES.Sound && SPES.Sound.on) {
+        const nextMsgs = SPES.DB.get('messages', []) || [];
+        const hasNewMsg = nextMsgs.some(m => m.to === me1.id && m.from !== me1.id && !m.unsent && !prevMsgIds.has(m.id));
+        const nextNotifs = SPES.NotifModel ? SPES.NotifModel.for(me1) : [];
+        const hasNewNotif = nextNotifs.some(n => !prevNotifIds.has(n.id));
+        if (hasNewMsg) SPES.Sound.play('msgIn');
+        else if (hasNewNotif) SPES.Sound.play('notif');
+      }
+
       // Don't interrupt active typing, open modals, or an active game round
       const ae = document.activeElement;
       const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');

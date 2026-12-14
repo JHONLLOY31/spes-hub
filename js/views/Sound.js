@@ -74,6 +74,18 @@ SPES.Sound = {
       qrCheckIn: () => { this.tone(880, .09, 'sine', .12, 0); this.tone(1318.5, .18, 'sine', .13, .08); },
       qrCheckOut: () => { this.tone(1046.5, .09, 'sine', .12, 0); this.tone(783.99, .18, 'sine', .13, .08); },
       qrFail: () => { this.tone(220, .14, 'sawtooth', .09, 0); this.tone(170, .22, 'sawtooth', .1, .14); },
+      msgIn: () => {
+        // Classic Messenger-style crisp incoming message pop-ding
+        this.sweep(480, 740, 0.065, 'sine', 0.11, 0);
+        this.tone(880, 0.11, 'sine', 0.12, 0.055);
+        this.tone(1174.66, 0.16, 'triangle', 0.075, 0.095);
+      },
+      notif: () => {
+        // Pleasant bright two-tone web-app notification bell chime
+        this.tone(783.99, 0.11, 'sine', 0.1, 0);
+        this.tone(1046.5, 0.13, 'sine', 0.11, 0.085);
+        this.tone(1318.5, 0.2, 'triangle', 0.08, 0.16);
+      },
       click: () => {},
       tile: () => {},
       flip: () => this.tone(480, .05, 'sine', .045, 0),
