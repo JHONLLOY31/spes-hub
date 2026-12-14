@@ -1501,6 +1501,23 @@ route('POST', '/api/presence', 'any', async ({ user, body }) => {
   return [200, { presence: map }];
 });
 
+// Ultra-lightweight background check (~150 bytes) replacing heavy 10s /api/bootstrap polling
+route('GET', '/api/pulse', 'any', async ({ user }) => {
+  const staff = user.role === 'admin' || user.role === 'head';
+  const notifTargets = staff ? ['all', 'staff', user.id] : ['all', 'beneficiary', user.id, ...(user.batch_code ? ['batch:' + user.batch_code] : [])];
+  const [msgRes, notifRes] = await Promise.all([
+    (user.role === 'beneficiary' || user.role === 'admin')
+      ? sb.from('messages').select('id').eq('receiver_id', user.id).eq('unsent', false).is('read_at', null).order('created_at', { ascending: false }).limit(1)
+      : Promise.resolve({ data: [] }),
+    sb.from('notifications').select('id').in('target', notifTargets).order('created_at', { ascending: false }).limit(1),
+    sb.from('presence').upsert({ user_id: user.id, last_seen: new Date().toISOString(), online: true }, { onConflict: 'user_id' })
+  ]);
+  return [200, {
+    lastMsgId: (msgRes.data && msgRes.data[0] && msgRes.data[0].id) || null,
+    lastNotifId: (notifRes.data && notifRes.data[0] && notifRes.data[0].id) || null
+  }];
+});
+
 // ---- Direct Messages (Beneficiary <-> Batchmates & Beneficiary <-> Admin) ----
 route('GET', '/api/messages', ['beneficiary', 'admin'], async ({ user }) => {
   const peersQuery = user.role === 'admin'

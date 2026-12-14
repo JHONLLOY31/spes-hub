@@ -3962,3 +3962,16 @@ html[data-theme="dark"] .cs-chip.unread{color:#fca5a5}
 html[data-theme="dark"] .seen-ok{color:#4ade80}
 .seen-wait{color:#d97706;font-weight:600}
 html[data-theme="dark"] .seen-wait{color:#fbbf24}
+
+
+/* ==== Mobile 60 FPS GPU & Scroll Speed Optimization ==== */
+@media(max-width:768px){
+  .card,.glass-card,.stat,.day,.cd,.opt,.back,.pills button,.chat-wrap,.cm-pill,.cm-btn,.cm-emoji-in,.em-pick,.rx-pill,.cf-pill,.call-icon-btn{
+    -webkit-backdrop-filter:blur(6px)!important;
+    backdrop-filter:blur(6px)!important;
+  }
+  .chat-msgs,.chat-list-items{
+    -webkit-overflow-scrolling:touch;
+    contain:layout style;
+  }
+}

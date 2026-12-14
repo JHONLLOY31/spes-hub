@@ -90,7 +90,7 @@ SPES.Call = {
 
   _schedulePoll() {
     clearTimeout(this._pollTimer);
-    const delay = this.state === 'idle' ? 4000 : (this.state === 'connected' ? 2500 : 900);
+    const delay = this.state === 'idle' ? 5500 : (this.state === 'connected' ? 3000 : 900);
     this._pollTimer = setTimeout(() => this._poll(), delay);
   },
 

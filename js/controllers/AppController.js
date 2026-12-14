@@ -208,7 +208,7 @@ SPES.App = {
         }
       }
       if (this.s.keyOpen && this.s.tab === 'answers' && Date.now() - this.s.keyOpen > 600000) { this.s.keyOpen = 0; this.s.keyData = null; this.render(); }
-    }, 15000);
+    }, 45000);
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && this.user()) this.syncBg();
@@ -309,12 +309,12 @@ SPES.App = {
           }
         }
       } finally { this._chatPollBusy = false; }
-    }, 1800);
+    }, 2600);
 
-    // Background check every 10s for new incoming messages & notifications across all tabs (Messenger-style sound)
+    // Ultra-lightweight 15s pulse check (~150 bytes) — only triggers full sync when a new message or notification arrives
     setInterval(() => {
-      if (!document.hidden && this.user() && this.s.tab !== 'messages') this.syncBg(true);
-    }, 10000);
+      if (!document.hidden && this.user() && this.s.tab !== 'messages') this.pulseBg();
+    }, 15000);
     if (SPES.Call && SPES.Call.init) SPES.Call.init();
     // Unlock Web Audio silently on first user gesture so background message/notification chimes can play
     const unlockAudio = () => {
@@ -401,6 +401,27 @@ SPES.App = {
       }
     }
     this.render();
+  },
+
+  // Ultra-lightweight pulse check (~150 bytes) that avoids heavy 15-table /api/bootstrap polling when idle
+  async pulseBg() {
+    const me = this.user();
+    if (!me || this._pulseBusy || this._syncing || document.hidden) return;
+    this._pulseBusy = true;
+    try {
+      const r = await SPES.API.get('/api/pulse');
+      if (!r.ok || !r.data) return;
+      const { lastMsgId, lastNotifId } = r.data;
+      const curMsgs = SPES.DB.get('messages', []) || [];
+      const curNotifs = SPES.NotifModel ? SPES.NotifModel.for(me) : [];
+      const hasNewMsg = !!(lastMsgId && !curMsgs.some(m => m.id === lastMsgId));
+      const hasNewNotif = !!(lastNotifId && !curNotifs.some(n => n.id === lastNotifId));
+      if (hasNewMsg || hasNewNotif) {
+        this.syncBg(true);
+      }
+    } finally {
+      this._pulseBusy = false;
+    }
   },
 
   // Silent background refresh so clicks render in 0ms while staying up to date across devices
