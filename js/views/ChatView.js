@@ -146,8 +146,42 @@ SPES.ChatView = {
       }).join('')}
     </div>`;
 
-    const listHtml = sorted.map(p => {
-      const th = this.thread(u, p.id), last = th[th.length - 1], un = this.unreadFrom(u, p.id);
+    const isAdmin = u.role === 'admin';
+    const filter = isAdmin ? (ui.filter || 'all') : 'all';
+
+    // Compute read/unread status per peer for Admin Messenger tracking
+    const peerMeta = new Map();
+    let cntUnread = 0, cntSeen = 0, cntUnseen = 0;
+    for (const p of sorted) {
+      const th = this.thread(u, p.id);
+      const last = th[th.length - 1] || null;
+      const un = this.unreadFrom(u, p.id);
+      const lastMine = [...th].reverse().find(m => m.from === u.id && !m.unsent) || null;
+      const isSeen = !!(lastMine && lastMine.readAt);
+      const isNotSeen = !!(lastMine && !lastMine.readAt);
+      if (un > 0) cntUnread++;
+      if (isSeen) cntSeen++;
+      if (isNotSeen) cntUnseen++;
+      peerMeta.set(p.id, { th, last, un, lastMine, isSeen, isNotSeen });
+    }
+
+    const visiblePeers = isAdmin ? sorted.filter(p => {
+      const meta = peerMeta.get(p.id);
+      if (filter === 'unread') return meta.un > 0;
+      if (filter === 'seen') return meta.isSeen;
+      if (filter === 'unseen') return meta.isNotSeen;
+      return true;
+    }) : sorted;
+
+    const filterTabsHtml = isAdmin ? `<div class="chat-filter-bar" role="tablist" aria-label="Filter conversations">
+      <button type="button" class="cf-pill ${filter === 'all' ? 'on' : ''}" data-act="chat_filter" data-f="all">All <b>${sorted.length}</b></button>
+      <button type="button" class="cf-pill ${filter === 'unread' ? 'on' : ''}" data-act="chat_filter" data-f="unread">Unread <b>${cntUnread}</b></button>
+      <button type="button" class="cf-pill ${filter === 'seen' ? 'on' : ''}" data-act="chat_filter" data-f="seen">Seen <b>${cntSeen}</b></button>
+      <button type="button" class="cf-pill ${filter === 'unseen' ? 'on' : ''}" data-act="chat_filter" data-f="unseen">Not Seen <b>${cntUnseen}</b></button>
+    </div>` : '';
+
+    const listHtml = visiblePeers.map(p => {
+      const { last, un, lastMine, isSeen, isNotSeen } = peerMeta.get(p.id);
       const on = P.online(p.id), note = V.noteLive(p), typing = this.isTypingToMe(p.id, u.id);
       const lastBody = this.previewOf(last);
       const preview = typing
@@ -156,16 +190,28 @@ SPES.ChatView = {
           ? (last.unsent ? 'Message unsent' : (last.from === u.id ? 'You: ' : '') + lastBody)
           : (note ? 'Note: ' + note.text : P.label(p.id));
       const badge = p.role === 'admin' ? '<span class="tag gold" style="font-size:.66rem;padding:0 .4rem">Admin</span>'
-        : (u.role === 'admin' && p.batch ? `<span class="tag" style="font-size:.64rem;padding:0 .38rem">${this.e(p.batch)}</span>` : '');
-      return `<button type="button" class="cl-row ${active && active.id === p.id ? 'on' : ''}" data-act="chatpeer" data-id="${p.id}" data-chat-search="${this.e((p.name + ' ' + (p.batch || '') + ' ' + (p.role || '')).toLowerCase())}">
+        : (isAdmin && p.batch ? `<span class="tag" style="font-size:.64rem;padding:0 .38rem">${this.e(p.batch)}</span>` : '');
+      const statusChip = isAdmin
+        ? (un > 0
+          ? '<span class="cs-chip unread">Unread</span>'
+          : isSeen
+            ? `<span class="cs-chip seen" title="Seen at ${this.e(this.shortTime(lastMine.readAt))}">✓ Seen</span>`
+            : isNotSeen
+              ? '<span class="cs-chip unseen">Not seen</span>'
+              : '')
+        : '';
+      return `<button type="button" class="cl-row ${active && active.id === p.id ? 'on' : ''} ${un > 0 ? 'has-unread' : ''}" data-act="chatpeer" data-id="${p.id}" data-chat-search="${this.e((p.name + ' ' + (p.batch || '') + ' ' + (p.role || '')).toLowerCase())}">
         <span class="avw">${V.av(p)}<i class="dot ${on ? 'on' : ''}"></i></span>
         <span class="cl-info">
           <span class="cl-top"><b>${this.e(p.name)}</b> ${badge}<small style="margin-left:auto">${last ? this.shortTime(last.ts) : ''}</small></span>
-          <span class="cl-sub ${typing ? 'is-typing' : ''}">${this.e(preview)}</span>
+          <span class="cl-sub-row">
+            <span class="cl-sub ${typing ? 'is-typing' : ''}">${this.e(preview)}</span>
+            ${statusChip}
+          </span>
         </span>
         ${un ? `<em class="nb">${un}</em>` : ''}
       </button>`;
-    }).join('') || '<p class="muted" style="padding:1rem">No contacts available yet.</p>';
+    }).join('') || `<p class="muted" style="padding:1rem;text-align:center">${isAdmin && filter !== 'all' ? 'No conversations match this filter.' : 'No contacts available yet.'}</p>`;
 
     // Crisp minimalist SVG icons for glassmorphism buttons (no emoji illustrations on Edit/Unsend/Mic)
     const editSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -300,7 +346,7 @@ SPES.ChatView = {
                 ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
               </div>
               ${reactBadges ? `<div class="rx-list">${reactBadges}</div>` : ''}
-              <small class="bub-meta">${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id && m.readAt ? ' · <b>Seen</b>' : ''}</small>
+              <small class="bub-meta">${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id ? (m.readAt ? ` · <b class="seen-ok">✓ Seen ${this.shortTime(m.readAt)}</b>` : (isAdmin ? ' · <span class="seen-wait">Not seen yet</span>' : ' · Sent')) : ''}</small>
             </div>`;
           }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}!</p>`}
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}
@@ -316,6 +362,7 @@ SPES.ChatView = {
       <div class="card chat-wrap ${active ? 'has-active' : ''}">
         <aside class="chat-list">
           <div class="chat-search-box"><input id="chatSearch" type="search" value="${this.e(q)}" placeholder="Search people..." autocomplete="off"></div>
+          ${filterTabsHtml}
           <div class="chat-list-items">${listHtml}</div>
         </aside>
         <section class="chat-pane">${paneHtml}</section>

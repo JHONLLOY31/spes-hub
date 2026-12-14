@@ -1010,6 +1010,12 @@ SPES.App = {
       return;
     }
     else if (a === 'chatback') { this.cancelVoiceRec(); s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; s.chatTray = null; s.chatDraft = ''; this.pendingChatImg = null; }
+    else if (a === 'chat_filter') {
+      s.chatFilter = d.f || 'all';
+      this.anim = false;
+      this.render();
+      return;
+    }
     else if (a === 'chat_tray') {
       const inp = document.getElementById('chatInput');
       if (inp) s.chatDraft = inp.value;
@@ -2083,7 +2089,7 @@ SPES.App = {
       const en = this.draft ? { ...(saved || { status: 'draft' }), text: this.draft.text, event: this.draft.event } : saved; this.draft = null;
       return V.journal(days, n, en, SPES.EventModel.on(d.date), this.jpics, s.m);
     }
-    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg, { tray: s.chatTray || null, gifQ: s.chatGifQ || '', rec: this._voiceRec || null, draft: s.chatDraft || '' });
+    if (tab === 'messages' && SPES.ChatView) return SPES.ChatView.render(u, s.chatPeer, s.chatQ || '', s.chatEditId, s.chatMenuId, this.pendingChatImg, { tray: s.chatTray || null, gifQ: s.chatGifQ || '', rec: this._voiceRec || null, draft: s.chatDraft || '', filter: s.chatFilter || 'all' });
     if (tab === 'journals') return V.journalsBrowser(SPES.BatchModel.all(), M.all(), SPES.JournalModel.all(), s.jrn || {}, u.role === 'admin');
     if (tab === 'personal' && SPES.PisView) return u.role === 'head' ? SPES.PisView.adminIndex(SPES.BatchModel.all(), M.all(), s.pisBatch, s.pisUser, s.pisQ || '') : '<h1>Not authorized</h1>';
     if (tab === 'accounts') return u.role === 'head' ? V.accountsList(M.all(), s.acctQ || '') : '<h1>Not authorized</h1>';

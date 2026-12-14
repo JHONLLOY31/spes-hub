@@ -527,11 +527,15 @@ SPES.Call = {
     if (mb) {
       mb.classList.toggle('off', this.muted);
       mb.setAttribute('title', this.muted ? 'Unmute mic' : 'Mute mic');
+      const ml = mb.parentElement && mb.parentElement.querySelector('.call-ctrl-lbl');
+      if (ml) ml.textContent = this.muted ? 'Unmute' : 'Mute';
     }
     const cb = this._root.querySelector('[data-call-act="cam"]');
     if (cb) {
       cb.classList.toggle('off', this.camOff);
       cb.setAttribute('title', this.camOff ? 'Turn camera on' : 'Turn camera off');
+      const cl = cb.parentElement && cb.parentElement.querySelector('.call-ctrl-lbl');
+      if (cl) cl.textContent = this.camOff ? 'Cam Off' : 'Camera';
     }
     const lv = this._root.querySelector('#callLocalVid');
     if (lv) lv.classList.toggle('cam-hidden', this.camOff);
@@ -598,10 +602,22 @@ SPES.Call = {
       </div>`}
 
       <div class="call-dock">
-        <button type="button" class="call-ctrl ${this.muted ? 'off' : ''}" data-call-act="mute" title="${this.muted ? 'Unmute mic' : 'Mute mic'}">${svgMic}</button>
-        ${isVideo ? `<button type="button" class="call-ctrl ${this.camOff ? 'off' : ''}" data-call-act="cam" title="${this.camOff ? 'Turn camera on' : 'Turn camera off'}">${svgCam}</button>
-        <button type="button" class="call-ctrl" data-call-act="flip" title="Flip front/back camera">${svgFlip}</button>` : ''}
-        <button type="button" class="call-ctrl end" data-call-act="end" title="End call">${svgPhone}</button>
+        <div class="call-ctrl-item">
+          <button type="button" class="call-ctrl ${this.muted ? 'off' : ''}" data-call-act="mute" title="${this.muted ? 'Unmute mic' : 'Mute mic'}">${svgMic}</button>
+          <span class="call-ctrl-lbl">${this.muted ? 'Unmute' : 'Mute'}</span>
+        </div>
+        ${isVideo ? `<div class="call-ctrl-item">
+          <button type="button" class="call-ctrl ${this.camOff ? 'off' : ''}" data-call-act="cam" title="${this.camOff ? 'Turn camera on' : 'Turn camera off'}">${svgCam}</button>
+          <span class="call-ctrl-lbl">${this.camOff ? 'Cam Off' : 'Camera'}</span>
+        </div>
+        <div class="call-ctrl-item">
+          <button type="button" class="call-ctrl" data-call-act="flip" title="Flip front/back camera">${svgFlip}</button>
+          <span class="call-ctrl-lbl">Flip</span>
+        </div>` : ''}
+        <div class="call-ctrl-item">
+          <button type="button" class="call-ctrl end" data-call-act="end" title="End call">${svgPhone}</button>
+          <span class="call-ctrl-lbl">End</span>
+        </div>
       </div>
     </div>`;
 
