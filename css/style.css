@@ -3030,12 +3030,9 @@ html[data-theme="dark"] .ai-panel.holo-hud{
   border-bottom-color:rgba(56,189,248,.16);
 }
 .chat-msgs{
-  scroll-behavior:smooth;
   overscroll-behavior:contain;
   padding:1rem 1.05rem;
 }
-.bub-row{animation:chatBubIn .22s cubic-bezier(.22,1,.36,1) both}
-@keyframes chatBubIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 .bub-row.mine .bubble{
   background:linear-gradient(135deg,#ffd84d,var(--y));
   color:#111;
@@ -3095,7 +3092,7 @@ html[data-theme="dark"] .ai-panel.holo-hud{
   box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 18px rgba(56,189,248,.15)!important;
 }
 .rx-bar{
-  display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem;
+  display:flex;flex-wrap:nowrap;justify-content:center;gap:.2rem;
 }
 .rx-btn{
   width:34px;height:34px;border-radius:50%;border:0;background:transparent;

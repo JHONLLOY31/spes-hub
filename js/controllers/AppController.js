@@ -281,9 +281,7 @@ SPES.App = {
             this.render();
             const ni = document.getElementById('chatInput');
             if (ni && draft) ni.value = draft;
-            if (ni && focused) ni.focus();
-            const box = document.getElementById('chatMsgs');
-            if (box) box.scrollTop = box.scrollHeight;
+            if (ni && focused) ni.focus({ preventScroll: true });
           }
         }
       } finally { this._chatPollBusy = false; }
@@ -1349,16 +1347,14 @@ SPES.App = {
         const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, readAt: null, ts: new Date().toISOString() };
         SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
         this.anim = false;
-        this._chatScrollBottom = true;
         this.render();
-        const inp = document.getElementById('chatInput'); if (inp) inp.focus();
+        const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
         const r = await M.API.post('/api/messages', { to, body, image });
         if (r.ok && r.data && r.data.message) {
           SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
           this.anim = false;
-          this._chatScrollBottom = true;
           this.render();
-          const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus();
+          const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus({ preventScroll: true });
         } else {
           SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
           this.flash(r.error || 'Could not send message.');
@@ -1618,17 +1614,12 @@ SPES.App = {
     document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
 
-    // Keep Messenger auto-scrolled smoothly on new messages, or preserve exact scroll position when reacting/reading older messages
+    // Preserve exact Messenger scroll position (no forced auto-scroll); only snap to bottom when first opening a chat
     const chatBox = document.getElementById('chatMsgs');
     if (chatBox) {
-      const pinBottom = !!this._chatScrollBottom || (typeof prevChatAtBottom !== 'undefined' && prevChatAtBottom);
-      this._chatScrollBottom = false;
-      if (pinBottom) {
+      if (this._chatScrollBottom) {
+        this._chatScrollBottom = false;
         chatBox.scrollTop = chatBox.scrollHeight;
-        requestAnimationFrame(() => {
-          const b = document.getElementById('chatMsgs');
-          if (b) b.scrollTop = b.scrollHeight;
-        });
       } else if (typeof prevChatTop === 'number') {
         chatBox.scrollTop = prevChatTop;
       }

@@ -3,7 +3,7 @@
 window.SPES = window.SPES || {};
 
 SPES.ChatView = {
-  EMOJIS: ['❤️', '😂', '👍', '🔥', '😮', '😍', '👏', '🙏', '😢', '😠'],
+  EMOJIS: ['❤️', '😂', '😮', '😢', '😠', '👍'],
   e(s) { return SPES.View.esc(s || ''); },
   all() { return SPES.DB.get('messages', []); },
   peersOf(u) {
