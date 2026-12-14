@@ -3004,3 +3004,131 @@ html[data-theme="dark"] .ai-panel.holo-hud{
   box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px 2px rgba(255,255,255,.55);
 }
 .g-res-ic .gi-svg{width:38px;height:38px}
+
+
+/* ==== AI-Responsive Glassmorphic Messenger UI & Enhanced Emoji Reactions ==== */
+.chat-wrap{
+  background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(255,255,255,.55))!important;
+  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid rgba(15,23,42,.1)!important;
+  box-shadow:0 16px 40px rgba(15,23,42,.08)!important;
+  border-radius:20px!important;
+}
+[data-theme=dark] .chat-wrap{
+  background:linear-gradient(155deg,rgba(15,23,42,.72),rgba(10,14,26,.84))!important;
+  border:1px solid rgba(56,189,248,.22)!important;
+  box-shadow:0 18px 46px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+.chat-head{
+  background:rgba(255,255,255,.45);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+[data-theme=dark] .chat-head{
+  background:rgba(15,23,42,.55);
+  border-bottom-color:rgba(56,189,248,.16);
+}
+.chat-msgs{
+  scroll-behavior:smooth;
+  overscroll-behavior:contain;
+  padding:1rem 1.05rem;
+}
+.bub-row{animation:chatBubIn .22s cubic-bezier(.22,1,.36,1) both}
+@keyframes chatBubIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.bub-row.mine .bubble{
+  background:linear-gradient(135deg,#ffd84d,var(--y));
+  color:#111;
+  border:1px solid rgba(255,255,255,.4);
+  box-shadow:0 6px 18px rgba(255,196,0,.28);
+}
+.bub-row.theirs .bubble{
+  background:rgba(255,255,255,.82);
+  border:1px solid rgba(15,23,42,.08);
+  box-shadow:0 4px 14px rgba(15,23,42,.06);
+}
+[data-theme=dark] .bub-row.theirs .bubble{
+  background:rgba(30,41,59,.72);
+  border:1px solid rgba(56,189,248,.2);
+  box-shadow:0 4px 16px rgba(0,0,0,.28);
+}
+.chat-bar{
+  background:rgba(255,255,255,.55);
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+  align-items:center;
+  padding:.65rem .8rem;
+}
+[data-theme=dark] .chat-bar{
+  background:rgba(15,23,42,.68);
+  border-top-color:rgba(56,189,248,.18);
+}
+.chat-bar input{
+  background:rgba(255,255,255,.88);
+  border:1.5px solid rgba(15,23,42,.12);
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+[data-theme=dark] .chat-bar input{
+  background:rgba(15,23,42,.75);
+  border-color:rgba(56,189,248,.28);
+  color:#f8fafc;
+}
+.chat-bar input:focus{
+  border-color:var(--y);
+  box-shadow:0 0 0 3px rgba(255,196,0,.22);
+}
+
+/* Enhanced Frosted Glass Emoji Reaction Bar & Interactive Pills */
+.msg-rx-pill{
+  background:rgba(255,255,255,.92)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(180%)!important;
+  backdrop-filter:blur(18px) saturate(180%)!important;
+  border:1px solid rgba(15,23,42,.12)!important;
+  box-shadow:0 14px 36px rgba(15,23,42,.18)!important;
+  border-radius:18px!important;
+  padding:.4rem .5rem!important;
+  max-width:min(330px,84vw);
+}
+[data-theme=dark] .msg-rx-pill{
+  background:rgba(15,23,42,.92)!important;
+  border:1px solid rgba(56,189,248,.32)!important;
+  box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 18px rgba(56,189,248,.15)!important;
+}
+.rx-bar{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem;
+}
+.rx-btn{
+  width:34px;height:34px;border-radius:50%;border:0;background:transparent;
+  font-size:1.25rem;line-height:1;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1),background .15s ease;
+  animation:rxPop .22s cubic-bezier(.34,1.56,.64,1) both;
+  animation-delay:calc(var(--ri, 0) * 18ms);
+}
+@keyframes rxPop{from{opacity:0;transform:scale(.5) translateY(6px)}to{opacity:1;transform:none}}
+.rx-btn:hover{transform:scale(1.38) translateY(-5px);background:rgba(255,196,0,.18)}
+.rx-btn.on{background:rgba(255,196,0,.32);box-shadow:0 0 0 2px var(--y)}
+.rx-list{display:flex;flex-wrap:wrap;gap:.28rem;margin:.22rem .25rem 0}
+.rx-pill{
+  display:inline-flex;align-items:center;gap:.22rem;
+  padding:.14rem .48rem;border-radius:999px;font-size:.82rem;line-height:1.2;
+  background:rgba(255,255,255,.85);border:1px solid rgba(15,23,42,.12);
+  color:inherit;cursor:pointer;
+  box-shadow:0 3px 10px rgba(15,23,42,.08);
+  transition:transform .16s cubic-bezier(.34,1.56,.64,1),border-color .16s,background .16s;
+}
+[data-theme=dark] .rx-pill{
+  background:rgba(30,41,59,.85);border-color:rgba(148,163,184,.25);color:#f8fafc;
+}
+.rx-pill:hover{transform:scale(1.12)}
+.rx-pill.mine{
+  background:rgba(255,196,0,.22);border-color:var(--y);font-weight:700;
+}
+.rx-pill b{font-size:.74rem}
+
+@media(max-width:768px){
+  .chat-wrap{height:calc(100dvh - 185px)!important;min-height:420px;border-radius:16px!important}
+  .chat-msgs{padding:.75rem .7rem}
+  .bub-row{max-width:86%}
+  .rx-btn{width:32px;height:32px;font-size:1.18rem}
+}

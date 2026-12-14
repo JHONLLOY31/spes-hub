@@ -3,7 +3,7 @@
 window.SPES = window.SPES || {};
 
 SPES.ChatView = {
-  EMOJIS: ['❤️', '😂', '😮', '😢', '😠', '👍'],
+  EMOJIS: ['❤️', '😂', '👍', '🔥', '😮', '😍', '👏', '🙏', '😢', '😠'],
   e(s) { return SPES.View.esc(s || ''); },
   all() { return SPES.DB.get('messages', []); },
   peersOf(u) {
@@ -118,9 +118,10 @@ SPES.ChatView = {
         <div class="chat-msgs" id="chatMsgs">
           ${th.map(m => {
             const mine = m.from === u.id;
+            const myRx = (m.reactions || {})[u.id] || '';
             const reacts = Object.values(m.reactions || {});
             const reactCounts = reacts.reduce((acc, em) => { acc[em] = (acc[em] || 0) + 1; return acc; }, {});
-            const reactBadges = Object.entries(reactCounts).map(([em, cnt]) => `<span class="rx-pill">${em}${cnt > 1 ? ' ' + cnt : ''}</span>`).join('');
+            const reactBadges = Object.entries(reactCounts).map(([em, cnt]) => `<button type="button" class="rx-pill ${myRx === em ? 'mine' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="Toggle ${em} reaction"><span>${em}</span>${cnt > 1 ? `<b>${cnt}</b>` : ''}</button>`).join('');
             const isEditing = editingId === m.id;
             const isMenu = String(menuMid) === String(m.id);
             const hasText = !!(m.body && m.body.trim());

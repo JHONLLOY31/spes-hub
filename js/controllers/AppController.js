@@ -945,6 +945,7 @@ SPES.App = {
     }
     else if (a === 'chatpeer') {
       s.chatPeer = d.id; s.chatEditId = null; s.chatMenuId = null; this.pendingChatImg = null;
+      this._chatScrollBottom = true;
       const now = new Date().toISOString();
       const hadUnread = SPES.ChatView.unreadFrom(u, d.id) > 0;
       if (hadUnread) {
@@ -952,8 +953,6 @@ SPES.App = {
         SPES.API.post('/api/messages/read', { from: d.id });
       }
       this.render();
-      const box = document.getElementById('chatMsgs');
-      if (box) box.scrollTop = box.scrollHeight;
       return;
     }
     else if (a === 'chatback') { s.chatPeer = null; s.chatEditId = null; s.chatMenuId = null; s.chatEmojiOpen = false; this.pendingChatImg = null; }
@@ -1350,16 +1349,20 @@ SPES.App = {
         const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, readAt: null, ts: new Date().toISOString() };
         SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
         this.anim = false;
+        this._chatScrollBottom = true;
         this.render();
-        const box = document.getElementById('chatMsgs'); if (box) box.scrollTop = box.scrollHeight;
         const inp = document.getElementById('chatInput'); if (inp) inp.focus();
         const r = await M.API.post('/api/messages', { to, body, image });
         if (r.ok && r.data && r.data.message) {
           SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
-          this.anim = false; this.render();
+          this.anim = false;
+          this._chatScrollBottom = true;
+          this.render();
+          const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus();
         } else {
           SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
           this.flash(r.error || 'Could not send message.');
+          this.anim = false;
           this.render();
         }
         return;
@@ -1535,6 +1538,12 @@ SPES.App = {
   render(forceFull = false) {
     const u = this.user(), V = SPES.View, s = this.s;
     this.applyPrefs(u);
+    let prevChatTop = null, prevChatAtBottom = true;
+    const prevChatBox = document.getElementById('chatMsgs');
+    if (prevChatBox) {
+      prevChatTop = prevChatBox.scrollTop;
+      prevChatAtBottom = (prevChatBox.scrollHeight - prevChatBox.scrollTop - prevChatBox.clientHeight) < 80;
+    }
     if (!u) {
       if (s.mode === 'pis_form' && SPES.PisView) {
         V.mount(SPES.PisView.form((this.pendingReg && this.pendingReg.payload) || {}, s.m));
@@ -1608,6 +1617,22 @@ SPES.App = {
     if (SPES.Assistant) SPES.Assistant.mountWidget(u && (u.role !== 'beneficiary' || u.pis) ? u : null);
     document.querySelectorAll('#app img:not([loading])').forEach(img => { img.loading = 'lazy'; img.decoding = 'async'; });
     if (SPES.QrView) SPES.QrView.hydrateProfileQr();
+
+    // Keep Messenger auto-scrolled smoothly on new messages, or preserve exact scroll position when reacting/reading older messages
+    const chatBox = document.getElementById('chatMsgs');
+    if (chatBox) {
+      const pinBottom = !!this._chatScrollBottom || (typeof prevChatAtBottom !== 'undefined' && prevChatAtBottom);
+      this._chatScrollBottom = false;
+      if (pinBottom) {
+        chatBox.scrollTop = chatBox.scrollHeight;
+        requestAnimationFrame(() => {
+          const b = document.getElementById('chatMsgs');
+          if (b) b.scrollTop = b.scrollHeight;
+        });
+      } else if (typeof prevChatTop === 'number') {
+        chatBox.scrollTop = prevChatTop;
+      }
+    }
   },
 
   animateDash() {
