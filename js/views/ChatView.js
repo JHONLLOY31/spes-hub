@@ -73,6 +73,22 @@ SPES.ChatView = {
     if (!iso) return '';
     return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
   },
+  callTimeLabel(iso, durationSecs = 0) {
+    if (!iso) return '';
+    const endDt = new Date(iso);
+    if (Number.isNaN(endDt.getTime())) return '';
+    const tFmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true });
+    const dFmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' });
+    const endStr = tFmt.format(endDt);
+    const dateStr = dFmt.format(endDt);
+    const dur = Math.max(0, parseInt(durationSecs, 10) || 0);
+    if (dur > 0) {
+      const startDt = new Date(endDt.getTime() - dur * 1000);
+      const startStr = tFmt.format(startDt);
+      return startStr === endStr ? `${endStr} · ${dateStr}` : `${startStr} – ${endStr} · ${dateStr}`;
+    }
+    return `Called at ${endStr} · ${dateStr}`;
+  },
 
   formatCallDuration(secs) {
     const n = Math.max(0, parseInt(secs, 10) || 0);
@@ -358,6 +374,7 @@ SPES.ChatView = {
               } else if (sp.status === 'busy') {
                 sub = 'Busy on another call';
               }
+              const callWhen = this.callTimeLabel(m.ts, sp.status === 'ended' ? sp.duration : 0);
               bubbleCls = `bubble call-hist-bub ${isMissed ? 'is-missed' : 'is-ended'}`;
               bubbleInner = `<div class="call-hist-card">
                 <div class="call-hist-top">
@@ -365,6 +382,7 @@ SPES.ChatView = {
                   <div class="call-hist-meta">
                     <b>${this.e(title)}</b>
                     <small>${this.e(sub)}</small>
+                    ${callWhen ? `<span class="call-hist-time">${this.e(callWhen)}</span>` : ''}
                   </div>
                 </div>
                 ${canCallBack ? `<button type="button" class="call-hist-btn" data-act="${isVid ? 'call_video' : 'call_audio'}" data-id="${active.id}">${mine ? 'Call again' : 'Call back'}</button>` : ''}

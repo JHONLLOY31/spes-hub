@@ -4009,7 +4009,8 @@ html[data-theme="dark"] .bubble.call-hist-bub{
 .call-hist-ic.missed{background:linear-gradient(135deg,#f87171,#dc2626)}
 .call-hist-meta{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .call-hist-meta b{font-size:.86rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.call-hist-meta small{font-size:.74rem;opacity:.75;font-weight:600;margin-top:2px}
+.call-hist-meta small{font-size:.74rem;opacity:.82;font-weight:700;margin-top:2px}
+.call-hist-time{font-size:.69rem;opacity:.68;font-weight:600;margin-top:2px;white-space:nowrap}
 .bubble.call-hist-bub.is-missed .call-hist-meta b{color:#dc2626}
 html[data-theme="dark"] .bubble.call-hist-bub.is-missed .call-hist-meta b{color:#fca5a5}
 .call-hist-btn{
