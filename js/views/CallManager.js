@@ -59,9 +59,11 @@ SPES.Call = {
     window.addEventListener('beforeunload', () => {
       if (this.state !== 'idle' && this.callId && this.peer) {
         try {
+          const duration = this.startedAt ? Math.max(1, Math.round((Date.now() - this.startedAt) / 1000)) : 0;
+          const status = this.startedAt ? 'ended' : 'missed';
           navigator.sendBeacon('/api/calls/signal', new Blob([JSON.stringify({
             to: this.peer.id, callId: this.callId, callerId: this.callerId,
-            mode: this.mode, kind: 'end', payload: {}
+            mode: this.mode, kind: 'end', payload: { status, duration }
           })], { type: 'application/json' }));
         } catch {}
       }
@@ -263,7 +265,8 @@ SPES.Call = {
       // Ignore if already in a different call -> reply busy
       if (this.state !== 'idle') {
         if (sig.callId !== this.callId) {
-          this._send(sig.from, 'busy', {}, sig.callId, sig.mode, sig.callerId);
+          this._send(sig.from, 'busy', { status: 'busy', duration: 0 }, sig.callId, sig.mode, sig.callerId)
+            .then(r => { if (r && r.ok && r.data && r.data.callMessage) this._pushCallMessage(r.data.callMessage); });
         }
         return;
       }
@@ -362,7 +365,10 @@ SPES.Call = {
     const to = this.peer && this.peer.id;
     const cid = this.callId, m = this.mode, cr = this.callerId;
     this._cleanup();
-    if (to && cid) this._send(to, 'decline', {}, cid, m, cr);
+    if (to && cid) {
+      const r = await this._send(to, 'decline', { status: 'declined', duration: 0 }, cid, m, cr);
+      if (r && r.ok && r.data && r.data.callMessage) this._pushCallMessage(r.data.callMessage);
+    }
   },
 
   async _flushIce() {
@@ -436,13 +442,50 @@ SPES.Call = {
     }
   },
 
+  _pushCallMessage(msg) {
+    if (!msg || !msg.id || !SPES.DB) return;
+    const list = SPES.DB.get('messages', []);
+    if (!list.some(x => x.id === msg.id)) {
+      list.push(msg);
+      SPES.DB.set('messages', list);
+      if (SPES.App && SPES.App.page === 'messages' && SPES.App.render) {
+        SPES.App.render();
+        const box = document.getElementById('chatMsgs');
+        if (box) box.scrollTop = box.scrollHeight;
+      }
+    }
+  },
+
+  _syncCallHistoryFromServer() {
+    if (!SPES.API || !SPES.DB) return;
+    SPES.API.get('/api/messages').then(r => {
+      if (r && r.ok && r.data && Array.isArray(r.data.messages)) {
+        SPES.DB.set('messages', r.data.messages);
+        if (SPES.App && SPES.App.page === 'messages' && SPES.App.render) {
+          SPES.App.render();
+          const box = document.getElementById('chatMsgs');
+          if (box) box.scrollTop = box.scrollHeight;
+        }
+      }
+    }).catch(() => {});
+  },
+
   hangup(notifyPeer = true, notice = '') {
     const to = this.peer && this.peer.id;
     const cid = this.callId, m = this.mode, cr = this.callerId;
     const wasActive = this.state !== 'idle';
+    const duration = this.startedAt ? Math.max(1, Math.round((Date.now() - this.startedAt) / 1000)) : 0;
+    const status = this.startedAt ? 'ended' : 'missed';
     this._cleanup();
     if (wasActive && SPES.Sound && SPES.Sound.on) SPES.Sound.play('callEnd');
-    if (notifyPeer && to && cid) this._send(to, 'end', {}, cid, m, cr);
+    if (notifyPeer && to && cid) {
+      this._send(to, 'end', { status, duration }, cid, m, cr).then(r => {
+        if (r && r.ok && r.data && r.data.callMessage) this._pushCallMessage(r.data.callMessage);
+        else this._syncCallHistoryFromServer();
+      });
+    } else if (wasActive && cid) {
+      this._syncCallHistoryFromServer();
+    }
     if (notice && SPES.App && SPES.App.flash) {
       SPES.App.flash(notice, notice === 'Call ended' || notice === 'Call ended.');
     }

@@ -1680,6 +1680,18 @@ route('POST', '/api/calls/signal', ['beneficiary', 'admin'], async ({ user, body
   const callerId = kind === 'offer' ? user.id : (CALL_UUID_RE.test(str(body.callerId, 60)) ? str(body.callerId, 60) : to);
   const calleeId = callerId === user.id ? to : user.id;
 
+  // Check if a terminal call signal already exists for this callId (deduplicate call history log)
+  const isTerminal = kind === 'end' || kind === 'decline' || kind === 'busy';
+  let alreadyEnded = false;
+  if (isTerminal) {
+    const { data: priorEnd } = await sb.from('call_signals')
+      .select('id')
+      .eq('call_id', callId)
+      .in('kind', ['end', 'decline', 'busy'])
+      .limit(1);
+    alreadyEnded = !!(priorEnd && priorEnd.length);
+  }
+
   const { data, error } = await sb.from('call_signals').insert({
     call_id: callId,
     caller_id: callerId,
@@ -1692,13 +1704,32 @@ route('POST', '/api/calls/signal', ['beneficiary', 'admin'], async ({ user, body
   }).select('id').single();
   if (error) fail(500, 'Could not send call signal: ' + error.message);
 
+  // Record a Messenger-style call history message once per call when it ends / is missed / declined / busy
+  let callMessage = null;
+  if (isTerminal && !alreadyEnded) {
+    const rawDur = parseInt(payload.duration, 10);
+    const duration = Number.isFinite(rawDur) && rawDur > 0 ? Math.min(rawDur, 86400) : 0;
+    let status = 'ended';
+    if (kind === 'decline') status = 'declined';
+    else if (kind === 'busy') status = 'busy';
+    else if (payload.status === 'missed' || duration === 0) status = 'missed';
+
+    const token = `[call:${mode}:${status}:${duration}]`;
+    const { data: msgRow } = await sb.from('messages').insert({
+      sender_id: callerId,
+      receiver_id: calleeId,
+      body: token
+    }).select().single();
+    if (msgRow) callMessage = mapMessage(msgRow);
+  }
+
   // Opportunistic auto-cleanup of signals older than 5 minutes so the table stays tiny
-  if (kind === 'offer' || kind === 'end' || kind === 'decline') {
+  if (kind === 'offer' || isTerminal) {
     const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     sb.from('call_signals').delete().lt('created_at', cutoff).then(() => {}).catch(() => {});
   }
 
-  return [201, { id: data.id, callId }];
+  return [201, { id: data.id, callId, callMessage }];
 });
 
 route('GET', '/api/calls/poll', ['beneficiary', 'admin'], async ({ user, url }) => {

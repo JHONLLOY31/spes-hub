@@ -3975,3 +3975,57 @@ html[data-theme="dark"] .seen-wait{color:#fbbf24}
     contain:layout style;
   }
 }
+
+/* ==== Messenger-Style In-Chat Call History Card ==== */
+.bubble.call-hist-bub{
+  padding:.72rem .85rem!important;
+  border-radius:18px!important;
+  min-width:215px;
+  max-width:270px!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.84),rgba(241,245,249,.72))!important;
+  color:#0f172a!important;
+  border:1px solid rgba(15,23,42,.1)!important;
+  box-shadow:0 8px 22px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.85)!important;
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+html[data-theme="dark"] .bubble.call-hist-bub{
+  background:linear-gradient(145deg,rgba(30,41,66,.86),rgba(15,23,42,.92))!important;
+  color:#f8fafc!important;
+  border-color:rgba(255,255,255,.14)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+.bubble.call-hist-bub.is-missed{
+  border-color:rgba(239,68,68,.32)!important;
+}
+.call-hist-card{display:flex;flex-direction:column;gap:.55rem}
+.call-hist-top{display:flex;align-items:center;gap:.65rem}
+.call-hist-ic{
+  width:38px;height:38px;border-radius:999px;flex:none;
+  display:grid;place-items:center;color:#fff;
+  box-shadow:0 6px 14px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.call-hist-ic.ok{background:linear-gradient(135deg,#22c55e,#16a34a)}
+.call-hist-ic.missed{background:linear-gradient(135deg,#f87171,#dc2626)}
+.call-hist-meta{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.call-hist-meta b{font-size:.86rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.call-hist-meta small{font-size:.74rem;opacity:.75;font-weight:600;margin-top:2px}
+.bubble.call-hist-bub.is-missed .call-hist-meta b{color:#dc2626}
+html[data-theme="dark"] .bubble.call-hist-bub.is-missed .call-hist-meta b{color:#fca5a5}
+.call-hist-btn{
+  width:100%;border-radius:11px;padding:.44rem .7rem;
+  font:700 .78rem/1 'Plus Jakarta Sans',system-ui,sans-serif;
+  border:1px solid rgba(15,23,42,.12);
+  background:rgba(15,23,42,.06);
+  color:inherit;cursor:pointer;
+  transition:background .15s,transform .14s,border-color .15s;
+}
+.call-hist-btn:hover{background:rgba(250,204,21,.28);border-color:rgba(234,179,8,.55);transform:translateY(-1px)}
+html[data-theme="dark"] .call-hist-btn{
+  background:rgba(255,255,255,.1);
+  border-color:rgba(255,255,255,.14);
+}
+html[data-theme="dark"] .call-hist-btn:hover{
+  background:rgba(250,204,21,.22);
+  border-color:rgba(250,204,21,.45);
+}

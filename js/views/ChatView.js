@@ -74,9 +74,28 @@ SPES.ChatView = {
     return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
   },
 
+  formatCallDuration(secs) {
+    const n = Math.max(0, parseInt(secs, 10) || 0);
+    if (n < 60) return `${n} ${n === 1 ? 'sec' : 'secs'}`;
+    const h = Math.floor(n / 3600);
+    const m = Math.floor((n % 3600) / 60);
+    const s = n % 60;
+    if (h > 0) return `${h} ${h === 1 ? 'hr' : 'hrs'}${m ? ` ${m} ${m === 1 ? 'min' : 'mins'}` : ''}`;
+    return `${m} ${m === 1 ? 'min' : 'mins'}${s ? ` ${s} ${s === 1 ? 'sec' : 'secs'}` : ''}`;
+  },
+
   parseSpecial(body) {
     const b = (body || '').trim();
     if (b === '[like]') return { kind: 'like' };
+    const cm = /^\[call:(video|audio):(ended|missed|declined|busy):(\d+)\]$/i.exec(b);
+    if (cm) {
+      return {
+        kind: 'call',
+        mode: cm[1].toLowerCase(),
+        status: cm[2].toLowerCase(),
+        duration: parseInt(cm[3], 10) || 0
+      };
+    }
     const sm = /^\[sticker:([a-z0-9_-]+)\]$/i.exec(b);
     if (sm) {
       const st = this.STICKERS.find(x => x.id === sm[1]);
@@ -97,6 +116,15 @@ SPES.ChatView = {
     const sp = this.parseSpecial(m.body);
     if (sp) {
       if (sp.kind === 'like') return '👍 Liked';
+      if (sp.kind === 'call') {
+        const icon = sp.mode === 'video' ? '📹' : '📞';
+        const label = sp.mode === 'video' ? 'Video call' : 'Audio call';
+        if (sp.status === 'ended' && sp.duration > 0) return `${icon} ${label} · ${this.formatCallDuration(sp.duration)}`;
+        if (sp.status === 'missed') return `${icon} Missed ${sp.mode === 'video' ? 'video' : 'audio'} call`;
+        if (sp.status === 'declined') return `${icon} ${label} · Declined`;
+        if (sp.status === 'busy') return `${icon} ${label} · Busy`;
+        return `${icon} ${label}`;
+      }
       if (sp.kind === 'sticker') return `${sp.item.emoji} Sent a sticker`;
       if (sp.kind === 'gif') return `🎞️ Sent a GIF`;
     }
@@ -314,6 +342,33 @@ SPES.ChatView = {
             let bubbleCls = 'bubble';
             if (m.unsent) {
               bubbleInner = '<em>Message unsent</em>';
+            } else if (sp && sp.kind === 'call') {
+              const isVid = sp.mode === 'video';
+              const isMissed = sp.status === 'missed' || sp.status === 'declined' || sp.status === 'busy';
+              const canCallBack = !(u.role === 'beneficiary' && active.role === 'admin');
+              let title = isVid ? 'Video call' : 'Audio call';
+              let sub = '';
+              if (sp.status === 'ended') {
+                sub = sp.duration > 0 ? this.formatCallDuration(sp.duration) : 'Ended';
+              } else if (sp.status === 'missed') {
+                title = mine ? (isVid ? 'Video call' : 'Audio call') : (isVid ? 'Missed video call' : 'Missed audio call');
+                sub = mine ? 'No answer' : (canCallBack ? 'Tap to call back' : 'Missed');
+              } else if (sp.status === 'declined') {
+                sub = 'Declined';
+              } else if (sp.status === 'busy') {
+                sub = 'Busy on another call';
+              }
+              bubbleCls = `bubble call-hist-bub ${isMissed ? 'is-missed' : 'is-ended'}`;
+              bubbleInner = `<div class="call-hist-card">
+                <div class="call-hist-top">
+                  <span class="call-hist-ic ${isMissed ? 'missed' : 'ok'}">${isVid ? videoCallSvg : phoneCallSvg}</span>
+                  <div class="call-hist-meta">
+                    <b>${this.e(title)}</b>
+                    <small>${this.e(sub)}</small>
+                  </div>
+                </div>
+                ${canCallBack ? `<button type="button" class="call-hist-btn" data-act="${isVid ? 'call_video' : 'call_audio'}" data-id="${active.id}">${mine ? 'Call again' : 'Call back'}</button>` : ''}
+              </div>`;
             } else if (sp && sp.kind === 'like') {
               bubbleCls = 'bubble sp-like';
               bubbleInner = '<span class="big-like" aria-label="Thumbs up">👍</span>';
