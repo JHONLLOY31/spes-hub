@@ -8,106 +8,106 @@ SPES.Office3D = {
   ROOMS: [
     {
       id: 0, week: 1, days: 'Days 1–5', mode: 'hunt', modeLabel: 'Scavenger Hunt 3D',
-      title: 'PESO Front Desk Essentials',
-      accent: 0xf97316, wallColor: 0xfafaf8, floorColor: 0xfde2b8,
-      brief: 'Find 5 essential SPES front desk items hidden around the 3D PESO office to start Week 1 strong.',
+      title: 'Oak Study & Library Office',
+      accent: 0xd97706, wallColor: 0xf6f3ee, floorColor: 0xcfb08a,
+      brief: 'Find 5 essential SPES front desk items hidden around the Week 1 Oak Conference & Library office.',
       items: [
-        { id: 'spes_id', name: 'SPES ID & QR Pass', shape: 'card', color: 0xfacc15, pos: [-0.55, 0.89, 1.35], tip: 'Always wear your official SPES ID & Back QR Pass for fast Admin attendance scanning.' },
-        { id: 'dtr_book', name: 'DTR Logbook', shape: 'book', color: 0x2563eb, pos: [0.65, 0.90, 0.95], tip: 'Verify your AM/PM Time-In and Time-Out entries daily in Philippine Time (Asia/Manila).' },
-        { id: 'stamp', name: 'Official Rubber Stamp', shape: 'stamp', color: 0xdc2626, pos: [-2.45, 0.91, -1.65], tip: 'Official PESO stamps validate received documents and must be kept neatly on the desk.' },
-        { id: 'memo_env', name: 'Memo Envelope', shape: 'folder', color: 0xf59e0b, pos: [1.35, 0.89, -2.35], tip: 'Check Capitol memos pinned or placed near the notice area for Holidays and WFH advisories.' },
-        { id: 'stapler', name: 'Office Stapler', shape: 'box', color: 0x0f172a, pos: [0.15, 0.89, -2.25], tip: 'Keep multi-page beneficiary forms neatly stapled so pages never get separated.' }
+        { id: 'spes_id', name: 'SPES ID & QR Pass', shape: 'card', color: 0xfacc15, pos: [-0.25, 0.85, 0.95], tip: 'Always wear your official SPES ID & Back QR Pass for fast Admin attendance scanning.' },
+        { id: 'dtr_book', name: 'DTR Logbook', shape: 'book', color: 0x2563eb, pos: [0.35, 0.86, -0.45], tip: 'Verify your AM/PM Time-In and Time-Out entries daily in Philippine Time (Asia/Manila).' },
+        { id: 'stamp', name: 'Official Rubber Stamp', shape: 'stamp', color: 0xdc2626, pos: [-0.35, 0.87, -1.25], tip: 'Official PESO stamps validate received documents and must be kept neatly on the desk.' },
+        { id: 'memo_env', name: 'Memo Envelope', shape: 'folder', color: 0xf59e0b, pos: [1.55, 1.38, -2.55], tip: 'Check Capitol memos placed near the office shelving for Holidays and WFH advisories.' },
+        { id: 'stapler', name: 'Office Stapler', shape: 'box', color: 0x0f172a, pos: [0.45, 0.86, 1.35], tip: 'Keep multi-page beneficiary forms neatly stapled so pages never get separated.' }
       ]
     },
     {
       id: 1, week: 1, days: 'Days 1–5', mode: 'hazard', modeLabel: 'Office Hazards 3D',
-      title: 'Office Safety & Privacy Check',
-      accent: 0xef4444, wallColor: 0xfafaf8, floorColor: 0xfde2b8,
-      brief: 'Spot and fix 5 workplace safety and RA 10173 data privacy mistakes inside the 3D office.',
+      title: 'Library Safety & Privacy Check',
+      accent: 0xef4444, wallColor: 0xf6f3ee, floorColor: 0xcfb08a,
+      brief: 'Spot and fix 5 workplace safety and RA 10173 data privacy mistakes in the Week 1 Oak Library office.',
       items: [
-        { id: 'pis_laptop', name: 'Unlocked PIS Monitor', shape: 'screen', color: 0xef4444, pos: [0.0, 1.24, 1.18], tip: 'RA 10173 Rule: Always lock your computer screen (Win+L) before stepping away from PIS data!' },
-        { id: 'coffee_printer', name: 'Coffee Near Monitor', shape: 'cup', color: 0x92400e, pos: [1.55, 0.98, -2.18], tip: 'Keep liquids away from computers and electronics to prevent short circuits and document spills.' },
-        { id: 'tangled_cable', name: 'Tangled Floor Cables', shape: 'cable', color: 0x111827, pos: [1.15, 0.06, 2.25], tip: 'Loose floor cables are a major tripping hazard — route cords neatly behind desks.' },
-        { id: 'wet_floor', name: 'Wet Floor Puddle', shape: 'puddle', color: 0x38bdf8, pos: [-1.45, 0.03, 0.15], tip: 'Report or wipe floor spills right away and place a warning sign to prevent slips.' },
-        { id: 'public_pis', name: 'Public Confidential Folder', shape: 'folder', color: 0xdc2626, pos: [-2.65, 1.24, 1.45], tip: 'Never leave confidential beneficiary folders out in the open — store them securely.' }
+        { id: 'pis_laptop', name: 'Unlocked PIS Laptop', shape: 'screen', color: 0xef4444, pos: [-0.45, 1.05, -1.45], tip: 'RA 10173 Rule: Always lock your laptop screen (Win+L) before stepping away from PIS data!' },
+        { id: 'coffee_printer', name: 'Coffee Near Laptop', shape: 'cup', color: 0x92400e, pos: [0.48, 0.94, 0.72], tip: 'Keep liquids away from laptops and electronics to prevent short circuits and document spills.' },
+        { id: 'tangled_cable', name: 'Tangled Floor Cables', shape: 'cable', color: 0x111827, pos: [-1.45, 0.06, 1.55], tip: 'Loose floor cables are a major tripping hazard — route cords neatly behind desks.' },
+        { id: 'wet_floor', name: 'Wet Floor Puddle', shape: 'puddle', color: 0x38bdf8, pos: [1.55, 0.03, 2.05], tip: 'Report or wipe floor spills right away and place a warning sign to prevent slips.' },
+        { id: 'public_pis', name: 'Public Confidential Folder', shape: 'folder', color: 0xdc2626, pos: [1.45, 0.56, 0.45], tip: 'Never leave confidential beneficiary folders on open benches — store them securely.' }
       ]
     },
     {
       id: 2, week: 2, days: 'Days 6–10', mode: 'hunt', modeLabel: 'Scavenger Hunt 3D',
-      title: 'Records & Filing Room',
-      accent: 0x3b82f6, wallColor: 0xf6f8fb, floorColor: 0xfbe5c4,
-      brief: 'Locate 5 key records-management items needed to keep Week 2 beneficiary files organized.',
+      title: 'Co-Working & Lounge Hub',
+      accent: 0x0ea5e9, wallColor: 0xf4efe8, floorColor: 0xd6b48a,
+      brief: 'Locate 5 key collaboration and records items inside the Week 2 Open Co-Working & Lounge office.',
       items: [
-        { id: 'pis_folder', name: 'Confidential PIS Folder', shape: 'folder', color: 0xe11d48, pos: [-2.68, 1.72, 2.22], tip: 'Personal Information Sheets (PIS) contain sensitive data protected under RA 10173.' },
-        { id: 'batch_binder', name: 'Batch 2 Binder', shape: 'book', color: 0x1d4ed8, pos: [-2.65, 1.26, 1.38], tip: 'Organize SPES documents by Batch Code and Year for fast Office Head auditing.' },
-        { id: 'usb_drive', name: 'Backup USB Drive', shape: 'usb', color: 0x06b6d4, pos: [-0.45, 0.89, 1.55], tip: 'Always back up digital reports securely and never leave office USB drives unattended.' },
-        { id: 'clipboard', name: 'Attendance Clipboard', shape: 'card', color: 0xd97706, pos: [0.85, 0.89, -2.2], tip: 'Cross-check daily attendance tallies (Present, Absent, Late, Excused) accurately.' },
-        { id: 'cabinet_key', name: 'Filing Cabinet Key', shape: 'key', color: 0xeab308, pos: [-2.3, 0.89, -0.75], tip: 'Lock filing cabinets containing personal records at the end of every workday.' }
+        { id: 'pis_folder', name: 'Confidential PIS Folder', shape: 'folder', color: 0xe11d48, pos: [-1.35, 0.85, 1.35], tip: 'Personal Information Sheets (PIS) contain sensitive data protected under RA 10173.' },
+        { id: 'batch_binder', name: 'Batch 2 Binder', shape: 'book', color: 0x1d4ed8, pos: [-1.55, 0.86, -0.85], tip: 'Organize SPES documents by Batch Code and Year for fast Office Head auditing.' },
+        { id: 'usb_drive', name: 'Backup USB Drive', shape: 'usb', color: 0x06b6d4, pos: [1.95, 1.07, -0.35], tip: 'Always back up digital reports securely and never leave office USB drives on pantry counters.' },
+        { id: 'clipboard', name: 'Attendance Clipboard', shape: 'card', color: 0xd97706, pos: [1.35, 0.54, 1.25], tip: 'Cross-check daily attendance tallies (Present, Absent, Late, Excused) accurately.' },
+        { id: 'cabinet_key', name: 'Filing Cabinet Key', shape: 'key', color: 0xeab308, pos: [-0.55, 0.85, 1.75], tip: 'Lock filing cabinets containing personal records at the end of every workday.' }
       ]
     },
     {
       id: 3, week: 2, days: 'Days 6–10', mode: 'hazard', modeLabel: 'Office Hazards 3D',
-      title: 'Records Room Audit',
-      accent: 0xf97316, wallColor: 0xfafaf8, floorColor: 0xfde2b8,
-      brief: 'Inspect the 3D records room and fix 5 document security and workplace hazards.',
+      title: 'Co-Working Lounge Audit',
+      accent: 0xf97316, wallColor: 0xf4efe8, floorColor: 0xd6b48a,
+      brief: 'Inspect the Week 2 Co-Working Lounge and fix 5 document security and workplace hazards.',
       items: [
-        { id: 'unshredded', name: 'Unshredded Sensitive Sheet', shape: 'folder', color: 0xf43f5e, pos: [1.85, 0.06, 0.45], tip: 'Shred discarded drafts containing names, addresses, or phone numbers before disposal.' },
-        { id: 'open_drawer', name: 'Open Confidential Drawer', shape: 'box', color: 0xdc2626, pos: [-2.18, 0.72, 2.22], tip: 'An open filing drawer is both a shin-bump injury hazard and a privacy risk.' },
-        { id: 'blocked_exit', name: 'Blocked Doorway Box', shape: 'crate', color: 0xb45309, pos: [-2.05, 0.28, 0.55], tip: 'Keep office doors, aisles, and emergency exits 100% clear of stacked boxes at all times.' },
-        { id: 'sticky_pw', name: 'Exposed Password Note', shape: 'card', color: 0xfde047, pos: [-2.42, 1.24, -1.95], tip: 'Never write login passwords on sticky notes attached to office monitors!' },
-        { id: 'lost_id', name: 'Misplaced ID Card', shape: 'card', color: 0x38bdf8, pos: [-0.25, 0.04, 2.45], tip: 'Turn in misplaced ID passes immediately to the PESO Administrator.' }
+        { id: 'unshredded', name: 'Unshredded Sensitive Sheet', shape: 'folder', color: 0xf43f5e, pos: [0.35, 0.06, 0.35], tip: 'Shred discarded drafts containing names, addresses, or phone numbers before disposal.' },
+        { id: 'open_drawer', name: 'Unattended Lounge Bag', shape: 'box', color: 0xdc2626, pos: [2.15, 0.52, 1.95], tip: 'Keep bags and equipment off shared lounge paths to avoid trips and theft.' },
+        { id: 'blocked_exit', name: 'Blocked Walkway Box', shape: 'crate', color: 0xb45309, pos: [0.15, 0.28, 2.35], tip: 'Keep office aisles and emergency exits 100% clear of stacked boxes at all times.' },
+        { id: 'sticky_pw', name: 'Exposed Password Note', shape: 'card', color: 0xfde047, pos: [0.95, 1.65, -2.55], tip: 'Never write login passwords on sticky notes attached to presentation boards or monitors!' },
+        { id: 'lost_id', name: 'Misplaced ID Card', shape: 'card', color: 0x38bdf8, pos: [1.85, 1.07, 0.45], tip: 'Turn in misplaced ID passes immediately to the PESO Administrator.' }
       ]
     },
     {
       id: 4, week: 3, days: 'Days 11–15', mode: 'hunt', modeLabel: 'Scavenger Hunt 3D',
-      title: 'Capitol Admin & Mail Desk',
-      accent: 0x10b981, wallColor: 0xf7faf8, floorColor: 0xfce6c2,
-      brief: 'Find 5 important administrative and daily journal items for Week 3 Capitol duties.',
+      title: 'Modular Cubicle Operations',
+      accent: 0x10b981, wallColor: 0xf1f5f9, floorColor: 0xd9dce0,
+      brief: 'Find 5 important administrative and daily journal items across the Week 3 Modular Cubicle suite.',
       items: [
-        { id: 'holiday_memo', name: 'Capitol Holiday Memo', shape: 'card', color: 0x10b981, pos: [-2.94, 1.88, -0.55], tip: 'Declared Capitol Holidays automatically add +1 patch-up day to your 20-day SPES calendar.' },
-        { id: 'excuse_tray', name: 'Excuse Letter Tray', shape: 'folder', color: 0x6366f1, pos: [0.25, 0.89, 1.48], tip: 'Submit valid excuse letters promptly so approved absences grant a make-up workday.' },
-        { id: 'journal_book', name: 'Daily Work Journal', shape: 'book', color: 0x059669, pos: [-2.35, 0.90, -1.3], tip: 'Write clear daily task logs and attach workplace photos to earn Admin merit points.' },
-        { id: 'toner_box', name: 'Printer Toner Box', shape: 'crate', color: 0x1e293b, pos: [2.45, 0.28, -0.85], tip: 'Keep spare supplies neatly labeled and stored off busy walkways.' },
-        { id: 'first_aid', name: 'Office First-Aid Kit', shape: 'medkit', color: 0xef4444, pos: [-2.68, 1.78, 2.22], tip: 'Know where the office First-Aid Kit is located in case of minor cuts or emergencies.' }
+        { id: 'holiday_memo', name: 'Capitol Holiday Memo', shape: 'card', color: 0x10b981, pos: [-1.45, 0.85, -1.65], tip: 'Declared Capitol Holidays automatically add +1 patch-up day to your 20-day SPES calendar.' },
+        { id: 'excuse_tray', name: 'Excuse Letter Tray', shape: 'folder', color: 0x6366f1, pos: [1.45, 0.85, 0.15], tip: 'Submit valid excuse letters promptly so approved absences grant a make-up workday.' },
+        { id: 'journal_book', name: 'Daily Work Journal', shape: 'book', color: 0x059669, pos: [-1.35, 0.86, 1.55], tip: 'Write clear daily task logs and attach workplace photos to earn Admin merit points.' },
+        { id: 'toner_box', name: 'Printer Toner Box', shape: 'crate', color: 0x1e293b, pos: [0.35, 0.28, -2.35], tip: 'Keep spare supplies neatly labeled and stored off busy walkways.' },
+        { id: 'first_aid', name: 'Office First-Aid Kit', shape: 'medkit', color: 0xef4444, pos: [-0.85, 1.34, -2.62], tip: 'Know where the office First-Aid Kit is located in case of minor cuts or emergencies.' }
       ]
     },
     {
       id: 5, week: 3, days: 'Days 11–15', mode: 'hazard', modeLabel: 'Office Hazards 3D',
-      title: 'Cybersecurity & Desk Hygiene',
-      accent: 0x06b6d4, wallColor: 0xf5f9fc, floorColor: 0xfbe5c4,
-      brief: 'Find 5 digital security and desk safety mistakes in the 3D office before they cause trouble.',
+      title: 'Cubicle Cyber & Desk Hygiene',
+      accent: 0x06b6d4, wallColor: 0xf1f5f9, floorColor: 0xd9dce0,
+      brief: 'Find 5 digital security and desk safety mistakes in the Week 3 Modular Cubicle suite.',
       items: [
-        { id: 'phish_screen', name: 'Phishing Email Screen', shape: 'screen', color: 0xf97316, pos: [0.35, 1.26, -2.5], tip: 'Never click suspicious links or enter SPES credentials on unofficial websites.' },
-        { id: 'loose_usb', name: 'Unknown Flash Drive', shape: 'usb', color: 0xe11d48, pos: [0.55, 0.89, 1.55], tip: 'Never plug unknown USB drives into Capitol computers — they may carry malware.' },
-        { id: 'overload_strip', name: 'Overloaded Power Strip', shape: 'cable', color: 0xdc2626, pos: [1.65, 0.06, -1.35], tip: 'Avoid daisy-chaining power strips; overloaded outlets can cause electrical fires.' },
-        { id: 'messy_stack', name: 'Leaning Folder Stack', shape: 'crate', color: 0xf59e0b, pos: [-2.65, 1.44, 1.38], tip: 'Keep stacks low and balanced so heavy binders cannot fall on coworkers.' },
-        { id: 'spray_bottle', name: 'Unlabeled Chemical Spray', shape: 'cup', color: 0x84cc16, pos: [-2.28, 0.98, -2.25], tip: 'Store cleaning sprays away from desks and clearly labeled to avoid accidental misuse.' }
+        { id: 'phish_screen', name: 'Phishing Email Screen', shape: 'screen', color: 0xf97316, pos: [1.35, 1.05, 1.55], tip: 'Never click suspicious links or enter SPES credentials on unofficial websites.' },
+        { id: 'loose_usb', name: 'Unknown Flash Drive', shape: 'usb', color: 0xe11d48, pos: [-1.15, 0.85, 0.15], tip: 'Never plug unknown USB drives into Capitol computers — they may carry malware.' },
+        { id: 'overload_strip', name: 'Overloaded Power Strip', shape: 'cable', color: 0xdc2626, pos: [0.0, 0.06, 0.65], tip: 'Avoid daisy-chaining power strips in walkways; overloaded outlets can cause electrical fires.' },
+        { id: 'messy_stack', name: 'Leaning Folder Stack', shape: 'crate', color: 0xf59e0b, pos: [-2.55, 1.25, 0.85], tip: 'Keep stacks low and balanced so heavy binders cannot fall on coworkers.' },
+        { id: 'spray_bottle', name: 'Unlabeled Chemical Spray', shape: 'cup', color: 0x84cc16, pos: [1.55, 0.94, -1.55], tip: 'Store cleaning sprays away from desks and clearly labeled to avoid accidental misuse.' }
       ]
     },
     {
       id: 6, week: 4, days: 'Days 16–20', mode: 'hunt', modeLabel: 'Scavenger Hunt 3D',
-      title: 'Graduation & Clearance Prep',
-      accent: 0x8b5cf6, wallColor: 0xf8f6fc, floorColor: 0xfde2b8,
-      brief: 'Gather all 5 final Week 4 clearance documents to complete your 20-day SPES journey!',
+      title: 'Executive Corner Workstations',
+      accent: 0x8b5cf6, wallColor: 0xf8f5ef, floorColor: 0xd8b890,
+      brief: 'Gather all 5 final Week 4 clearance documents inside the Executive Corner-Desk Cubicle floor!',
       items: [
-        { id: 'report_docx', name: '20-Day Journal Report', shape: 'book', color: 0x2563eb, pos: [-0.4, 0.90, 1.45], tip: 'Complete all 20 Daily Journals to unlock your official Beneficiary .DOCX Accomplishment export!' },
-        { id: 'signed_dtr', name: 'Signed DTR Sheet', shape: 'folder', color: 0x16a34a, pos: [1.25, 0.89, -2.2], tip: 'Ensure your 20-day attendance record is verified before submitting final clearance.' },
-        { id: 'spes_cert', name: 'SPES Completion Cert', shape: 'card', color: 0xfacc15, pos: [-2.94, 1.95, -1.2], tip: 'Finishing your SPES learning milestones unlocks your official digital certificate.' },
-        { id: 'eval_form', name: 'Evaluation Form', shape: 'folder', color: 0x8b5cf6, pos: [-2.35, 0.89, -1.75], tip: 'Honest stakeholder feedback helps PESO continuously improve the SPES program.' },
-        { id: 'clearance_stamp', name: 'Clearance Stamp', shape: 'stamp', color: 0x10b981, pos: [0.7, 0.91, 1.15], tip: 'Have your office supervisor verify and clear your completed 20-day deployment.' }
+        { id: 'report_docx', name: '20-Day Journal Report', shape: 'book', color: 0x2563eb, pos: [-1.15, 0.86, 1.35], tip: 'Complete all 20 Daily Journals to unlock your official Beneficiary .DOCX Accomplishment export!' },
+        { id: 'signed_dtr', name: 'Signed DTR Sheet', shape: 'folder', color: 0x16a34a, pos: [1.25, 0.85, 0.95], tip: 'Ensure your 20-day attendance record is verified before submitting final clearance.' },
+        { id: 'spes_cert', name: 'SPES Completion Cert', shape: 'card', color: 0xfacc15, pos: [-1.05, 0.85, -1.15], tip: 'Finishing your SPES learning milestones unlocks your official digital certificate.' },
+        { id: 'eval_form', name: 'Evaluation Form', shape: 'folder', color: 0x8b5cf6, pos: [1.35, 0.85, -1.35], tip: 'Honest stakeholder feedback helps PESO continuously improve the SPES program.' },
+        { id: 'clearance_stamp', name: 'Clearance Stamp', shape: 'stamp', color: 0x10b981, pos: [-1.65, 0.87, 1.75], tip: 'Have your office supervisor verify and clear your completed 20-day deployment.' }
       ]
     },
     {
       id: 7, week: 4, days: 'Days 16–20', mode: 'hazard', modeLabel: 'Office Hazards 3D',
-      title: 'Final Capitol Inspection',
-      accent: 0xec4899, wallColor: 0xfbf7fa, floorColor: 0xfde2b8,
-      brief: 'Complete the final Week 4 office handover by finding and fixing 5 end-of-duty mistakes.',
+      title: 'Final Executive Inspection',
+      accent: 0xec4899, wallColor: 0xf8f5ef, floorColor: 0xd8b890,
+      brief: 'Complete the final Week 4 handover by finding and fixing 5 end-of-duty mistakes.',
       items: [
-        { id: 'unreturned_key', name: 'Unreturned Office Key', shape: 'key', color: 0xf59e0b, pos: [0.45, 0.89, 1.42], tip: 'Always return borrowed office keys, lanyards, and equipment before your final day.' },
-        { id: 'left_monitor', name: 'Left-On Workstation', shape: 'screen', color: 0xec4899, pos: [1.55, 1.26, -2.5], tip: 'Log out of all shared office computers and shut down workstations to save energy.' },
-        { id: 'unarchived_pis', name: 'Unarchived PIS Stack', shape: 'folder', color: 0xdc2626, pos: [0.65, 0.06, -0.35], tip: 'Hand over all beneficiary files to PESO records staff for proper RA 10173 archiving.' },
-        { id: 'ink_spill', name: 'Spilled Ink Bottle', shape: 'puddle', color: 0x1e1b4b, pos: [-2.28, 0.88, -1.1], tip: 'Clean work surfaces and restock printer supplies neatly before finishing duty.' },
-        { id: 'guest_log', name: 'Unchecked Guest Logbook', shape: 'book', color: 0x0ea5e9, pos: [-2.68, 1.72, 2.22], tip: 'Review and close out visitor/endorsement logs accurately at the end of your shift.' }
+        { id: 'unreturned_key', name: 'Unreturned Office Key', shape: 'key', color: 0xf59e0b, pos: [1.15, 0.85, 1.45], tip: 'Always return borrowed office keys, lanyards, and equipment before your final day.' },
+        { id: 'left_monitor', name: 'Left-On Dual Monitor', shape: 'screen', color: 0xec4899, pos: [-1.18, 1.16, 0.92], tip: 'Log out of all shared office computers and shut down workstations to save energy.' },
+        { id: 'unarchived_pis', name: 'Unarchived PIS Stack', shape: 'folder', color: 0xdc2626, pos: [0.05, 0.06, 2.15], tip: 'Hand over all beneficiary files to PESO records staff for proper RA 10173 archiving.' },
+        { id: 'ink_spill', name: 'Spilled Printer Ink', shape: 'puddle', color: 0x1e1b4b, pos: [-1.85, 0.84, 1.25], tip: 'Clean work surfaces and restock printer supplies neatly before finishing duty.' },
+        { id: 'guest_log', name: 'Unchecked Guest Logbook', shape: 'book', color: 0x0ea5e9, pos: [1.45, 0.86, -0.95], tip: 'Review and close out visitor/endorsement logs accurately at the end of your shift.' }
       ]
     }
   ],
@@ -715,91 +715,180 @@ SPES.Office3D = {
     box(0.04, 0.14, 6.2, mWhite, -2.99, 0.09, 0, false);
     box(6.2, 0.14, 0.04, mWhite, 0, 0.09, -2.99, false);
 
-    // 3. Left Wall: Tall Brushed-Slate 4-Drawer Filing Cabinet + White Binder Bookshelf + Iconic Orange Door
-    box(0.62, 1.66, 0.66, mSlate, -2.68, 0.86, 2.22);
-    for (let d = 0; d < 4; d++) {
-      box(0.015, 0.34, 0.6, mDark, -2.37, 0.28 + d * 0.39, 2.22, false);
-      box(0.035, 0.035, 0.18, mSilver, -2.35, 0.36 + d * 0.39, 2.22, false);
+    // Extra shared PBR materials for the 4 distinct architectural room styles
+    const mOak = new THREE.MeshStandardMaterial({ color: 0xd3a775, roughness: 0.44, metalness: 0.03 });
+    const mOakLight = new THREE.MeshStandardMaterial({ color: 0xdfc196, roughness: 0.42, metalness: 0.03 });
+    const mFabric = new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.85 });
+    const mCream = new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.82 });
+    const mCurtain = new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.9, transparent: true, opacity: 0.92 });
+    const mTeal = new THREE.MeshStandardMaterial({ color: 0x2f6f83, roughness: 0.6 });
+    const mCarpet = new THREE.MeshStandardMaterial({ color: 0xbcc3cc, roughness: 0.92 });
+    const addLaptop = (x, y, z, rotY = 0) => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.25), mSilver);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.015), mSilver);
+      lid.position.set(0, 0.12, -0.12); lid.rotation.x = -0.22;
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.21, 0.018), mScreen);
+      scr.position.set(0, 0.12, -0.118); scr.rotation.x = -0.22;
+      g.add(base, lid, scr); g.position.set(x, y, z); g.rotation.y = rotY;
+      scene.add(g);
+    };
+
+    if (rm.week === 1) {
+      // === WEEK 1 MODEL (Photo 1): Warm Minimalist Oak Conference & Study Library ===
+      // Floor-to-ceiling sheer pleated white curtains on Left Wall
+      for (let i = 0; i < 14; i++) {
+        box(0.08, 2.86, 0.36, i % 2 ? mCurtain : mWhite, -2.94, 1.48, -2.4 + i * 0.38, false);
+      }
+      // Tall Grid-Cubby Oak Wall Bookcase on Back Wall (3x4 cubbies stocked with books & vases)
+      box(3.4, 2.55, 0.45, mOak, 0.85, 1.3, -2.76);
+      for (let r = 0; r < 4; r++) box(3.36, 0.05, 0.48, mOakLight, 0.85, 0.35 + r * 0.62, -2.74);
+      for (let c = 0; c <= 5; c++) box(0.05, 2.52, 0.48, mOakLight, -0.82 + c * 0.66, 1.3, -2.74);
+      const bCols = [0x1e293b, 0x3b82f6, 0xd97706, 0x10b981, 0xf8fafc, 0x64748b];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 5; c++) {
+          const bm = new THREE.MeshStandardMaterial({ color: bCols[(r * 5 + c) % bCols.length], roughness: 0.5 });
+          box(0.24, 0.28, 0.22, bm, -0.5 + c * 0.66, 0.52 + r * 0.62, -2.7);
+        }
+      }
+      // Long Warm Oak Center Conference Table + Front Storage Cubby
+      box(1.55, 0.08, 3.65, mOakLight, 0.05, 0.78, 0.15);
+      box(1.18, 0.72, 0.75, mOak, 0.05, 0.38, 1.55); // Front oak cabinet + open book cubby
+      box(0.12, 0.72, 0.12, mOak, -0.58, 0.38, -1.45);
+      box(0.12, 0.72, 0.12, mOak, 0.68, 0.38, -1.45);
+      // 3 Sleek Wooden Armchairs on Left Side
+      for (const cz of [-1.05, 0.15, 1.35]) {
+        box(0.56, 0.08, 0.54, mFabric, -1.08, 0.46, cz);
+        box(0.06, 0.34, 0.54, mOak, -1.36, 0.62, cz);
+        box(0.56, 0.06, 0.06, mOak, -1.08, 0.64, cz - 0.25);
+        box(0.56, 0.06, 0.06, mOak, -1.08, 0.64, cz + 0.25);
+        box(0.06, 0.44, 0.06, mOak, -1.32, 0.22, cz - 0.23);
+        box(0.06, 0.44, 0.06, mOak, -1.32, 0.22, cz + 0.23);
+        box(0.06, 0.44, 0.06, mOak, -0.84, 0.22, cz - 0.23);
+        box(0.06, 0.44, 0.06, mOak, -0.84, 0.22, cz + 0.23);
+      }
+      // 2 Padded Light-Gray Oak Bench Sofas on Right Side
+      for (const bz of [-0.72, 0.92]) {
+        box(0.68, 0.1, 1.48, mFabric, 1.25, 0.46, bz);
+        box(0.1, 0.44, 1.48, mFabric, 1.58, 0.72, bz);
+        box(0.08, 0.42, 0.08, mOak, 0.96, 0.21, bz - 0.66);
+        box(0.08, 0.42, 0.08, mOak, 0.96, 0.21, bz + 0.66);
+        box(0.08, 0.42, 0.08, mOak, 1.54, 0.21, bz - 0.66);
+        box(0.08, 0.42, 0.08, mOak, 1.54, 0.21, bz + 0.66);
+      }
+      // Laptops on table + delicate corner leafy plant
+      addLaptop(-0.42, 0.83, -1.35, 0.3);
+      addLaptop(0.45, 0.83, 0.55, -0.4);
+      addPlant(-1.95, 0.03, -2.35, 1.25, true);
+    } else if (rm.week === 2) {
+      // === WEEK 2 MODEL (Photo 2): Modern Open Co-Working & Presentation Lounge ===
+      // Floor-to-ceiling Panoramic Glass Windows on Back-Left + Presentation TV & Whiteboard on Back-Right
+      for (let w = 0; w < 4; w++) {
+        box(0.76, 2.55, 0.08, mSlate, -2.45 + w * 0.82, 1.42, -2.98, false);
+        box(0.68, 2.42, 0.09, mGlass, -2.45 + w * 0.82, 1.42, -2.97, false);
+      }
+      // Large Presentation TV on rolling stand + Whiteboard + Acoustic Divider
+      box(1.45, 0.88, 0.07, mDark, 1.05, 1.72, -2.62);
+      box(1.36, 0.78, 0.08, mScreen, 1.05, 1.72, -2.6);
+      box(0.12, 1.25, 0.12, mDark, 1.05, 0.65, -2.65);
+      box(0.95, 1.25, 0.06, mWhite, 0.0, 1.45, -2.45); // Whiteboard
+      box(0.08, 1.75, 0.95, mFabric, -2.94, 1.2, -0.8); // Left wall shelf accent
+      // Gray Lounge Rugs
+      box(2.8, 0.02, 2.2, mCarpet, 1.2, 0.035, 1.15, false);
+      // Foreground & Mid-ground Collaborative Oak Work Tables with Laptops & Beige Chairs
+      for (const [tx, tz, tw, td] of [[-1.15, 1.35, 1.95, 1.25], [-1.35, -0.75, 1.75, 0.95]]) {
+        box(tw, 0.06, td, mOakLight, tx, 0.78, tz);
+        box(0.05, 0.76, 0.05, mDark, tx - tw / 2 + 0.08, 0.39, tz - td / 2 + 0.08);
+        box(0.05, 0.76, 0.05, mDark, tx + tw / 2 - 0.08, 0.39, tz - td / 2 + 0.08);
+        box(0.05, 0.76, 0.05, mDark, tx - tw / 2 + 0.08, 0.39, tz + td / 2 - 0.08);
+        box(0.05, 0.76, 0.05, mDark, tx + tw / 2 - 0.08, 0.39, tz + td / 2 - 0.08);
+        addLaptop(tx - 0.45, 0.82, tz - 0.12, 0.15);
+        addLaptop(tx + 0.38, 0.82, tz + 0.12, Math.PI - 0.15);
+      }
+      for (const [cx, cz] of [[-1.65, 2.2], [-0.75, 2.2], [-1.65, 0.45], [-0.75, 0.45], [-1.85, -1.45]]) {
+        box(0.44, 0.06, 0.44, mCream, cx, 0.45, cz);
+        box(0.44, 0.38, 0.06, mCream, cx, 0.66, cz + 0.2);
+      }
+      // Right-Side Coffee Pantry Bar Counter + 3 Wooden Barstools
+      box(0.75, 1.0, 2.45, mOakLight, 2.25, 0.52, -0.25);
+      box(0.32, 0.34, 0.28, mDark, 2.4, 1.18, -0.95); // Espresso machine
+      for (const sz of [-0.95, -0.25, 0.45]) {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 16), mOak);
+        st.position.set(1.58, 0.68, sz); st.castShadow = true; scene.add(st);
+        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.66, 10), mDark);
+        lg.position.set(1.58, 0.33, sz); scene.add(lg);
+      }
+      // Curved Lounge Sofa + Round Wood Coffee Table + Terracotta & Teal Ottomans
+      box(0.85, 0.45, 1.65, mFabric, 2.35, 0.25, 1.85);
+      box(0.24, 0.42, 1.65, mFabric, 2.68, 0.62, 1.85);
+      const cTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 24), mOakLight);
+      cTbl.position.set(1.35, 0.46, 1.25); cTbl.castShadow = true; scene.add(cTbl);
+      const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.44, 16), mOak);
+      cBase.position.set(1.35, 0.22, 1.25); scene.add(cBase);
+      for (const [ox, oz, om] of [[0.75, 0.55, mOrange], [1.15, 0.25, mTeal], [0.55, -1.25, mOrange]]) {
+        const ot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 18), om);
+        ot.position.set(ox, 0.19, oz); ot.castShadow = true; scene.add(ot);
+      }
+      addPlant(-2.55, 0.03, -2.25, 1.15, true);
+      addPlant(-0.85, 0.03, -2.25, 1.05, true);
+    } else if (rm.week === 3) {
+      // === WEEK 3 MODEL (Photo 3): Modern Light-Oak Modular Cubicle Suite ===
+      // Back-Wall Light-Oak Storage Cabinets & Bench
+      box(2.2, 1.25, 0.55, mOakLight, -1.25, 0.65, -2.72);
+      box(1.9, 0.48, 0.55, mWhite, 1.25, 0.26, -2.72);
+      // Outer Long Light-Oak Credenza Storage Walls (Left & Right)
+      box(0.55, 1.15, 4.95, mOakLight, -2.62, 0.6, 0.15);
+      box(0.45, 1.15, 4.95, mOakLight, 2.68, 0.6, 0.15);
+      // 2 Facing Rows of 3 Modular Oak Cubicles (6 Workstations with Striped Translucent Glass Tops!)
+      for (const rowX of [-1.45, 1.45]) {
+        const faceRot = rowX < 0 ? Math.PI / 2 : -Math.PI / 2;
+        for (const cz of [-1.55, 0.15, 1.75]) {
+          // Desk + Pedestal Drawer
+          box(1.55, 0.06, 0.92, mOakLight, rowX, 0.78, cz);
+          box(0.45, 0.72, 0.55, mWhite, rowX + (rowX < 0 ? 0.52 : -0.52), 0.38, cz + 0.15);
+          // Partition wall + frosted glass top strip
+          box(1.62, 0.85, 0.07, mOak, rowX, 0.45, cz - 0.48);
+          box(1.62, 0.34, 0.05, mGlass, rowX, 1.05, cz - 0.48);
+          box(1.64, 0.04, 0.08, mDark, rowX, 1.24, cz - 0.48);
+          addLaptop(rowX, 0.82, cz - 0.1, 0);
+          addChair(rowX + (rowX < 0 ? -0.05 : 0.05), cz + 0.52, Math.PI);
+        }
+      }
+      addPlant(2.55, 0.03, -2.55, 0.95, true);
+    } else {
+      // === WEEK 4 MODEL (Photo 4): Executive Corner-Desk Cubicle Floor with Tall Black Windows ===
+      // 3 Tall Black-Framed Paned Windows on Left Wall
+      for (const wz of [-1.85, 0.0, 1.85]) {
+        box(0.08, 2.35, 1.18, mDark, -2.98, 1.48, wz, false);
+        box(0.09, 2.18, 1.04, mGlass, -2.97, 1.48, wz, false);
+        box(0.1, 0.05, 1.08, mDark, -2.96, 1.48, wz, false); // Window muntin bar
+      }
+      // 3 Vibrant Modern Abstract Art Frames on Back Wall
+      const artCols = [0xdc2626, 0x2563eb, 0x84cc16];
+      for (let a = 0; a < 3; a++) {
+        const am = new THREE.MeshStandardMaterial({ color: artCols[a], roughness: 0.55 });
+        box(0.95, 0.88, 0.06, mDark, -0.3 + a * 1.15, 2.15, -2.97, false);
+        box(0.86, 0.78, 0.07, am, -0.3 + a * 1.15, 2.15, -2.96, false);
+      }
+      // 4 Cream-Fabric Black-Trimmed Executive Corner L-Cubicles with Dual Monitors & Printers
+      for (const [cx, cz] of [[-1.15, 1.15], [1.25, 1.15], [-1.15, -1.25], [1.25, -1.25]]) {
+        // Cream fabric walls with black trim
+        box(2.15, 1.25, 0.08, mCream, cx, 0.65, cz - 0.95);
+        box(2.17, 0.06, 0.1, mDark, cx, 1.29, cz - 0.95);
+        box(0.08, 1.25, 1.95, mCream, cx - 1.05, 0.65, cz);
+        box(0.1, 0.06, 1.97, mDark, cx - 1.05, 1.29, cz);
+        // L-shaped warm oak corner desk + dark drawer
+        box(1.95, 0.06, 0.72, mOak, cx, 0.78, cz - 0.52);
+        box(0.72, 0.06, 1.8, mOak, cx - 0.62, 0.78, cz + 0.02);
+        box(0.55, 0.72, 0.52, mDark, cx - 0.68, 0.38, cz + 0.68);
+        // Dual Monitors angled in corner + white desktop printer + office phone + rolling chair
+        addMonitor(cx - 0.35, 0.81, cz - 0.48, 0.25);
+        addMonitor(cx + 0.35, 0.81, cz - 0.48, -0.25);
+        box(0.38, 0.22, 0.32, mWhite, cx - 0.72, 0.92, cz + 0.42); // Desk printer
+        box(0.22, 0.09, 0.2, mSlate, cx + 0.62, 0.85, cz - 0.42);  // Office telephone
+        addChair(cx + 0.05, cz + 0.32, Math.PI);
+      }
     }
-    // White mini bookshelf with colorful binders
-    box(0.42, 1.18, 0.84, mWhite, -2.74, 0.62, 1.38);
-    const binderCols = [0x0284c7, 0x0ea5e9, 0xfacc15, 0x2563eb, 0x10b981, 0xf97316];
-    for (let b = 0; b < 6; b++) {
-      const bm = new THREE.MeshStandardMaterial({ color: binderCols[b], roughness: 0.38 });
-      box(0.28, 0.32, 0.09, bm, -2.7, 0.84, 1.08 + b * 0.11);
-      box(0.28, 0.32, 0.09, bm, -2.7, 0.42, 1.08 + b * 0.11);
-    }
-    // Iconic Orange Office Door + Door Jamb + Brushed Metallic Lever Handle
-    box(0.1, 2.2, 1.08, mWhite, -2.98, 1.13, 0.35);
-    box(0.11, 2.1, 0.94, mOrange, -2.95, 1.08, 0.35);
-    box(0.05, 0.14, 0.04, mSilver, -2.88, 1.04, 0.72, false);
-    box(0.06, 0.025, 0.12, mSilver, -2.85, 1.04, 0.67, false);
-
-    // Framed wall certificates / art
-    for (const [fz, fy, fw, fh] of [[2.22, 2.15, 0.5, 0.38], [-0.55, 2.05, 0.42, 0.5], [-1.25, 2.22, 0.5, 0.44]]) {
-      box(0.04, fh + 0.06, fw + 0.06, mSlate, -2.98, fy, fz, false);
-      box(0.05, fh, fw, mWhite, -2.97, fy, fz, false);
-      box(0.055, fh * 0.55, fw * 0.72, mWallRim, -2.965, fy, fz, false);
-    }
-
-    // 4. Left-Wall Workstation Desk (Dual Monitors + Dark Pedestal + Swivel Chair)
-    box(0.88, 0.065, 2.18, mWhite, -2.52, 0.84, -1.65);
-    box(0.76, 0.8, 0.62, mSlate, -2.52, 0.41, -2.42);
-    box(0.55, 0.78, 0.48, mWhite, -2.62, 0.4, -0.58);
-    addMonitor(-2.65, 0.875, -1.25, Math.PI / 2);
-    addMonitor(-2.65, 0.875, -2.02, Math.PI / 2);
-    addPlant(-2.65, 0.875, -0.78, 0.42);
-    addChair(-1.62, -1.62, -Math.PI / 2);
-
-    // 5. Back Wall: Two Modern Reflective Glass Windows + Long White Desk + 3 Monitors + Lush Corner Ficus Tree
-    for (const wx of [-0.4, 1.25]) {
-      box(1.38, 0.84, 0.08, mSlate, wx, 2.18, -2.98, false);
-      box(1.26, 0.72, 0.09, mGlass, wx, 2.18, -2.97, false);
-    }
-    box(2.96, 0.065, 0.94, mWhite, 0.65, 0.84, -2.48);
-    box(0.62, 0.8, 0.78, mSlate, -0.52, 0.41, -2.48);
-    box(0.68, 0.8, 0.78, mSlate, 1.78, 0.41, -2.48);
-    addMonitor(-0.15, 0.875, -2.62, 0);
-    addMonitor(0.68, 0.875, -2.62, 0);
-    addMonitor(1.52, 0.875, -2.62, 0);
-    addPlant(-0.62, 0.875, -2.42, 0.4);
-    addPlant(1.08, 0.875, -2.42, 0.38);
-
-    // Realistic Multi-Branch Corner Ficus Tree in Dark Planter
-    box(0.54, 0.5, 0.54, mSlate, 2.55, 0.27, -2.25);
-    box(0.46, 0.04, 0.46, mSoil, 2.55, 0.52, -2.25, false);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 1.35, 12), mTrunk);
-    trunk.position.set(2.55, 1.15, -2.25); trunk.castShadow = true; scene.add(trunk);
-    const crownClusters = [
-      [0, 1.92, 0, 0.48], [-0.24, 1.62, 0.18, 0.36], [0.24, 1.66, -0.15, 0.38],
-      [-0.18, 2.18, -0.14, 0.34], [0.18, 2.12, 0.16, 0.32], [0, 2.42, 0, 0.34],
-      [-0.08, 1.48, -0.22, 0.28], [0.2, 1.45, 0.2, 0.28]
-    ];
-    for (let ci = 0; ci < crownClusters.length; ci++) {
-      const [ox, oy, oz, rad] = crownClusters[ci];
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), ci % 2 === 0 ? mLeaf : mLeafDark);
-      crown.position.set(2.55 + ox, oy, -2.25 + oz); crown.castShadow = true; crown.receiveShadow = true; scene.add(crown);
-    }
-
-    // 6. Center Foreground Double-Sided Island Desk (Privacy Divider + 2 Monitors + Orange Drawer + Swivel Chair)
-    box(2.38, 0.065, 1.3, mWhite, 0.05, 0.84, 1.22);
-    box(2.18, 0.28, 0.055, mSlate, 0.05, 1.0, 1.22);
-    box(0.56, 0.8, 0.96, mSlate, -0.82, 0.41, 1.22);
-    box(0.46, 0.78, 0.72, mOrange, 0.78, 0.4, 1.38);
-    box(0.46, 0.78, 0.52, mSlate, 0.78, 0.4, 0.88);
-    // Chrome desk legs on right edge
-    box(0.05, 0.8, 0.05, mSilver, 1.18, 0.41, 0.65);
-    box(0.05, 0.8, 0.05, mSilver, 1.18, 0.41, 1.78);
-    addMonitor(-0.48, 0.875, 1.36, 0);
-    addMonitor(0.48, 0.875, 1.08, Math.PI);
-    addPlant(0.12, 0.875, 1.48, 0.36);
-    addChair(0.65, -0.05, 0.25);
-
-    // 7. Four Lush Perimeter Potted Plants (matching reference corners!)
-    addPlant(-2.35, 0.03, 2.55, 0.94);
-    addPlant(-1.25, 0.03, 2.65, 0.9);
-    addPlant(-0.15, 0.03, 2.65, 0.9);
-    addPlant(2.35, 0.03, 1.35, 0.94);
 
     // Spawn the 5 Room Target Items (skip already found ones unless replaying)
     this._targets = [];
