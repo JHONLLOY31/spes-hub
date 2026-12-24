@@ -132,10 +132,6 @@ SPES.Office3D = {
   _hintTimer: 0,
   _hintMesh: null,
   _animating: [],
-  _viewMode: '3d',
-  _2dZoom: 1,
-  _2dPanX: 0,
-  _2dPanY: 0,
 
   esc(s) {
     return (SPES.View && SPES.View.esc) ? SPES.View.esc(s || '') : String(s || '');
@@ -293,23 +289,12 @@ SPES.Office3D = {
       else if (act === 'replay_voice' && this._briefSpeech) this.speakJarvis(this._briefSpeech);
       else if (act === 'enter') this.launchRoom(Number(btn.dataset.room));
       else if (act === 'hint') this.triggerHint();
-      else if (act === 'toggle_mode') this.toggleViewMode();
-      else if (act === 'reset_cam') {
-        if (this._viewMode === '2d') { this._2dZoom = 1; this._2dPanX = 0; this._2dPanY = 0; this._apply2DTransform(); }
-        else { this._yaw = 0.78; this._pitch = 0.56; this._dist = 9.2; this._updateCam(); }
-      }
+      else if (act === 'reset_cam') { this._yaw = 0.78; this._pitch = 0.56; this._dist = 9.2; this._updateCam(); }
       else if (act === 'next_room') { const nr = Number(btn.dataset.room); this.close(); this.openBriefing(nr); }
     });
     document.body.appendChild(el);
     this._root = el;
     return el;
-  },
-
-  _supportsWebGL() {
-    try {
-      const c = document.createElement('canvas');
-      return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')));
-    } catch { return false; }
   },
 
   async _ensureThree() {
@@ -318,7 +303,7 @@ SPES.Office3D = {
       const s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
       s.onload = () => window.THREE ? resolve(window.THREE) : reject(new Error('Three.js failed to load'));
-      s.onerror = () => reject(new Error('Could not load 3D engine'));
+      s.onerror = () => reject(new Error('Could not load 3D engine (check internet connection).'));
       document.head.appendChild(s);
     });
   },
@@ -331,20 +316,9 @@ SPES.Office3D = {
     this._scene = null; this._camera = null; this._targets = []; this._animating = []; this._hintMesh = null;
   },
 
-  async toggleViewMode() {
-    const rm = this.ROOMS[this._roomIdx];
-    if (!rm) return;
-    const next = this._viewMode === '3d' ? '2d' : '3d';
-    if (next === '3d' && !this._supportsWebGL()) {
-      this._showToast('3D WebGL is not supported on this device — staying in Realistic 2D Photo Mode.', 'info');
-      return;
-    }
-    this._viewMode = next;
-    await this._mountActiveViewport(rm);
-  },
-
   async launchRoom(roomIdx) {
     this.stopVoice();
+    this._dispose3D();
     const u = SPES.UserModel && SPES.UserModel.session();
     const rm = this.ROOMS[roomIdx];
     if (!u || !rm) return;
@@ -359,7 +333,6 @@ SPES.Office3D = {
     this._isReplay = isReplay;
     this._yaw = 0.78; this._pitch = 0.56; this._dist = 9.2;
     this._animating = [];
-    this._viewMode = this._supportsWebGL() ? '3d' : '2d';
 
     const totalPts = SPES.GameModel ? SPES.GameModel.total(u.id) : 0;
 
@@ -367,20 +340,19 @@ SPES.Office3D = {
       <div class="o3d-topbar">
         <button type="button" class="o3d-pill-btn" data-o3d="close">✕ Exit</button>
         <div class="o3d-title">
-          <small>Week ${rm.week} · Room ${rm.id + 1} (${rm.modeLabel})</small>
+          <small>Week ${rm.week} · 3D Room ${rm.id + 1} (${rm.modeLabel})</small>
           <b>${this.esc(rm.title)}</b>
         </div>
         <div class="o3d-stats">
           <span class="o3d-stat">Found <b id="o3dFoundCnt">${this._foundLocal.size}/5</b></span>
           <span class="o3d-stat gold">Total <b id="o3dTotalPts">${totalPts}</b></span>
-          <button type="button" class="o3d-pill-btn" id="o3dModeBtn" data-o3d="toggle_mode" title="Switch between 3D Office and 2D Real Photo Mode">${this._viewMode === '3d' ? '🖼️ 2D Photo' : '🧊 3D Room'}</button>
           <button type="button" class="o3d-pill-btn" data-o3d="hint" title="Highlight one remaining item">💡 Hint</button>
-          <button type="button" class="o3d-pill-btn" data-o3d="reset_cam" title="Reset view">⟲</button>
+          <button type="button" class="o3d-pill-btn" data-o3d="reset_cam" title="Reset 3D camera">⟲</button>
         </div>
       </div>
 
       <div class="o3d-viewport" id="o3dViewport">
-        <div class="o3d-loading" id="o3dLoading">Loading Office…</div>
+        <div class="o3d-loading" id="o3dLoading">Rendering Photorealistic 3D Office…</div>
       </div>
 
       <div class="o3d-toast" id="o3dToast" aria-live="polite"></div>
@@ -390,142 +362,15 @@ SPES.Office3D = {
       </div>
     </div>`;
 
-    await this._mountActiveViewport(rm);
-  },
-
-  async _mountActiveViewport(rm) {
-    this._dispose3D();
-    const vp = document.getElementById('o3dViewport');
-    if (!vp) return;
-    vp.innerHTML = '<div class="o3d-loading" id="o3dLoading">Loading Realistic Office…</div>';
-    const modeBtn = document.getElementById('o3dModeBtn');
-
-    if (this._viewMode === '3d') {
-      try {
-        const THREE = await this._ensureThree();
-        const loadEl = document.getElementById('o3dLoading');
-        if (loadEl) loadEl.remove();
-        this._buildScene(THREE, rm);
-        if (modeBtn) modeBtn.textContent = '🖼️ 2D Photo';
-        return;
-      } catch {
-        // Automatic 2D Realistic Photo Fallback whenever 3D/WebGL cannot apply!
-        this._viewMode = '2d';
-        this._showToast('3D unavailable on this device — switched to Realistic 2D Photo Mode!', 'info');
-      }
+    try {
+      const THREE = await this._ensureThree();
+      const loadEl = document.getElementById('o3dLoading');
+      if (loadEl) loadEl.remove();
+      this._buildScene(THREE, rm);
+    } catch (err) {
+      const loadEl = document.getElementById('o3dLoading');
+      if (loadEl) loadEl.textContent = (err && err.message) || 'Could not start 3D graphics (WebGL required).';
     }
-
-    if (modeBtn) modeBtn.textContent = '🧊 3D Room';
-    this._build2DScene(rm);
-  },
-
-  _svg2DProp(shape, hexInt, isDecoy = false) {
-    const col = '#' + (hexInt >>> 0).toString(16).padStart(6, '0');
-    const op = isDecoy ? '0.88' : '0.94';
-    if (shape === 'card') return `<svg viewBox="0 0 40 28" width="28" height="20" style="opacity:${op}"><rect x="2" y="3" width="36" height="22" rx="3" fill="${col}" stroke="#0f172a" stroke-width="1.6"/><rect x="5" y="6" width="10" height="10" rx="1.5" fill="#fff" opacity=".88"/><rect x="18" y="8" width="16" height="3" rx="1" fill="#fff" opacity=".8"/><rect x="18" y="14" width="12" height="2.5" rx="1" fill="#fff" opacity=".65"/></svg>`;
-    if (shape === 'book') return `<svg viewBox="0 0 38 30" width="28" height="22" style="opacity:${op}"><rect x="4" y="4" width="30" height="22" rx="2.5" fill="${col}" stroke="#0f172a" stroke-width="1.5"/><rect x="8" y="6" width="24" height="18" rx="1" fill="#f8fafc" opacity=".22"/><line x1="8" y1="4" x2="8" y2="26" stroke="#fff" stroke-width="1.4" opacity=".6"/></svg>`;
-    if (shape === 'folder') return `<svg viewBox="0 0 40 30" width="30" height="22" style="opacity:${op}"><path d="M3 8a3 3 0 0 1 3-3h10l3 4h15a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="${col}" stroke="#0f172a" stroke-width="1.5"/><rect x="8" y="13" width="22" height="3" rx="1" fill="#fff" opacity=".55"/></svg>`;
-    if (shape === 'stamp') return `<svg viewBox="0 0 30 34" width="22" height="25" style="opacity:${op}"><rect x="4" y="23" width="22" height="7" rx="2" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/><path d="M11 23l2-11h4l2 11z" fill="${col}"/><circle cx="15" cy="9" r="5.5" fill="${col}" stroke="#0f172a" stroke-width="1.3"/></svg>`;
-    if (shape === 'cup') return `<svg viewBox="0 0 30 32" width="22" height="24" style="opacity:${op}"><path d="M7 9h14l-1.5 18a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2z" fill="${col}" stroke="#0f172a" stroke-width="1.4"/><rect x="5.5" y="6" width="17" height="3.5" rx="1.5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.2"/></svg>`;
-    if (shape === 'screen') return `<svg viewBox="0 0 42 30" width="32" height="23" style="opacity:${op}"><rect x="2" y="2" width="38" height="24" rx="2.5" fill="#0f172a"/><rect x="4.5" y="4.5" width="33" height="19" rx="1.5" fill="${col}"/><path d="M19 9l4 9h-8z" fill="#fff" opacity=".9"/></svg>`;
-    if (shape === 'cable') return `<svg viewBox="0 0 38 30" width="28" height="22" style="opacity:${op}"><path d="M5 20c5-12 12-12 16 0s11 10 13-4" fill="none" stroke="${col}" stroke-width="3.6" stroke-linecap="round"/><rect x="27" y="10" width="8" height="6" rx="1.5" fill="#0f172a"/></svg>`;
-    if (shape === 'puddle') return `<svg viewBox="0 0 46 24" width="34" height="18" style="opacity:.82"><ellipse cx="23" cy="13" rx="19" ry="8" fill="${col}"/><ellipse cx="17" cy="10" rx="7" ry="2.5" fill="#fff" opacity=".45"/></svg>`;
-    if (shape === 'usb') return `<svg viewBox="0 0 34 18" width="24" height="13" style="opacity:${op}"><rect x="2" y="4" width="20" height="10" rx="2" fill="${col}" stroke="#0f172a" stroke-width="1.3"/><rect x="22" y="5.5" width="9" height="7" rx="1" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.1"/></svg>`;
-    if (shape === 'key') return `<svg viewBox="0 0 34 20" width="24" height="15" style="opacity:${op}"><circle cx="9" cy="10" r="5.5" fill="none" stroke="${col}" stroke-width="3"/><path d="M14 10h16v4h-3v-2h-3v2h-3v-2" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/></svg>`;
-    if (shape === 'crate') return `<svg viewBox="0 0 36 32" width="28" height="25" style="opacity:${op}"><rect x="3" y="5" width="30" height="24" rx="2.5" fill="${col}" stroke="#0f172a" stroke-width="1.5"/><rect x="13" y="5" width="10" height="7" fill="#fef3c7" opacity=".8"/></svg>`;
-    if (shape === 'medkit') return `<svg viewBox="0 0 36 30" width="26" height="22" style="opacity:${op}"><rect x="3" y="6" width="30" height="21" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/><rect x="15" y="10" width="6" height="13" rx="1" fill="${col}"/><rect x="11.5" y="13.5" width="13" height="6" rx="1" fill="${col}"/></svg>`;
-    return `<svg viewBox="0 0 32 22" width="24" height="17" style="opacity:${op}"><rect x="3" y="5" width="26" height="12" rx="2.5" fill="${col}" stroke="#0f172a" stroke-width="1.4"/></svg>`;
-  },
-
-  _apply2DTransform() {
-    const wrap = document.getElementById('o3d2dCanvas');
-    if (!wrap) return;
-    wrap.style.transform = `translate(${this._2dPanX}px, ${this._2dPanY}px) scale(${this._2dZoom})`;
-  },
-
-  _build2DScene(rm) {
-    const vp = document.getElementById('o3dViewport');
-    if (!vp) return;
-    this._2dZoom = 1; this._2dPanX = 0; this._2dPanY = 0;
-
-    // 22 realistic decoy items scattered across the real office photo so target items are genuinely challenging to spot!
-    const decoyShapes = ['book', 'folder', 'cup', 'card', 'box', 'usb', 'key', 'stamp', 'book', 'folder', 'cup'];
-    const decoyCols = [0x64748b, 0x475569, 0x78716c, 0x92400e, 0x334155, 0x57534e, 0xa16207, 0x3b82f6, 0x94a3b8, 0x52525b, 0x854d0e];
-    const decoys = [];
-    for (let i = 0; i < 22; i++) {
-      const dx = 10 + ((i * 37 + rm.id * 19 + 13) % 80);
-      const dy = 18 + ((i * 29 + rm.id * 23 + 11) % 68);
-      const rot = ((i * 41) % 34) - 17;
-      decoys.push(`<button type="button" class="o2d-prop o2d-decoy" data-o2d-miss="1" style="left:${dx}%;top:${dy}%;transform:translate(-50%,-50%) rotate(${rot}deg) scale(.86)" aria-label="Office item">${this._svg2DProp(decoyShapes[i % decoyShapes.length], decoyCols[i % decoyCols.length], true)}</button>`);
-    }
-
-    const targetsHtml = rm.items.filter(it => !this._foundLocal.has(it.id)).map((it, idx) => {
-      const [px, py] = it.p2d || [25 + idx * 14, 52];
-      const rot = ((idx * 17 + rm.id * 7) % 24) - 12;
-      return `<button type="button" class="o2d-prop o2d-target" data-o2d-id="${it.id}" style="left:${px}%;top:${py}%;transform:translate(-50%,-50%) rotate(${rot}deg)" aria-label="Hidden office object">${this._svg2DProp(it.shape, it.color, false)}</button>`;
-    }).join('');
-
-    vp.innerHTML = `<div class="o2d-stage" id="o3d2dStage">
-      <div class="o2d-canvas" id="o3d2dCanvas">
-        <img src="${this.esc(rm.photo || 'img/offices/week1.jpg')}" alt="${this.esc(rm.title)}" class="o2d-photo" draggable="false">
-        ${decoys.join('')}
-        ${targetsHtml}
-      </div>
-      <div class="o2d-zoom-bar">
-        <button type="button" class="o3d-pill-btn" data-o2d-z="in" title="Zoom In">＋</button>
-        <button type="button" class="o3d-pill-btn" data-o2d-z="out" title="Zoom Out">－</button>
-      </div>
-    </div>`;
-
-    const stage = document.getElementById('o3d2dStage');
-    let drag = false, moved = 0, lx = 0, ly = 0;
-
-    stage.addEventListener('pointerdown', e => {
-      if (e.target.closest('[data-o2d-z]')) return;
-      drag = true; moved = 0; lx = e.clientX; ly = e.clientY;
-    });
-    stage.addEventListener('pointermove', e => {
-      if (!drag) return;
-      const dx = e.clientX - lx, dy = e.clientY - ly;
-      moved += Math.hypot(dx, dy);
-      lx = e.clientX; ly = e.clientY;
-      if (this._2dZoom > 1.02) {
-        const maxX = (stage.clientWidth * (this._2dZoom - 1)) / 2;
-        const maxY = (stage.clientHeight * (this._2dZoom - 1)) / 2;
-        this._2dPanX = Math.max(-maxX, Math.min(maxX, this._2dPanX + dx));
-        this._2dPanY = Math.max(-maxY, Math.min(maxY, this._2dPanY + dy));
-        this._apply2DTransform();
-      }
-    });
-    stage.addEventListener('pointerup', e => {
-      const zBtn = e.target.closest('[data-o2d-z]');
-      if (zBtn) {
-        this._2dZoom = zBtn.dataset.o2dZ === 'in' ? Math.min(2.6, this._2dZoom + 0.35) : Math.max(1, this._2dZoom - 0.35);
-        if (this._2dZoom <= 1.02) { this._2dPanX = 0; this._2dPanY = 0; }
-        this._apply2DTransform();
-        return;
-      }
-      const wasClick = drag && moved < 10;
-      drag = false;
-      if (!wasClick) return;
-      const tBtn = e.target.closest('[data-o2d-id]');
-      if (tBtn) {
-        const item = rm.items.find(x => x.id === tBtn.dataset.o2dId);
-        if (item && !this._foundLocal.has(item.id)) {
-          tBtn.classList.add('o2d-found');
-          setTimeout(() => tBtn.remove(), 420);
-          this._onFind({ item, mesh: null });
-          return;
-        }
-      }
-      this._onMiss();
-    });
-    stage.addEventListener('wheel', e => {
-      e.preventDefault();
-      this._2dZoom = Math.max(1, Math.min(2.6, this._2dZoom - e.deltaY * 0.0015));
-      if (this._2dZoom <= 1.02) { this._2dPanX = 0; this._2dPanY = 0; }
-      this._apply2DTransform();
-    }, { passive: false });
   },
 
   _makeItemMesh(THREE, item) {
@@ -650,6 +495,207 @@ SPES.Office3D = {
     return tex;
   },
 
+  _makeTileFloorTex(THREE) {
+    // Realistic 60x60cm architectural light-gray matte ceramic office tiles with subtle stone veining (Week 3 Photo 3)
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 1024;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#d6d9de';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const n = 8, s = 1024 / n;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const v = ((x * 17 + y * 31) % 7) - 3;
+        ctx.fillStyle = `rgb(${214 + v},${217 + v},${222 + v})`;
+        ctx.fillRect(x * s + 2, y * s + 2, s - 4, s - 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x * s + 4, y * s + 4, s - 8, 6);
+        ctx.strokeStyle = 'rgba(148,163,184,0.38)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x * s + 1, y * s + 1, s - 2, s - 2);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  },
+
+  _makeOakFurnitureTex(THREE, hex) {
+    // Realistic fine natural oak veneer grain for desks, tables, bookcases & benches
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const col = new THREE.Color(hex || 0xd6ad7c);
+    ctx.fillStyle = '#' + col.getHexString();
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 95; i++) {
+      const y = (i / 95) * 512;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(92,52,18,0.12)' : 'rgba(255,244,225,0.09)';
+      ctx.lineWidth = 1 + (i % 3);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(170, y + Math.sin(i) * 5, 340, y - Math.cos(i) * 5, 512, y);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  },
+
+  _makeFabricTex(THREE, hex) {
+    // Realistic finely woven acoustic linen/felt texture for cubicle partitions, benches & lounge sofas
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const col = new THREE.Color(hex || 0xe6dfd0);
+    ctx.fillStyle = '#' + col.getHexString();
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = 'rgba(0,0,0,0.045)';
+    for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let x = 0; x < 256; x += 4) ctx.fillRect(x, 0, 1, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    return tex;
+  },
+
+  _makeWallPlasterTex(THREE, hex) {
+    // Soft architectural plaster wall with natural ambient occlusion gradient near floor & ceiling
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const col = new THREE.Color(hex || 0xf6f2ea);
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#' + col.clone().multiplyScalar(0.95).getHexString());
+    g.addColorStop(0.18, '#' + col.getHexString());
+    g.addColorStop(0.84, '#' + col.getHexString());
+    g.addColorStop(1, '#' + col.clone().multiplyScalar(0.89).getHexString());
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
+  _makeSkylineWindowTex(THREE) {
+    // Sunlit city skyline & clouds through panoramic glass windows (Week 2 & Week 3 Photos)
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const sky = ctx.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, '#c7e2f8');
+    sky.addColorStop(0.55, '#eef6fc');
+    sky.addColorStop(1, '#dce5ee');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 512, 512);
+    // Soft clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const [cx, cy, rx, ry] of [[120, 90, 90, 26], [360, 120, 110, 30], [230, 65, 80, 20]]) {
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // Distant skyscrapers
+    const bldgs = [[20, 240, 52, 272, '#9fb6cc'], [82, 190, 64, 322, '#8da7c0'], [155, 145, 58, 367, '#7c9ab6'], [225, 220, 70, 292, '#a7bcd0'], [308, 175, 62, 337, '#89a3bc'], [382, 210, 55, 302, '#9bb2c8'], [446, 250, 54, 262, '#adc0d2']];
+    for (const [bx, by, bw, bh, bc] of bldgs) {
+      ctx.fillStyle = bc;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let wy = by + 10; wy < 490; wy += 16) ctx.fillRect(bx + 6, wy, bw - 12, 6);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
+  _makeGardenWindowTex(THREE) {
+    // Sunlit green leafy trees & brick building outside tall black-framed windows (Week 4 Photo 4)
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const sky = ctx.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, '#dbeafe');
+    sky.addColorStop(0.5, '#f1f5f9');
+    sky.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 512);
+    // Warm brick building facade in background
+    ctx.fillStyle = '#9b8d84';
+    ctx.fillRect(190, 120, 322, 392);
+    ctx.fillStyle = '#475569';
+    for (let r = 0; r < 4; r++) for (let col = 0; col < 3; col++) ctx.fillRect(220 + col * 92, 160 + r * 86, 52, 62);
+    // Lush sunlit green tree foliage
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = i % 3 === 0 ? '#2e6f3e' : (i % 2 === 0 ? '#4d8b47' : '#74a857');
+      const lx = ((i * 53) % 440) + 20, ly = ((i * 41) % 320) + 15;
+      ctx.beginPath(); ctx.arc(lx, ly, 36 + (i % 24), 0, Math.PI * 2); ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
+  _makeCurtainTex(THREE) {
+    // Soft sunlit sheer pleated white curtain folds (Week 1 Photo 1)
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    for (let x = 0; x < 512; x++) {
+      const wave = Math.sin((x / 512) * Math.PI * 26) * 0.5 + 0.5;
+      const v = Math.round(234 + wave * 21);
+      ctx.fillStyle = `rgb(${v},${v},${v - 2})`;
+      ctx.fillRect(x, 0, 1, 512);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
+  _makeStripedGlassTex(THREE) {
+    // Horizontal frosted louver stripe glass for Week 3 modular cubicles (Photo 3)
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(235,244,252,0.55)';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = 'rgba(71,85,105,0.45)';
+    for (let y = 8; y < 120; y += 14) ctx.fillRect(0, y, 256, 5);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
+  _makeAbstractArtTex(THREE, variant) {
+    // Rich modern gallery abstract canvases matching Photo 4 back wall
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const palettes = [
+      ['#f3ead8', '#b91c1c', '#d97706', '#1e293b', '#84cc16'],
+      ['#1e293b', '#dc2626', '#f59e0b', '#2563eb', '#f8fafc'],
+      ['#dce8c6', '#65a30d', '#a16207', '#4d7c0f', '#fef08a']
+    ];
+    const pal = palettes[variant % palettes.length];
+    ctx.fillStyle = pal[0]; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = pal[(i % (pal.length - 1)) + 1];
+      ctx.globalAlpha = 0.78;
+      ctx.save();
+      ctx.translate((i * 47) % 220 + 18, (i * 61) % 220 + 18);
+      ctx.rotate(((i * 31) % 90) * Math.PI / 180);
+      if (i % 3 === 0) { ctx.beginPath(); ctx.arc(0, 0, 26 + (i % 24), 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-35, -18, 70 + (i % 30), 36 + (i % 24));
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
   _makeScreenTex(THREE) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 320;
@@ -755,24 +801,30 @@ SPES.Office3D = {
     shadowPlane.receiveShadow = true;
     scene.add(shadowPlane);
 
-    // Physically-Based Materials (PBR) with Procedural Textures & Reflections
-    const woodTex = this._makeWoodFloorTex(THREE, rm.floorColor || 0xf7d8ad);
+    // Physically-Based Architectural Materials (PBR) with High-Res Procedural Wood, Tile, Fabric & Window Textures
+    const floorTex = rm.week === 3 ? this._makeTileFloorTex(THREE) : this._makeWoodFloorTex(THREE, rm.floorColor || 0xd6b48a);
+    const oakTex = this._makeOakFurnitureTex(THREE, 0xcfa26e);
+    const oakLightTex = this._makeOakFurnitureTex(THREE, 0xdec096);
+    const fabricTex = this._makeFabricTex(THREE, 0xd8dce2);
+    const creamTex = this._makeFabricTex(THREE, 0xe7dfd0);
+    const wallTex = this._makeWallPlasterTex(THREE, rm.wallColor || 0xf6f3ee);
     const screenTex = this._makeScreenTex(THREE);
 
-    const mWhite = new THREE.MeshStandardMaterial({ color: 0xfcfcfc, roughness: 0.28, metalness: 0.04 });
-    const mWall = new THREE.MeshStandardMaterial({ color: rm.wallColor || 0xf8f7f3, roughness: 0.82, metalness: 0.0 });
-    const mWallRim = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
-    const mFloor = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.38, metalness: 0.05 });
-    const mOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.34, metalness: 0.06 });
-    const mSlate = new THREE.MeshStandardMaterial({ color: 0x2c3846, roughness: 0.42, metalness: 0.22 });
-    const mDark = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.36, metalness: 0.28 });
+    const mWhite = new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.34, metalness: 0.03 });
+    const mWall = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.86, metalness: 0.0 });
+    const mWallRim = new THREE.MeshStandardMaterial({ color: 0xd6dce4, roughness: 0.52 });
+    const mFloor = new THREE.MeshStandardMaterial({ map: floorTex, roughness: rm.week === 3 ? 0.24 : 0.36, metalness: rm.week === 3 ? 0.08 : 0.04 });
+    const mPlinthTrim = new THREE.MeshStandardMaterial({ color: 0x3f4a5a, roughness: 0.42, metalness: 0.25 });
+    const mOrange = new THREE.MeshStandardMaterial({ color: 0xc26138, roughness: 0.65, metalness: 0.02 });
+    const mSlate = new THREE.MeshStandardMaterial({ color: 0x2a3442, roughness: 0.44, metalness: 0.24 });
+    const mDark = new THREE.MeshStandardMaterial({ color: 0x18202c, roughness: 0.36, metalness: 0.28 });
     const mScreen = new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0x0ea5e9, emissiveMap: screenTex, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.1 });
-    const mGlass = new THREE.MeshPhysicalMaterial({ color: 0xf8fbff, roughness: 0.06, metalness: 0.05, transmission: 0.35, clearcoat: 1.0 });
+    const mGlass = new THREE.MeshPhysicalMaterial({ color: 0xf8fbff, roughness: 0.05, metalness: 0.05, transmission: 0.4, clearcoat: 1.0 });
     const mSilver = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.88 });
     const mPot = new THREE.MeshStandardMaterial({ color: 0xb85d28, roughness: 0.72, metalness: 0.02 });
     const mSoil = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.95 });
-    const mLeaf = new THREE.MeshStandardMaterial({ color: 0x289643, roughness: 0.48, metalness: 0.02 });
-    const mLeafDark = new THREE.MeshStandardMaterial({ color: 0x196e32, roughness: 0.52, metalness: 0.02 });
+    const mLeaf = new THREE.MeshStandardMaterial({ color: 0x2f7d41, roughness: 0.48, metalness: 0.02 });
+    const mLeafDark = new THREE.MeshStandardMaterial({ color: 0x1e5c2d, roughness: 0.52, metalness: 0.02 });
     const mTrunk = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.88 });
 
     const box = (gw, gh, gd, mat, x, y, z, shadow = true) => {
@@ -867,28 +919,31 @@ SPES.Office3D = {
       scene.add(g);
     };
 
-    // 1. Elevated Isometric Diorama Floor (Oak Planks) + Orange Trim + Dark Slate Plinth
-    box(6.4, 0.46, 6.4, mSlate, 0, -0.31, 0);
-    box(6.44, 0.08, 6.44, mOrange, 0, -0.05, 0);
+    // 1. Sleek Architectural Studio Base Plinth + Photorealistic Floor (Oak Planks or Gray Ceramic Tiles)
+    box(6.4, 0.36, 6.4, mDark, 0, -0.24, 0);
+    box(6.44, 0.05, 6.44, mPlinthTrim, 0, -0.04, 0);
     box(6.2, 0.06, 6.2, mFloor, 0, 0.0, 0);
 
-    // 2. Crisp White Cutaway Corner Walls + Architectural Baseboard Molding
+    // 2. Architectural Plaster Cutaway Corner Walls + Baseboard Molding
     box(0.2, 3.0, 6.4, mWall, -3.1, 1.48, 0);
     box(6.4, 3.0, 0.2, mWall, 0, 1.48, -3.1);
-    box(0.22, 0.06, 6.42, mWallRim, -3.1, 3.0, 0, false);
-    box(6.42, 0.06, 0.22, mWallRim, 0, 3.0, -3.1, false);
-    // Clean white baseboard trim along both walls
+    box(0.22, 0.05, 6.42, mWallRim, -3.1, 3.0, 0, false);
+    box(6.42, 0.05, 0.22, mWallRim, 0, 3.0, -3.1, false);
     box(0.04, 0.14, 6.2, mWhite, -2.99, 0.09, 0, false);
     box(6.2, 0.14, 0.04, mWhite, 0, 0.09, -2.99, false);
 
-    // Extra shared PBR materials for the 4 distinct architectural room styles
-    const mOak = new THREE.MeshStandardMaterial({ color: 0xd3a775, roughness: 0.44, metalness: 0.03 });
-    const mOakLight = new THREE.MeshStandardMaterial({ color: 0xdfc196, roughness: 0.42, metalness: 0.03 });
-    const mFabric = new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.85 });
-    const mCream = new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.82 });
-    const mCurtain = new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.9, transparent: true, opacity: 0.92 });
-    const mTeal = new THREE.MeshStandardMaterial({ color: 0x2f6f83, roughness: 0.6 });
-    const mCarpet = new THREE.MeshStandardMaterial({ color: 0xbcc3cc, roughness: 0.92 });
+    // Photorealistic Wood-Grain, Woven Fabric, Curtain & Window PBR Materials
+    const mOak = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.44, metalness: 0.03 });
+    const mOakLight = new THREE.MeshStandardMaterial({ map: oakLightTex, roughness: 0.4, metalness: 0.03 });
+    const mFabric = new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.88 });
+    const mCream = new THREE.MeshStandardMaterial({ map: creamTex, roughness: 0.86 });
+    const mCurtain = new THREE.MeshStandardMaterial({ map: this._makeCurtainTex(THREE), emissive: 0xfffdf7, emissiveIntensity: 0.22, roughness: 0.92 });
+    const mSkyWin = new THREE.MeshStandardMaterial({ map: this._makeSkylineWindowTex(THREE), emissive: 0xeef6ff, emissiveMap: this._makeSkylineWindowTex(THREE), emissiveIntensity: 0.35, roughness: 0.12 });
+    const mGardenWin = new THREE.MeshStandardMaterial({ map: this._makeGardenWindowTex(THREE), emissive: 0xf4f9f4, emissiveMap: this._makeGardenWindowTex(THREE), emissiveIntensity: 0.28, roughness: 0.14 });
+    const mStripeGlass = new THREE.MeshStandardMaterial({ map: this._makeStripedGlassTex(THREE), transparent: true, opacity: 0.86, roughness: 0.18 });
+    const mLedStrip = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfffbeb, emissiveIntensity: 0.95 });
+    const mTeal = new THREE.MeshStandardMaterial({ color: 0x2f6f83, roughness: 0.72 });
+    const mCarpet = new THREE.MeshStandardMaterial({ map: this._makeFabricTex(THREE, 0xb8c0ca), roughness: 0.94 });
     const addLaptop = (x, y, z, rotY = 0) => {
       const g = new THREE.Group();
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.25), mSilver);
@@ -901,11 +956,11 @@ SPES.Office3D = {
     };
 
     if (rm.week === 1) {
-      // === WEEK 1 MODEL (Photo 1): Warm Minimalist Oak Conference & Study Library ===
-      // Floor-to-ceiling sheer pleated white curtains on Left Wall
-      for (let i = 0; i < 14; i++) {
-        box(0.08, 2.86, 0.36, i % 2 ? mCurtain : mWhite, -2.94, 1.48, -2.4 + i * 0.38, false);
-      }
+      // === WEEK 1 MODEL (Photo 1): Photorealistic Oak Conference & Study Library ===
+      // Floor-to-ceiling backlit sheer pleated white curtains on Left Wall
+      box(0.07, 2.86, 5.5, mCurtain, -2.96, 1.48, 0.1, false);
+      box(0.1, 2.86, 0.48, mCream, -2.93, 1.48, -2.55, false); // Side beige drape accent
+      box(0.12, 0.12, 6.1, mWhite, -2.94, 2.94, 0, false); // Recessed curtain pelmet box
       // Tall Grid-Cubby Oak Wall Bookcase on Back Wall (3x4 cubbies stocked with books & vases)
       box(3.4, 2.55, 0.45, mOak, 0.85, 1.3, -2.76);
       for (let r = 0; r < 4; r++) box(3.36, 0.05, 0.48, mOakLight, 0.85, 0.35 + r * 0.62, -2.74);
@@ -947,12 +1002,19 @@ SPES.Office3D = {
       addLaptop(0.45, 0.83, 0.55, -0.4);
       addPlant(-1.95, 0.03, -2.35, 1.25, true);
     } else if (rm.week === 2) {
-      // === WEEK 2 MODEL (Photo 2): Modern Open Co-Working & Presentation Lounge ===
-      // Floor-to-ceiling Panoramic Glass Windows on Back-Left + Presentation TV & Whiteboard on Back-Right
+      // === WEEK 2 MODEL (Photo 2): Photorealistic Co-Working & Presentation Lounge ===
+      // Floor-to-ceiling Panoramic City Skyline Glass Windows + Side Sheer Curtains
       for (let w = 0; w < 4; w++) {
-        box(0.76, 2.55, 0.08, mSlate, -2.45 + w * 0.82, 1.42, -2.98, false);
-        box(0.68, 2.42, 0.09, mGlass, -2.45 + w * 0.82, 1.42, -2.97, false);
+        box(0.76, 2.6, 0.08, mSlate, -2.45 + w * 0.82, 1.44, -2.98, false);
+        box(0.68, 2.48, 0.09, mSkyWin, -2.45 + w * 0.82, 1.44, -2.97, false);
       }
+      box(0.32, 2.75, 0.12, mCurtain, -2.88, 1.45, -2.9, false);
+      // Floating White Acoustic Ceiling Clouds + Linear LED Light Strips (matching Photo 2 ceiling!)
+      for (const [ax, az] of [[-1.5, -1.2], [1.2, -1.2], [-1.5, 1.2], [1.2, 1.2]]) {
+        box(2.1, 0.05, 1.4, mWhite, ax, 2.96, az, false);
+      }
+      box(5.6, 0.03, 0.06, mLedStrip, 0, 2.92, -1.2, false);
+      box(5.6, 0.03, 0.06, mLedStrip, 0, 2.92, 1.2, false);
       // Large Presentation TV on rolling stand + Whiteboard + Acoustic Divider
       box(1.45, 0.88, 0.07, mDark, 1.05, 1.72, -2.62);
       box(1.36, 0.78, 0.08, mScreen, 1.05, 1.72, -2.6);
@@ -998,23 +1060,29 @@ SPES.Office3D = {
       addPlant(-2.55, 0.03, -2.25, 1.15, true);
       addPlant(-0.85, 0.03, -2.25, 1.05, true);
     } else if (rm.week === 3) {
-      // === WEEK 3 MODEL (Photo 3): Modern Light-Oak Modular Cubicle Suite ===
+      // === WEEK 3 MODEL (Photo 3): Photorealistic Light-Oak Modular Cubicle Suite ===
+      // Back-Right Panoramic City Window + Left Glass Conference Partition Wall
+      box(2.35, 1.35, 0.08, mDark, 1.55, 2.15, -2.98, false);
+      box(2.22, 1.22, 0.09, mSkyWin, 1.55, 2.15, -2.97, false);
+      for (let gp = 0; gp < 3; gp++) {
+        box(0.06, 2.85, 1.85, mGlass, -2.96, 1.45, -1.8 + gp * 1.9, false);
+        box(0.09, 2.85, 0.06, mDark, -2.95, 1.45, -2.72 + gp * 1.9, false);
+      }
       // Back-Wall Light-Oak Storage Cabinets & Bench
       box(2.2, 1.25, 0.55, mOakLight, -1.25, 0.65, -2.72);
       box(1.9, 0.48, 0.55, mWhite, 1.25, 0.26, -2.72);
       // Outer Long Light-Oak Credenza Storage Walls (Left & Right)
       box(0.55, 1.15, 4.95, mOakLight, -2.62, 0.6, 0.15);
       box(0.45, 1.15, 4.95, mOakLight, 2.68, 0.6, 0.15);
-      // 2 Facing Rows of 3 Modular Oak Cubicles (6 Workstations with Striped Translucent Glass Tops!)
+      // 2 Facing Rows of 3 Modular Oak Cubicles (6 Workstations with Striped Frosted Glass Partition Tops!)
       for (const rowX of [-1.45, 1.45]) {
-        const faceRot = rowX < 0 ? Math.PI / 2 : -Math.PI / 2;
         for (const cz of [-1.55, 0.15, 1.75]) {
           // Desk + Pedestal Drawer
           box(1.55, 0.06, 0.92, mOakLight, rowX, 0.78, cz);
           box(0.45, 0.72, 0.55, mWhite, rowX + (rowX < 0 ? 0.52 : -0.52), 0.38, cz + 0.15);
-          // Partition wall + frosted glass top strip
+          // Partition wall + striped frosted glass top strip
           box(1.62, 0.85, 0.07, mOak, rowX, 0.45, cz - 0.48);
-          box(1.62, 0.34, 0.05, mGlass, rowX, 1.05, cz - 0.48);
+          box(1.62, 0.34, 0.05, mStripeGlass, rowX, 1.05, cz - 0.48);
           box(1.64, 0.04, 0.08, mDark, rowX, 1.24, cz - 0.48);
           addLaptop(rowX, 0.82, cz - 0.1, 0);
           addChair(rowX + (rowX < 0 ? -0.05 : 0.05), cz + 0.52, Math.PI);
@@ -1022,19 +1090,21 @@ SPES.Office3D = {
       }
       addPlant(2.55, 0.03, -2.55, 0.95, true);
     } else {
-      // === WEEK 4 MODEL (Photo 4): Executive Corner-Desk Cubicle Floor with Tall Black Windows ===
-      // 3 Tall Black-Framed Paned Windows on Left Wall
+      // === WEEK 4 MODEL (Photo 4): Photorealistic Executive Corner-Desk Cubicle Floor ===
+      // 3 Tall Black-Framed Paned Windows with Sunlit Trees Outside + Warm Wall Sconces
       for (const wz of [-1.85, 0.0, 1.85]) {
-        box(0.08, 2.35, 1.18, mDark, -2.98, 1.48, wz, false);
-        box(0.09, 2.18, 1.04, mGlass, -2.97, 1.48, wz, false);
-        box(0.1, 0.05, 1.08, mDark, -2.96, 1.48, wz, false); // Window muntin bar
+        box(0.08, 2.38, 1.22, mDark, -2.98, 1.5, wz, false);
+        box(0.09, 2.22, 1.08, mGardenWin, -2.97, 1.5, wz, false);
+        box(0.11, 0.05, 1.1, mDark, -2.96, 1.5, wz, false); // Window muntin bar
       }
-      // 3 Vibrant Modern Abstract Art Frames on Back Wall
-      const artCols = [0xdc2626, 0x2563eb, 0x84cc16];
+      for (const sz of [-0.92, 0.92]) {
+        box(0.12, 0.18, 0.22, mLedStrip, -2.94, 1.95, sz, false); // Warm architectural wall sconce
+      }
+      // 3 Richly Painted Modern Abstract Art Canvases on Back Wall
       for (let a = 0; a < 3; a++) {
-        const am = new THREE.MeshStandardMaterial({ color: artCols[a], roughness: 0.55 });
+        const am = new THREE.MeshStandardMaterial({ map: this._makeAbstractArtTex(THREE, a), roughness: 0.62 });
         box(0.95, 0.88, 0.06, mDark, -0.3 + a * 1.15, 2.15, -2.97, false);
-        box(0.86, 0.78, 0.07, am, -0.3 + a * 1.15, 2.15, -2.96, false);
+        box(0.88, 0.8, 0.07, am, -0.3 + a * 1.15, 2.15, -2.96, false);
       }
       // 4 Cream-Fabric Black-Trimmed Executive Corner L-Cubicles with Dual Monitors & Printers
       for (const [cx, cz] of [[-1.15, 1.15], [1.25, 1.15], [-1.15, -1.25], [1.25, -1.25]]) {
@@ -1334,20 +1404,6 @@ SPES.Office3D = {
   },
 
   triggerHint() {
-    if (this._viewMode === '2d') {
-      const rm = this.ROOMS[this._roomIdx];
-      const rem = rm ? rm.items.find(it => !this._foundLocal.has(it.id)) : null;
-      if (!rem) return;
-      const el = document.querySelector(`[data-o2d-id="${rem.id}"]`);
-      if (el) {
-        el.classList.remove('o2d-hint');
-        void el.offsetWidth;
-        el.classList.add('o2d-hint');
-        setTimeout(() => el.classList.remove('o2d-hint'), 2600);
-      }
-      this._showToast(`💡 Hint: Look for "${rem.name}" glowing in the photo!`, 'info');
-      return;
-    }
     if (!this._targets.length) return;
     const pick = this._targets[0];
     this._hintMesh = pick.mesh;
