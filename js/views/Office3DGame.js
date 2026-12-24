@@ -165,8 +165,8 @@ SPES.Office3D = {
     return `<section class="o3d-section">
       <div class="o3d-hd">
         <div>
-          <h2>3D Office Weekly Missions <span class="tag gold">8 Rooms · 2 / Week</span></h2>
-          <p class="muted">Explore a 360° 3D Capitol office! Find SPES items &amp; fix workplace hazards. <b>+20 pts</b> per correct item, <b>−1 pt</b> per wrong click. Complete each room to unlock the next!</p>
+          <h2>3D Office Weekly Missions <span class="tag gold">8 Rooms · 100 pts / Room</span></h2>
+          <p class="muted">Explore a 360° 3D Capitol office! Find 5 SPES items or fix hazards to earn <b>100 pts per room (+20 pts each)</b>. Wrong click: <b>−5 pts</b> · Hint: <b>−5 pts</b>. Complete each room to unlock the next!</p>
         </div>
         <div class="o3d-prog-pill"><b>${done} / 8</b><span>3D Rooms Done</span></div>
       </div>
@@ -205,7 +205,7 @@ SPES.Office3D = {
     const modeInstr = rm.mode === 'hazard'
       ? 'Your mission is to find and fix 5 workplace safety and data privacy hazards hidden inside this 3D Capitol office.'
       : 'Your mission is to search and find 5 essential SPES office items hidden around this 3D Capitol office.';
-    return `Hello, ${first}! Welcome to Week ${rm.week}, 3D Room ${rm.id + 1}: ${rm.title}. ${modeInstr} Here are the mechanics: drag anywhere to rotate the 3D office 360 degrees, scroll or pinch to zoom, and tap or click the target items. You earn plus 20 points for every correct item you find, and minus 1 point for each wrong click. Complete all 5 items to unlock the next room. Good luck, ${first}!`;
+    return `Hello, ${first}! Welcome to Week ${rm.week}, 3D Room ${rm.id + 1}: ${rm.title}. ${modeInstr} Here are the mechanics: drag anywhere to rotate the 3D office 360 degrees, scroll or pinch to zoom, and tap or click the target items. You earn plus 20 points per correct item for a total of 100 points per room, minus 5 points for each wrong click, and minus 5 points if you use a hint. Complete all 5 items to unlock the next room. Good luck, ${first}!`;
   },
 
   stopVoice() {
@@ -262,10 +262,10 @@ SPES.Office3D = {
         <p>${this.esc(speech)}</p>
       </div>
       <div class="o3d-rules-grid">
-        <div class="o3d-rule"><b>🎯 Goal</b><span>Find all 5 ${rm.mode === 'hazard' ? 'office hazards' : 'SPES items'}</span></div>
-        <div class="o3d-rule"><b>🔄 Controls</b><span>Drag to rotate 360° · Tap item</span></div>
+        <div class="o3d-rule"><b>🎯 Goal</b><span>Find all 5 ${rm.mode === 'hazard' ? 'office hazards' : 'SPES items'} (100 pts/room)</span></div>
+        <div class="o3d-rule"><b>💡 Hint Penalty</b><span>−5 points per hint used</span></div>
         <div class="o3d-rule ok"><b>⭐ Correct</b><span>+20 points per item found</span></div>
-        <div class="o3d-rule bad"><b>⚠️ Wrong Click</b><span>−1 point per missed click</span></div>
+        <div class="o3d-rule bad"><b>⚠️ Wrong Click</b><span>−5 points per wrong item</span></div>
       </div>
       <div class="o3d-brief-acts">
         <button type="button" class="btn alt" data-o3d="replay_voice">🔊 Replay Jarvis</button>
@@ -288,7 +288,9 @@ SPES.Office3D = {
       if (act === 'close') this.close();
       else if (act === 'replay_voice' && this._briefSpeech) this.speakJarvis(this._briefSpeech);
       else if (act === 'enter') this.launchRoom(Number(btn.dataset.room));
-      else if (act === 'hint') this.triggerHint();
+      else if (act === 'hint') this.askHintConfirm();
+      else if (act === 'hint_confirm') { const m = document.getElementById('o3dHintModal'); if (m) m.remove(); this.triggerHint(); }
+      else if (act === 'hint_cancel') { const m = document.getElementById('o3dHintModal'); if (m) m.remove(); }
       else if (act === 'reset_cam') { this._yaw = 0.78; this._pitch = 0.56; this._dist = 9.2; this._updateCam(); }
       else if (act === 'next_room') { const nr = Number(btn.dataset.room); this.close(); this.openBriefing(nr); }
     });
@@ -346,7 +348,7 @@ SPES.Office3D = {
         <div class="o3d-stats">
           <span class="o3d-stat">Found <b id="o3dFoundCnt">${this._foundLocal.size}/5</b></span>
           <span class="o3d-stat gold">Total <b id="o3dTotalPts">${totalPts}</b></span>
-          <button type="button" class="o3d-pill-btn" data-o3d="hint" title="Highlight one remaining item">💡 Hint</button>
+          <button type="button" class="o3d-pill-btn" data-o3d="hint" title="Highlight one remaining item (−5 points per hint)">💡 Hint (−5)</button>
           <button type="button" class="o3d-pill-btn" data-o3d="reset_cam" title="Reset 3D camera">⟲</button>
         </div>
       </div>
@@ -1403,12 +1405,42 @@ SPES.Office3D = {
     this._camera.lookAt(0, 0.95, -0.2);
   },
 
-  triggerHint() {
+  askHintConfirm() {
+    if (!this._targets.length) return;
+    if (document.getElementById('o3dHintModal')) return;
+    const vp = document.getElementById('o3dViewport');
+    if (!vp) return;
+    vp.insertAdjacentHTML('beforeend', `<div class="o3d-done-overlay" id="o3dHintModal" role="dialog" aria-modal="true" aria-label="Hint Warning">
+      <div class="o3d-done-card">
+        <div style="font-size:2.2rem">⚠️</div>
+        <h3>Use Hint? (−5 Points)</h3>
+        <p>${this._isReplay
+          ? 'Highlight one remaining item in the 3D office? (Replay mode: 0 points deducted.)'
+          : 'Warning: Using a hint will deduct <b>−5 points</b> from your score for each hint used. Are you sure you want to continue?'}</p>
+        <div class="o3d-brief-acts">
+          <button type="button" class="btn alt" data-o3d="hint_cancel">Cancel</button>
+          <button type="button" class="btn" data-o3d="hint_confirm">${this._isReplay ? 'Show Hint' : 'Use Hint (−5 pts)'}</button>
+        </div>
+      </div>
+    </div>`);
+  },
+
+  async triggerHint() {
     if (!this._targets.length) return;
     const pick = this._targets[0];
     this._hintMesh = pick.mesh;
-    this._hintTimer = 2.6;
-    this._showToast(`💡 Hint: Look for "${pick.item.name}" pulsing in the 3D room!`, 'info');
+    this._hintTimer = 2.8;
+    if (SPES.Sound && SPES.Sound.on) SPES.Sound.play('bad');
+    this._showToast(
+      this._isReplay
+        ? `💡 Hint: Look for "${pick.item.name}" pulsing in the 3D room!`
+        : `💡 Hint used (−5 pts): Look for "${pick.item.name}" pulsing in the 3D room!`,
+      'info'
+    );
+    if (!this._isReplay) {
+      const r = await SPES.API.post('/api/office3d/action', { room: this._roomIdx, kind: 'hint' });
+      if (r && r.ok && r.data) this._syncUserPointsAndProgress(r.data);
+    }
   },
 
   _showToast(msg, kind = 'ok') {
@@ -1448,7 +1480,7 @@ SPES.Office3D = {
     if (SPES.Sound && SPES.Sound.on) SPES.Sound.play('bad');
     const vp = document.getElementById('o3dViewport');
     if (vp) { vp.classList.remove('miss-shake'); void vp.offsetWidth; vp.classList.add('miss-shake'); }
-    this._showToast(this._isReplay ? 'Not a target item! (Replay mode)' : '✕ Not a target item! (−1 point)', 'bad');
+    this._showToast(this._isReplay ? 'Not a target item! (Replay mode)' : '✕ Wrong item! (−5 points)', 'bad');
 
     if (!this._isReplay) {
       const r = await SPES.API.post('/api/office3d/action', { room: this._roomIdx, kind: 'miss' });

@@ -1388,7 +1388,7 @@ route('POST', '/api/office3d/action', ['beneficiary'], async ({ user, body }) =>
   const kind = str(body.kind, 12);
   const itemId = str(body.itemId, 40);
   if (!Number.isInteger(room) || room < 0 || room >= OFFICE3D_ITEMS.length) fail(400, 'Invalid 3D room.');
-  if (kind !== 'find' && kind !== 'miss') fail(400, 'Invalid action.');
+  if (kind !== 'find' && kind !== 'miss' && kind !== 'hint') fail(400, 'Invalid action.');
 
   const { data: prof } = await sb.from('profiles').select('settings').eq('id', user.id).maybeSingle();
   const settings = (prof && prof.settings && typeof prof.settings === 'object') ? { ...prof.settings } : {};
@@ -1402,8 +1402,8 @@ route('POST', '/api/office3d/action', ['beneficiary'], async ({ user, body }) =>
 
   const key = String(room);
   const cur = office3d.rooms[key]
-    ? { found: [...(office3d.rooms[key].found || [])], done: !!office3d.rooms[key].done, wrong: Number(office3d.rooms[key].wrong || 0) }
-    : { found: [], done: false, wrong: 0 };
+    ? { found: [...(office3d.rooms[key].found || [])], done: !!office3d.rooms[key].done, wrong: Number(office3d.rooms[key].wrong || 0), hints: Number(office3d.rooms[key].hints || 0) }
+    : { found: [], done: false, wrong: 0, hints: 0 };
 
   // Replay mode (already completed): no extra points added or deducted
   if (cur.done) {
@@ -1419,15 +1419,19 @@ route('POST', '/api/office3d/action', ['beneficiary'], async ({ user, body }) =>
     ok = true;
     if (!cur.found.includes(itemId)) {
       cur.found.push(itemId);
-      delta = 20;
+      delta = 20; // 5 items x 20 pts = 100 pts per room
       if (cur.found.length >= OFFICE3D_ITEMS[room].length) {
         cur.done = true;
         justFinished = true;
       }
     }
+  } else if (kind === 'hint') {
+    ok = true;
+    cur.hints++;
+    delta = -5;
   } else {
     cur.wrong++;
-    delta = -1;
+    delta = -5;
   }
 
   const total = delta !== 0
