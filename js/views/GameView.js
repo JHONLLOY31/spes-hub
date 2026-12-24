@@ -86,6 +86,8 @@ Object.assign(SPES.GameView, {
   lobby(G, u) {
     const done = G.completed(u.id);
     return `<div class="ghead"><div><h1>Learning games</h1><p class="muted">+20 for every correct answer, −1 for every wrong one. Your points update instantly and are never lost.</p></div>${this.mute()}<div class="pill"><span>Total points</span><b id="tp">${G.total(u.id)}</b></div></div>
+      ${SPES.Office3D ? SPES.Office3D.renderLobbySection(u) : ''}
+      <h2 style="margin:1.3rem 0 .45rem;font-size:1.05rem">20 Interactive Quiz &amp; Word Rooms</h2>
       <div class="bar"><i style="width:${done * 5}%"></i></div>
       <p class="muted">${done} of 20 rooms complete ${G.hasCertificate(u.id) ? '· <button class="link" data-act="cert">View certificate</button>' : ''}</p>
       <div class="tiles">${G.TITLES.map((t, i) => {

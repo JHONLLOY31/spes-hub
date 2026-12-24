@@ -1371,6 +1371,77 @@ route('POST', '/api/games/answer', ['beneficiary'], async ({ user, body }) => {
   return [200, { ok, delta, total, progress: r }];
 });
 
+// ---- Weekly 3D Office Missions (8 Rooms = 2/Week for 20-Day SPES Cycle; +20 per find, -1 per wrong click) ----
+const OFFICE3D_ITEMS = [
+  ['spes_id', 'dtr_book', 'stamp', 'memo_env', 'stapler'],
+  ['pis_laptop', 'coffee_printer', 'tangled_cable', 'wet_floor', 'public_pis'],
+  ['pis_folder', 'batch_binder', 'usb_drive', 'clipboard', 'cabinet_key'],
+  ['unshredded', 'open_drawer', 'blocked_exit', 'sticky_pw', 'lost_id'],
+  ['holiday_memo', 'excuse_tray', 'journal_book', 'toner_box', 'first_aid'],
+  ['phish_screen', 'loose_usb', 'overload_strip', 'messy_stack', 'spray_bottle'],
+  ['report_docx', 'signed_dtr', 'spes_cert', 'eval_form', 'clearance_stamp'],
+  ['unreturned_key', 'left_monitor', 'unarchived_pis', 'ink_spill', 'guest_log']
+];
+
+route('POST', '/api/office3d/action', ['beneficiary'], async ({ user, body }) => {
+  const room = Number(body.room);
+  const kind = str(body.kind, 12);
+  const itemId = str(body.itemId, 40);
+  if (!Number.isInteger(room) || room < 0 || room >= OFFICE3D_ITEMS.length) fail(400, 'Invalid 3D room.');
+  if (kind !== 'find' && kind !== 'miss') fail(400, 'Invalid action.');
+
+  const { data: prof } = await sb.from('profiles').select('settings').eq('id', user.id).maybeSingle();
+  const settings = (prof && prof.settings && typeof prof.settings === 'object') ? { ...prof.settings } : {};
+  const office3d = (settings.office3d && typeof settings.office3d === 'object') ? { rooms: { ...(settings.office3d.rooms || {}) } } : { rooms: {} };
+
+  // Enforce sequential room unlock: previous room must be completed before entering/scoring next room
+  if (room > 0) {
+    const prev = office3d.rooms[String(room - 1)];
+    if (!prev || !prev.done) fail(403, `Complete 3D Room ${room} first to unlock 3D Room ${room + 1}.`);
+  }
+
+  const key = String(room);
+  const cur = office3d.rooms[key]
+    ? { found: [...(office3d.rooms[key].found || [])], done: !!office3d.rooms[key].done, wrong: Number(office3d.rooms[key].wrong || 0) }
+    : { found: [], done: false, wrong: 0 };
+
+  // Replay mode (already completed): no extra points added or deducted
+  if (cur.done) {
+    const { data: ptRow } = await sb.from('points').select('total').eq('user_id', user.id).maybeSingle();
+    return [200, { ok: kind === 'find', delta: 0, total: ptRow ? ptRow.total : 0, office3d, replay: true }];
+  }
+
+  let delta = 0;
+  let ok = false;
+  let justFinished = false;
+  if (kind === 'find') {
+    if (!OFFICE3D_ITEMS[room].includes(itemId)) fail(400, 'Unknown target item.');
+    ok = true;
+    if (!cur.found.includes(itemId)) {
+      cur.found.push(itemId);
+      delta = 20;
+      if (cur.found.length >= OFFICE3D_ITEMS[room].length) {
+        cur.done = true;
+        justFinished = true;
+      }
+    }
+  } else {
+    cur.wrong++;
+    delta = -1;
+  }
+
+  const total = delta !== 0
+    ? await awardPoints(user.id, delta)
+    : ((await sb.from('points').select('total').eq('user_id', user.id).maybeSingle()).data?.total || 0);
+
+  office3d.rooms[key] = cur;
+  settings.office3d = office3d;
+  await sb.from('profiles').update({ settings }).eq('id', user.id);
+  if (justFinished) await logActivity(user.id, `Completed 3D Office Room ${room + 1}`);
+
+  return [200, { ok, delta, total, office3d, completed: justFinished }];
+});
+
 // ---- On-Demand Secure PIS Fetch (Office Head only — never bulk-dumped in /api/bootstrap) ----
 route('GET', '/api/profile/:id/pis', ['head'], async ({ params }) => {
   const { data, error } = await sb.from('profiles').select('id, pis').eq('id', params.id).maybeSingle();

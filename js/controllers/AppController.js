@@ -1301,6 +1301,10 @@ SPES.App = {
       if (!r.ok) { this.flash(r.error); await SPES.API.bootstrap(); this.render(); }
       return;
     }
+    else if (a === 'office3d_brief' && SPES.Office3D) {
+      SPES.Office3D.openBriefing(Number(d.room));
+      return;
+    }
     else if (this.GAME_ACTS.includes(a)) { if (SPES.Games.act(a, d) === 'skip') return; }
     this.render();
   },
