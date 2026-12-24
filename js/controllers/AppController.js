@@ -301,17 +301,52 @@ SPES.App = {
           const changed = prevSig !== cleanSig(next) || prevTyping !== nextTyping;
           if (changed) {
             if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('msgIn');
-            const input = document.getElementById('chatInput');
-            const draft = input ? input.value : '';
-            const focused = input && document.activeElement === input;
             if (this.s.chatPeer && next.some(m => m.from === this.s.chatPeer && m.to === u.id && !m.readAt && !m.unsent)) {
               SPES.API.post('/api/messages/read', { from: this.s.chatPeer });
             }
-            this.anim = false;
-            this.render();
-            const ni = document.getElementById('chatInput');
-            if (ni && draft) ni.value = draft;
-            if (ni && focused) ni.focus({ preventScroll: true });
+            // Zero-blink surgical Messenger sync: patch #chatMsgs in place instead of rebuilding the whole page!
+            const box = document.getElementById('chatMsgs');
+            const peerObj = this.s.chatPeer ? SPES.UserModel.byId(this.s.chatPeer) : null;
+            if (box && peerObj && SPES.ChatView && SPES.ChatView.renderBubbleRow) {
+              const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+              const th = SPES.ChatView.thread(u, peerObj.id);
+              const lastMine = [...th].reverse().find(m => m.from === u.id && !m.unsent) || null;
+              const emptyNote = box.querySelector('.chat-empty-note');
+              if (emptyNote && th.length) emptyNote.remove();
+              const oldTyp = box.querySelector('.typing-bub');
+              if (oldTyp && oldTyp.closest('.bub-row')) oldTyp.closest('.bub-row').remove();
+
+              for (const m of th) {
+                const existingRow = box.querySelector(`[data-row-mid="${m.id}"]`);
+                const html = SPES.ChatView.renderBubbleRow(u, peerObj, existingRow ? m : { ...m, _justSent: true }, { lastMine });
+                if (!existingRow) {
+                  box.insertAdjacentHTML('beforeend', html);
+                } else {
+                  const prevM = prevList.find(x => x.id === m.id);
+                  const rowChanged = !prevM
+                    || prevM.body !== m.body
+                    || prevM.unsent !== m.unsent
+                    || prevM.editedAt !== m.editedAt
+                    || prevM.readAt !== m.readAt
+                    || JSON.stringify(prevM.reactions || {}) !== JSON.stringify(m.reactions || {})
+                    || (lastMine && lastMine.id === m.id);
+                  if (rowChanged) existingRow.outerHTML = html;
+                }
+              }
+              if (nextTyping) {
+                box.insertAdjacentHTML('beforeend', '<div class="bub-row theirs msg-pop-in"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>');
+              }
+              if (wasAtBottom) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+            } else {
+              const input = document.getElementById('chatInput');
+              const draft = input ? input.value : '';
+              const focused = input && document.activeElement === input;
+              this.anim = false;
+              this.render();
+              const ni = document.getElementById('chatInput');
+              if (ni && draft) ni.value = draft;
+              if (ni && focused) ni.focus({ preventScroll: true });
+            }
           }
         }
       } finally { this._chatPollBusy = false; }
