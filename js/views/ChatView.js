@@ -404,14 +404,14 @@ SPES.ChatView = {
               bubbleInner = `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
             }
 
-            return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''}">
+            return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''} ${m._justSent ? 'msg-pop-in' : ''} ${m._pending ? 'is-sending' : ''}">
               <div class="bub-line">
-                ${mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React, edit, or unsend" aria-label="Message reactions">${smileSvg}</button>` : ''}
-                <div class="bub-wrap" ${!m.unsent && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
+                ${mine && !m.unsent && !m._pending && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React, edit, or unsend" aria-label="Message reactions">${smileSvg}</button>` : ''}
+                <div class="bub-wrap" ${!m.unsent && !m._pending && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
                   ${isEditing
                     ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
                     : `<div class="${bubbleCls}">${bubbleInner}</div>`}
-                  ${isMenu && !m.unsent && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
+                  ${isMenu && !m.unsent && !m._pending && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
                     <div class="rx-bar">${this.EMOJIS.map((em, idx) => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" style="--ri:${idx}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
                     ${mine ? `<div class="bub-sheet-acts">${canEdit ? `<button type="button" class="bt-btn glass-act" data-act="chat_edit" data-mid="${m.id}">${editSvg}<span>Edit</span></button>` : ''}<button type="button" class="bt-btn glass-act bad" data-act="chat_unsend" data-mid="${m.id}">${trashSvg}<span>Unsend</span></button></div>` : ''}
                   </div>` : ''}
@@ -419,7 +419,7 @@ SPES.ChatView = {
                 ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
               </div>
               ${reactBadges ? `<div class="rx-list">${reactBadges}</div>` : ''}
-              <small class="bub-meta">${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id ? (m.readAt ? ` · <b class="seen-ok">✓ Seen ${this.shortTime(m.readAt)}</b>` : (isAdmin ? ' · <span class="seen-wait">Not seen yet</span>' : ' · Sent')) : ''}</small>
+              <small class="bub-meta">${m._pending ? 'Sending…' : `${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id ? (m.readAt ? ` · <b class="seen-ok">✓ Seen ${this.shortTime(m.readAt)}</b>` : (isAdmin ? ' · <span class="seen-wait">Not seen yet</span>' : ' · Sent')) : ''}`}</small>
             </div>`;
           }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}!</p>`}
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}

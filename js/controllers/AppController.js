@@ -280,10 +280,15 @@ SPES.App = {
         const r = await SPES.API.get('/api/messages');
         if (r.ok && r.data) {
           const prevList = SPES.DB.get('messages', []);
-          const prevSig = JSON.stringify(prevList);
+          const prevSig = JSON.stringify(prevList.map(m => ({ ...m, _justSent: undefined })));
           const prevTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
-          const next = r.data.messages || [];
-          const gotIncoming = next.length > prevList.length && next.some(m => m.to === u.id && !prevList.some(p => p.id === m.id));
+          const serverNext = r.data.messages || [];
+          // Preserve any in-flight optimistic messages so background polls NEVER make a sent message disappear
+          const pendingLocal = prevList.filter(m => m._pending || String(m.id).startsWith('tmp_'));
+          const next = pendingLocal.length
+            ? [...serverNext, ...pendingLocal.map(m => ({ ...m, _justSent: false }))]
+            : serverNext;
+          const gotIncoming = serverNext.length > prevList.filter(m => !m._pending).length && serverNext.some(m => m.to === u.id && !prevList.some(p => p.id === m.id));
           SPES.DB.set('presence', r.data.presence || SPES.DB.get('presence', {}));
           if (r.data.peers) {
             const me = this.user();
@@ -292,7 +297,7 @@ SPES.App = {
           }
           SPES.DB.set('messages', next);
           const nextTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
-          const changed = prevSig !== JSON.stringify(next) || prevTyping !== nextTyping;
+          const changed = prevSig !== JSON.stringify(next.map(m => ({ ...m, _justSent: undefined }))) || prevTyping !== nextTyping;
           if (changed) {
             if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('msgIn');
             const input = document.getElementById('chatInput');
@@ -836,6 +841,18 @@ SPES.App = {
       return this.finishRegistration(btn);
     }
     else if (a === 'room') { s.room = d.code || null; s.roomQ = ''; s.roomDate = null; }
+    else if (a === 'delbatch' && u && u.role === 'admin' && d.code) {
+      const bLabel = d.name ? `"${d.name}" (${d.code})` : d.code;
+      if (!confirm(`Delete batch ${bLabel}? Existing beneficiary accounts will be kept but unassigned from this batch.`)) return;
+      const r = await SPES.API.del(`/api/batches/${encodeURIComponent(d.code)}`);
+      if (r.ok) {
+        SPES.DB.set('batches', SPES.BatchModel.all().filter(b => b.code !== d.code));
+        if (s.room === d.code) s.room = null;
+        this.flash(`Batch ${bLabel} deleted.`, true);
+      } else {
+        this.flash(r.error || 'Could not delete batch.');
+      }
+    }
     else if (a === 'avborder') {
       SPES.UserModel.updateLocal(u.id, { avBorder: d.v });
       this.render();
@@ -1650,10 +1667,10 @@ SPES.App = {
             : 'Event added.', true);
         } else this.flash(r.error);
       } else if (form === 'batch') {
-        const r = await M.API.post('/api/batches', { name: f.name.trim(), year: f.year, start: f.start });
+        const r = await M.API.post('/api/batches', { code: (f.code || '').trim().toUpperCase(), name: f.name.trim(), year: f.year, start: f.start });
         if (r.ok) {
           SPES.DB.set('batches', [r.data.batch, ...SPES.BatchModel.all()]);
-          this.flash('Batch created. Code: ' + r.data.batch.code, true);
+          this.flash(`Batch "${r.data.batch.name}" created. Code: ${r.data.batch.code}`, true);
         } else this.flash(r.error);
       } else if (form === 'set_start_date') {
         const uid = el.dataset.uid;
@@ -1695,16 +1712,26 @@ SPES.App = {
 
   async sendChatPayload(u, to, { body = '', image = null, audio = null } = {}) {
     if (!u || !to || (!body && !image && !audio)) return;
-    const tempId = 'tmp_' + Date.now();
-    const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, audio, readAt: null, ts: new Date().toISOString() };
-    SPES.DB.set('messages', [...SPES.ChatView.all(), optimistic]);
+    const tempId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, audio, readAt: null, ts: new Date().toISOString(), _pending: true, _justSent: true };
+    const base = SPES.ChatView.all().map(m => m._justSent ? { ...m, _justSent: false } : m);
+    SPES.DB.set('messages', [...base, optimistic]);
     this._chatScrollBottom = true;
     this.anim = false;
     this.render();
     const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
     const r = await SPES.API.post('/api/messages', { to, body, image, audio });
     if (r.ok && r.data && r.data.message) {
-      SPES.DB.set('messages', SPES.ChatView.all().map(m => m.id === tempId ? r.data.message : m));
+      const real = { ...r.data.message, _pending: false, _justSent: false };
+      const cur = SPES.ChatView.all();
+      const hasTmp = cur.some(m => m.id === tempId);
+      let merged = hasTmp
+        ? cur.map(m => m.id === tempId ? real : (m._justSent ? { ...m, _justSent: false } : m))
+        : [...cur.filter(m => m.id !== real.id).map(m => m._justSent ? { ...m, _justSent: false } : m), real];
+      // Deduplicate by id in case a poll already pulled the saved message
+      const seenIds = new Set();
+      merged = merged.filter(m => { if (seenIds.has(m.id)) return false; seenIds.add(m.id); return true; });
+      SPES.DB.set('messages', merged);
       this._chatScrollBottom = true;
       this.anim = false;
       this.render();

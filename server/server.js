@@ -733,10 +733,21 @@ route('POST', '/api/batches', ['admin'], async ({ body }) => {
     while (existingCodes.has(`B${n}-${year}`)) n++;
     tag = `B${n}`;
   }
-  const code = str(body.code, 40).toUpperCase() || `${tag}-${year}`;
+  const rawCode = str(body.code, 40).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  const code = rawCode || `${tag}-${year}`;
   const { data, error } = await sb.from('batches').insert({ name, code, year, start_date: start }).select().single();
   if (error) fail(409, `A batch with the code ${code} already exists.`);
   return [201, { batch: mapBatch(data) }];
+});
+
+route('DELETE', '/api/batches/:code', ['admin'], async ({ params }) => {
+  const code = decodeURIComponent(str(params.code, 40));
+  if (!code) fail(400, 'Batch code is required.');
+  const { data: existing } = await sb.from('batches').select('id, code, name').eq('code', code).maybeSingle();
+  if (!existing) fail(404, 'Batch not found.');
+  const { error } = await sb.from('batches').delete().eq('code', code);
+  if (error) fail(500, 'Could not delete batch: ' + error.message);
+  return [200, { deleted: code, name: existing.name }];
 });
 
 // ---- Users & Approvals ----
