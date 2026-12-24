@@ -274,13 +274,14 @@ SPES.App = {
     setInterval(async () => {
       if (document.hidden) return;
       const u = this.user();
-      if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this.s.chatEditId || this.s.chatMenuId || this.s.chatTray || this._voiceRec) return;
+      if (!u || (u.role !== 'beneficiary' && u.role !== 'admin') || this.s.tab !== 'messages' || this._chatPollBusy || this._sendingChat > 0 || this.s.chatEditId || this.s.chatMenuId || this.s.chatTray || this._voiceRec) return;
       this._chatPollBusy = true;
       try {
         const r = await SPES.API.get('/api/messages');
         if (r.ok && r.data) {
           const prevList = SPES.DB.get('messages', []);
-          const prevSig = JSON.stringify(prevList.map(m => ({ ...m, _justSent: undefined })));
+          const cleanSig = list => JSON.stringify(list.map(({ _pending, _justSent, ...rest }) => rest));
+          const prevSig = cleanSig(prevList);
           const prevTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
           const serverNext = r.data.messages || [];
           // Preserve any in-flight optimistic messages so background polls NEVER make a sent message disappear
@@ -297,7 +298,7 @@ SPES.App = {
           }
           SPES.DB.set('messages', next);
           const nextTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
-          const changed = prevSig !== JSON.stringify(next.map(m => ({ ...m, _justSent: undefined }))) || prevTyping !== nextTyping;
+          const changed = prevSig !== cleanSig(next) || prevTyping !== nextTyping;
           if (changed) {
             if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('msgIn');
             const input = document.getElementById('chatInput');
@@ -842,8 +843,14 @@ SPES.App = {
     }
     else if (a === 'room') { s.room = d.code || null; s.roomQ = ''; s.roomDate = null; }
     else if (a === 'delbatch' && u && u.role === 'admin' && d.code) {
+      s.delBatchModal = { code: d.code, name: d.name || d.code };
+    }
+    else if (a === 'delbatch_cancel') {
+      s.delBatchModal = null;
+    }
+    else if (a === 'delbatch_confirm' && u && u.role === 'admin' && d.code) {
       const bLabel = d.name ? `"${d.name}" (${d.code})` : d.code;
-      if (!confirm(`Delete batch ${bLabel}? Existing beneficiary accounts will be kept but unassigned from this batch.`)) return;
+      s.delBatchModal = null;
       const r = await SPES.API.del(`/api/batches/${encodeURIComponent(d.code)}`);
       if (r.ok) {
         SPES.DB.set('batches', SPES.BatchModel.all().filter(b => b.code !== d.code));
@@ -1712,35 +1719,67 @@ SPES.App = {
 
   async sendChatPayload(u, to, { body = '', image = null, audio = null } = {}) {
     if (!u || !to || (!body && !image && !audio)) return;
+    this._sendingChat = (this._sendingChat || 0) + 1;
     const tempId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const optimistic = { id: tempId, batch: u.batch, from: u.id, to, body, image, audio, readAt: null, ts: new Date().toISOString(), _pending: true, _justSent: true };
     const base = SPES.ChatView.all().map(m => m._justSent ? { ...m, _justSent: false } : m);
     SPES.DB.set('messages', [...base, optimistic]);
-    this._chatScrollBottom = true;
-    this.anim = false;
-    this.render();
-    const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
-    const r = await SPES.API.post('/api/messages', { to, body, image, audio });
-    if (r.ok && r.data && r.data.message) {
-      const real = { ...r.data.message, _pending: false, _justSent: false };
-      const cur = SPES.ChatView.all();
-      const hasTmp = cur.some(m => m.id === tempId);
-      let merged = hasTmp
-        ? cur.map(m => m.id === tempId ? real : (m._justSent ? { ...m, _justSent: false } : m))
-        : [...cur.filter(m => m.id !== real.id).map(m => m._justSent ? { ...m, _justSent: false } : m), real];
-      // Deduplicate by id in case a poll already pulled the saved message
-      const seenIds = new Set();
-      merged = merged.filter(m => { if (seenIds.has(m.id)) return false; seenIds.add(m.id); return true; });
-      SPES.DB.set('messages', merged);
+
+    // Zero-blink surgical DOM append: insert ONLY the new bubble into #chatMsgs without rebuilding the whole page!
+    const chatBox = document.getElementById('chatMsgs');
+    const activePeer = SPES.UserModel.byId(to) || { id: to, name: 'User', role: 'beneficiary' };
+    if (chatBox && SPES.ChatView && SPES.ChatView.renderBubbleRow) {
+      const emptyNote = chatBox.querySelector('.chat-empty-note');
+      if (emptyNote) emptyNote.remove();
+      const trayEl = document.querySelector('.chat-tray');
+      if (trayEl) trayEl.remove();
+      const pvEl = document.querySelector('.chat-img-pv');
+      if (pvEl) pvEl.remove();
+      const inp = document.getElementById('chatInput');
+      if (inp) { inp.value = ''; inp.focus({ preventScroll: true }); }
+      this.syncChatSendBtn();
+      chatBox.insertAdjacentHTML('beforeend', SPES.ChatView.renderBubbleRow(u, activePeer, optimistic, { lastMine: optimistic }));
+      chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: 'smooth' });
+    } else {
       this._chatScrollBottom = true;
       this.anim = false;
       this.render();
-      const inp2 = document.getElementById('chatInput'); if (inp2) inp2.focus({ preventScroll: true });
-    } else {
-      SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
-      this.flash(r.error || 'Could not send message.');
-      this.anim = false;
-      this.render();
+      const inp = document.getElementById('chatInput'); if (inp) inp.focus({ preventScroll: true });
+    }
+
+    try {
+      const r = await SPES.API.post('/api/messages', { to, body, image, audio });
+      if (r.ok && r.data && r.data.message) {
+        const real = r.data.message;
+        const cur = SPES.ChatView.all();
+        const hasTmp = cur.some(m => m.id === tempId);
+        let merged = hasTmp
+          ? cur.map(m => m.id === tempId ? real : (m._justSent ? { ...m, _justSent: false } : m))
+          : [...cur.filter(m => m.id !== real.id).map(m => m._justSent ? { ...m, _justSent: false } : m), real];
+        const seenIds = new Set();
+        merged = merged.filter(m => { if (seenIds.has(m.id)) return false; seenIds.add(m.id); return true; });
+        SPES.DB.set('messages', merged);
+
+        // Surgically upgrade ONLY that single bubble in place (ZERO page blink!)
+        const boxNow = document.getElementById('chatMsgs');
+        const tmpRow = boxNow && boxNow.querySelector(`[data-row-mid="${tempId}"]`);
+        if (tmpRow && SPES.ChatView && SPES.ChatView.renderBubbleRow) {
+          tmpRow.outerHTML = SPES.ChatView.renderBubbleRow(u, activePeer, real, { lastMine: real });
+        } else if (boxNow && !boxNow.querySelector(`[data-row-mid="${real.id}"]`) && SPES.ChatView && SPES.ChatView.renderBubbleRow) {
+          boxNow.insertAdjacentHTML('beforeend', SPES.ChatView.renderBubbleRow(u, activePeer, real, { lastMine: real }));
+          boxNow.scrollTop = boxNow.scrollHeight;
+        }
+      } else {
+        SPES.DB.set('messages', SPES.ChatView.all().filter(m => m.id !== tempId));
+        const boxNow = document.getElementById('chatMsgs');
+        const tmpRow = boxNow && boxNow.querySelector(`[data-row-mid="${tempId}"]`);
+        if (tmpRow) tmpRow.remove();
+        this.flash(r.error || 'Could not send message.');
+        this.anim = false;
+        this.render();
+      }
+    } finally {
+      this._sendingChat = Math.max(0, (this._sendingChat || 1) - 1);
     }
   },
 
@@ -1880,6 +1919,7 @@ SPES.App = {
         + (s.noteModal ? V.noteModal(me) : '')
         + (s.attConfirm ? V.attendanceConfirmModal() : '')
         + (s.bugModal ? V.bugModal() : '')
+        + (s.delBatchModal ? V.delBatchModal(s.delBatchModal) : '')
         + (s.zoomImg ? `<div class="modal img-lightbox" data-act="closezoom" role="dialog" aria-modal="true"><button type="button" class="lb-x" data-act="closezoom" aria-label="Close">✕</button><img src="${V.esc(s.zoomImg)}" alt="Full image"></div>` : '');
 
       const existingMain = !forceFull && document.querySelector('#app > .layout > main.content');

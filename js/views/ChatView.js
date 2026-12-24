@@ -149,6 +149,97 @@ SPES.ChatView = {
     return '';
   },
 
+  renderBubbleRow(u, active, m, opts = {}) {
+    const mine = m.from === u.id;
+    const isAdmin = u.role === 'admin';
+    const editingId = opts.editingId || null;
+    const menuMid = opts.menuMid || null;
+    const lastMine = opts.lastMine || null;
+    const myRx = (m.reactions || {})[u.id] || '';
+    const reacts = Object.values(m.reactions || {});
+    const reactCounts = reacts.reduce((acc, em) => { acc[em] = (acc[em] || 0) + 1; return acc; }, {});
+    const reactBadges = Object.entries(reactCounts).map(([em, cnt]) => `<button type="button" class="rx-pill ${myRx === em ? 'mine' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="Toggle ${em} reaction"><span>${em}</span>${cnt > 1 ? `<b>${cnt}</b>` : ''}</button>`).join('');
+    const isEditing = editingId === m.id;
+    const isMenu = String(menuMid) === String(m.id);
+    const sp = !m.unsent ? this.parseSpecial(m.body) : null;
+    const hasText = !!(m.body && m.body.trim() && !sp);
+    const canEdit = hasText && !m.audio;
+    const smileSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/></svg>';
+    const editSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const trashSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+    const micSmallSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
+    const phoneCallSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+    const videoCallSvg = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
+
+    let bubbleInner = '';
+    let bubbleCls = 'bubble';
+    if (m.unsent) {
+      bubbleInner = '<em>Message unsent</em>';
+    } else if (sp && sp.kind === 'call') {
+      const isVid = sp.mode === 'video';
+      const isMissed = sp.status === 'missed' || sp.status === 'declined' || sp.status === 'busy';
+      const canCallBack = !(u.role === 'beneficiary' && active && active.role === 'admin');
+      let title = isVid ? 'Video call' : 'Audio call';
+      let sub = '';
+      if (sp.status === 'ended') {
+        sub = sp.duration > 0 ? this.formatCallDuration(sp.duration) : 'Ended';
+      } else if (sp.status === 'missed') {
+        title = mine ? (isVid ? 'Video call' : 'Audio call') : (isVid ? 'Missed video call' : 'Missed audio call');
+        sub = mine ? 'No answer' : (canCallBack ? 'Tap to call back' : 'Missed');
+      } else if (sp.status === 'declined') {
+        sub = 'Declined';
+      } else if (sp.status === 'busy') {
+        sub = 'Busy on another call';
+      }
+      const callWhen = this.callTimeLabel(m.ts, sp.status === 'ended' ? sp.duration : 0);
+      bubbleCls = `bubble call-hist-bub ${isMissed ? 'is-missed' : 'is-ended'}`;
+      bubbleInner = `<div class="call-hist-card">
+        <div class="call-hist-top">
+          <span class="call-hist-ic ${isMissed ? 'missed' : 'ok'}">${isVid ? videoCallSvg : phoneCallSvg}</span>
+          <div class="call-hist-meta">
+            <b>${this.e(title)}</b>
+            <small>${this.e(sub)}</small>
+            ${callWhen ? `<span class="call-hist-time">${this.e(callWhen)}</span>` : ''}
+          </div>
+        </div>
+        ${canCallBack && active ? `<button type="button" class="call-hist-btn" data-act="${isVid ? 'call_video' : 'call_audio'}" data-id="${active.id}">${mine ? 'Call again' : 'Call back'}</button>` : ''}
+      </div>`;
+    } else if (sp && sp.kind === 'like') {
+      bubbleCls = 'bubble sp-like';
+      bubbleInner = '<span class="big-like" aria-label="Thumbs up">👍</span>';
+    } else if (sp && sp.kind === 'sticker') {
+      bubbleCls = 'bubble sp-sticker';
+      bubbleInner = `<div class="msg-sticker" style="background:${sp.item.bg}"><span class="stk-em">${sp.item.emoji}</span><b>${this.e(sp.item.label)}</b></div>`;
+    } else if (sp && sp.kind === 'gif') {
+      bubbleCls = 'bubble sp-gif';
+      bubbleInner = `<div class="msg-gif gif-a-${sp.item.anim}" style="background:${sp.item.bg}"><span class="gif-em">${sp.item.emoji}</span><b>${this.e(sp.item.text)}</b><em>GIF</em></div>`;
+    } else if (m.audio) {
+      bubbleCls = 'bubble voice-bub';
+      bubbleInner = `<div class="voice-msg"><span class="voice-ic glass-ic">${micSmallSvg}</span><audio controls preload="metadata" src="${m.audio}"></audio></div>${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
+    } else {
+      if (m.image && !hasText) bubbleCls = 'bubble img-only';
+      bubbleInner = `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
+    }
+
+    return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''} ${m._justSent ? 'msg-pop-in' : ''} ${m._pending ? 'is-sending' : ''}" data-row-mid="${this.e(String(m.id))}">
+      <div class="bub-line">
+        ${mine && !m.unsent && !m._pending && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React, edit, or unsend" aria-label="Message reactions">${smileSvg}</button>` : ''}
+        <div class="bub-wrap" ${!m.unsent && !m._pending && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
+          ${isEditing
+            ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
+            : `<div class="${bubbleCls}">${bubbleInner}</div>`}
+          ${isMenu && !m.unsent && !m._pending && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
+            <div class="rx-bar">${this.EMOJIS.map((em, idx) => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" style="--ri:${idx}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
+            ${mine ? `<div class="bub-sheet-acts">${canEdit ? `<button type="button" class="bt-btn glass-act" data-act="chat_edit" data-mid="${m.id}">${editSvg}<span>Edit</span></button>` : ''}<button type="button" class="bt-btn glass-act bad" data-act="chat_unsend" data-mid="${m.id}">${trashSvg}<span>Unsend</span></button></div>` : ''}
+          </div>` : ''}
+        </div>
+        ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
+      </div>
+      ${reactBadges ? `<div class="rx-list">${reactBadges}</div>` : ''}
+      <small class="bub-meta">${m._pending ? 'Sending…' : `${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id ? (m.readAt ? ` · <b class="seen-ok">✓ Seen ${this.shortTime(m.readAt)}</b>` : (isAdmin ? ' · <span class="seen-wait">Not seen yet</span>' : ' · Sent')) : ''}`}</small>
+    </div>`;
+  },
+
   render(u, peerId, q = '', editingId = null, menuMid = null, pendingImg = null, ui = {}) {
     const V = SPES.View, P = SPES.PresenceModel;
     const peers = this.peersOf(u);
@@ -341,87 +432,7 @@ SPES.ChatView = {
           </div>` : ''}
         </div>
         <div class="chat-msgs" id="chatMsgs">
-          ${th.map(m => {
-            const mine = m.from === u.id;
-            const myRx = (m.reactions || {})[u.id] || '';
-            const reacts = Object.values(m.reactions || {});
-            const reactCounts = reacts.reduce((acc, em) => { acc[em] = (acc[em] || 0) + 1; return acc; }, {});
-            const reactBadges = Object.entries(reactCounts).map(([em, cnt]) => `<button type="button" class="rx-pill ${myRx === em ? 'mine' : ''}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="Toggle ${em} reaction"><span>${em}</span>${cnt > 1 ? `<b>${cnt}</b>` : ''}</button>`).join('');
-            const isEditing = editingId === m.id;
-            const isMenu = String(menuMid) === String(m.id);
-            const sp = !m.unsent ? this.parseSpecial(m.body) : null;
-            const hasText = !!(m.body && m.body.trim() && !sp);
-            const canEdit = hasText && !m.audio;
-            const smileSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/></svg>';
-
-            let bubbleInner = '';
-            let bubbleCls = 'bubble';
-            if (m.unsent) {
-              bubbleInner = '<em>Message unsent</em>';
-            } else if (sp && sp.kind === 'call') {
-              const isVid = sp.mode === 'video';
-              const isMissed = sp.status === 'missed' || sp.status === 'declined' || sp.status === 'busy';
-              const canCallBack = !(u.role === 'beneficiary' && active.role === 'admin');
-              let title = isVid ? 'Video call' : 'Audio call';
-              let sub = '';
-              if (sp.status === 'ended') {
-                sub = sp.duration > 0 ? this.formatCallDuration(sp.duration) : 'Ended';
-              } else if (sp.status === 'missed') {
-                title = mine ? (isVid ? 'Video call' : 'Audio call') : (isVid ? 'Missed video call' : 'Missed audio call');
-                sub = mine ? 'No answer' : (canCallBack ? 'Tap to call back' : 'Missed');
-              } else if (sp.status === 'declined') {
-                sub = 'Declined';
-              } else if (sp.status === 'busy') {
-                sub = 'Busy on another call';
-              }
-              const callWhen = this.callTimeLabel(m.ts, sp.status === 'ended' ? sp.duration : 0);
-              bubbleCls = `bubble call-hist-bub ${isMissed ? 'is-missed' : 'is-ended'}`;
-              bubbleInner = `<div class="call-hist-card">
-                <div class="call-hist-top">
-                  <span class="call-hist-ic ${isMissed ? 'missed' : 'ok'}">${isVid ? videoCallSvg : phoneCallSvg}</span>
-                  <div class="call-hist-meta">
-                    <b>${this.e(title)}</b>
-                    <small>${this.e(sub)}</small>
-                    ${callWhen ? `<span class="call-hist-time">${this.e(callWhen)}</span>` : ''}
-                  </div>
-                </div>
-                ${canCallBack ? `<button type="button" class="call-hist-btn" data-act="${isVid ? 'call_video' : 'call_audio'}" data-id="${active.id}">${mine ? 'Call again' : 'Call back'}</button>` : ''}
-              </div>`;
-            } else if (sp && sp.kind === 'like') {
-              bubbleCls = 'bubble sp-like';
-              bubbleInner = '<span class="big-like" aria-label="Thumbs up">👍</span>';
-            } else if (sp && sp.kind === 'sticker') {
-              bubbleCls = 'bubble sp-sticker';
-              bubbleInner = `<div class="msg-sticker" style="background:${sp.item.bg}"><span class="stk-em">${sp.item.emoji}</span><b>${this.e(sp.item.label)}</b></div>`;
-            } else if (sp && sp.kind === 'gif') {
-              bubbleCls = 'bubble sp-gif';
-              bubbleInner = `<div class="msg-gif gif-a-${sp.item.anim}" style="background:${sp.item.bg}"><span class="gif-em">${sp.item.emoji}</span><b>${this.e(sp.item.text)}</b><em>GIF</em></div>`;
-            } else if (m.audio) {
-              bubbleCls = 'bubble voice-bub';
-              bubbleInner = `<div class="voice-msg"><span class="voice-ic glass-ic">${micSmallSvg}</span><audio controls preload="metadata" src="${m.audio}"></audio></div>${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
-            } else {
-              if (m.image && !hasText) bubbleCls = 'bubble img-only';
-              bubbleInner = `${m.image ? `<img class="chat-img" src="${m.image}" alt="Sent photo" data-act="imgzoom" data-src="${m.image}">` : ''}${hasText ? `<span>${this.e(m.body)}</span>` : ''}`;
-            }
-
-            return `<div class="bub-row ${mine ? 'mine' : 'theirs'} ${m.unsent ? 'unsent' : ''} ${isMenu ? 'menu-open' : ''} ${m._justSent ? 'msg-pop-in' : ''} ${m._pending ? 'is-sending' : ''}">
-              <div class="bub-line">
-                ${mine && !m.unsent && !m._pending && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React, edit, or unsend" aria-label="Message reactions">${smileSvg}</button>` : ''}
-                <div class="bub-wrap" ${!m.unsent && !m._pending && !isEditing ? `data-msg-hold="${m.id}"` : ''}>
-                  ${isEditing
-                    ? `<form class="bub-edit-form" data-form="chatedit" data-mid="${m.id}"><input name="body" value="${this.e(m.body)}" maxlength="1000" required autofocus><div class="row" style="gap:.35rem;margin-top:.35rem"><button class="btn" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="submit">Save</button><button class="btn alt" style="margin:0;padding:.3rem .7rem;font-size:.78rem" type="button" data-act="chat_edit_cancel">Cancel</button></div></form>`
-                    : `<div class="${bubbleCls}">${bubbleInner}</div>`}
-                  ${isMenu && !m.unsent && !m._pending && !isEditing ? `<div class="bub-sheet msg-rx-pill" role="menu">
-                    <div class="rx-bar">${this.EMOJIS.map((em, idx) => `<button type="button" class="rx-btn ${(m.reactions || {})[u.id] === em ? 'on' : ''}" style="--ri:${idx}" data-act="chat_react" data-mid="${m.id}" data-emoji="${em}" title="React ${em}">${em}</button>`).join('')}</div>
-                    ${mine ? `<div class="bub-sheet-acts">${canEdit ? `<button type="button" class="bt-btn glass-act" data-act="chat_edit" data-mid="${m.id}">${editSvg}<span>Edit</span></button>` : ''}<button type="button" class="bt-btn glass-act bad" data-act="chat_unsend" data-mid="${m.id}">${trashSvg}<span>Unsend</span></button></div>` : ''}
-                  </div>` : ''}
-                </div>
-                ${!mine && !m.unsent && !isEditing ? `<button type="button" class="msg-rx-trig" data-act="chat_msg_menu" data-mid="${m.id}" title="React to message" aria-label="React to message">${smileSvg}</button>` : ''}
-              </div>
-              ${reactBadges ? `<div class="rx-list">${reactBadges}</div>` : ''}
-              <small class="bub-meta">${m._pending ? 'Sending…' : `${this.shortTime(m.ts)}${m.editedAt && !m.unsent ? ' · Edited' : ''}${mine && lastMine && lastMine.id === m.id ? (m.readAt ? ` · <b class="seen-ok">✓ Seen ${this.shortTime(m.readAt)}</b>` : (isAdmin ? ' · <span class="seen-wait">Not seen yet</span>' : ' · Sent')) : ''}`}</small>
-            </div>`;
-          }).join('') || `<p class="muted" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}!</p>`}
+          ${th.map(m => this.renderBubbleRow(u, active, m, { editingId, menuMid, lastMine })).join('') || `<p class="muted chat-empty-note" style="text-align:center;margin:auto">Say hi to ${this.e(active.name.split(' ')[0])}!</p>`}
           ${typing ? `<div class="bub-row theirs"><div class="bubble typing-bub"><i></i><i></i><i></i></div></div>` : ''}
         </div>
         ${pendingImg ? `<div class="chat-img-pv"><img src="${pendingImg}" alt="Preview"><span class="muted">Photo ready to send</span><button type="button" class="x-btn" data-act="chat_rm_img" aria-label="Remove image">✕</button></div>` : ''}

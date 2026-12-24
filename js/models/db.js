@@ -65,7 +65,10 @@ SPES.API = {
     SPES.DB.set('progress', d.progress || {});
     SPES.DB.set('points', d.points || {});
     SPES.DB.set('presence', d.presence || {});
-    SPES.DB.set('messages', d.messages || []);
+    const prevMsgs = SPES.DB.get('messages', []);
+    const pendingMsgs = prevMsgs.filter(m => m && (m._pending || String(m.id || '').startsWith('tmp_')));
+    const incomingMsgs = d.messages || [];
+    SPES.DB.set('messages', pendingMsgs.length ? [...incomingMsgs, ...pendingMsgs] : incomingMsgs);
     if (d.gameHashes) SPES.DB.set('gameHashes', d.gameHashes);
     SPES.DB.set('answerKeyHas', !!d.answerKeyHas);
     if (save) {

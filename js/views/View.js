@@ -559,7 +559,7 @@ SPES.View = {
     if (cur) {
       const members = ben.filter(u => u.batch === cur.code), date = (o && o.date) || A.day(), q = (o && o.q) || '', rest = A.isRestDay(date);
       const present = members.filter(u => A.dayStatus(u.id, date, false)[1] === 'full').length;
-      return `${this.back('room', 'All batch rooms', '')}${this.msg(m)}<div class="roomhead"><div><h1>${this.esc(cur.name)}</h1><span class="tag gold">${this.esc(cur.code)}</span></div><div class="roomstats"><div class="stat"><span>Beneficiaries</span><b>${members.length}</b></div><div class="stat"><span>Present on ${date}</span><b>${present}</b></div><div class="stat"><span>To review</span><b>${pending(members)}</b></div></div></div>
+      return `${this.back('room', 'All batch rooms', '')}${this.msg(m)}<div class="roomhead"><div><h1>${this.esc(cur.name)}</h1><div class="row" style="gap:.5rem;align-items:center;margin-top:.2rem"><span class="tag gold">${this.esc(cur.code)}</span><button type="button" class="btn bad" style="margin:0;padding:.32rem .72rem;font-size:.78rem" data-act="delbatch" data-code="${this.esc(cur.code)}" data-name="${this.esc(cur.name)}">Delete batch</button></div></div><div class="roomstats"><div class="stat"><span>Beneficiaries</span><b>${members.length}</b></div><div class="stat"><span>Present on ${date}</span><b>${present}</b></div><div class="stat"><span>To review</span><b>${pending(members)}</b></div></div></div>
         <label for="classSearch">Search this room by name or SPES ID</label><input id="classSearch" type="search" value="${this.esc(q)}" placeholder="Type a name or SPES ID, for example 0003" autocomplete="off">
         <p id="noMatch" class="muted" hidden>No one in this room matches your search.</p>
         <section class="card online"><h3><i class="dot on"></i> Online now</h3><div id="onlinePanel">${this.onlineInner(members)}</div></section>
@@ -572,5 +572,19 @@ SPES.View = {
     return `<h1>Batch rooms</h1><p class="muted">Open a room to see its beneficiaries, search them by name or SPES ID, and review their attendance, journals and scores.</p>${this.msg(m)}
       <form class="card row" data-form="batch"><div><label>Batch code</label><input name="code" placeholder="e.g. B3-2026 (optional)" maxlength="40" autocomplete="off"></div><div><label>Batch name</label><input name="name" required placeholder="e.g. Batch 3 - 2026"></div><div><label>Year</label><input name="year" type="number" value="${new Date().getFullYear()}" required></div><div><label>Batch start date</label><input name="start" type="date" value="${SPES.AttendanceModel.day()}" required></div><button class="btn">Create batch</button></form>
       <div class="rooms2">${batches.map(b => { const members = ben.filter(u => u.batch === b.code), p = pending(members), on = members.filter(u => SPES.PresenceModel.online(u.id)).length; return `<div class="brm-wrap"><button type="button" class="brm" data-act="room" data-code="${this.esc(b.code)}"><span class="brm-code">${this.esc(b.code)}</span><b>${this.esc(b.name)}</b><span class="muted">${members.length} beneficiaries</span>${on ? `<span class="tag ok"><i class="dot on"></i> ${on} online</span>` : ''}${p ? `<em class="tag gold">${p} to review</em>` : ''}<span class="brm-go">Open room ${this.icon('back')}</span></button><button type="button" class="brm-del" data-act="delbatch" data-code="${this.esc(b.code)}" data-name="${this.esc(b.name)}" title="Delete batch ${this.esc(b.code)}" aria-label="Delete batch ${this.esc(b.code)}">Delete</button></div>`; }).join('') || '<p class="muted">No batches yet. Create the first one above.</p>'}</div>`;
+  },
+  delBatchModal(b) {
+    if (!b || !b.code) return '';
+    return `<div class="modal" role="dialog" aria-modal="true" aria-label="Confirm delete batch">
+      <div class="mbox" style="max-width:420px;text-align:center">
+        <div style="font-size:2rem;margin-bottom:.35rem">⚠️</div>
+        <h3 style="margin:.1rem 0 .4rem">Are you sure you want to delete this batch?</h3>
+        <p class="muted" style="margin:0 0 .85rem">You are about to delete batch <b>${this.esc(b.name || b.code)}</b> (<span class="tag gold">${this.esc(b.code)}</span>). Existing beneficiary accounts will be kept, but they will be unassigned from this batch.</p>
+        <div class="row" style="justify-content:center;gap:.6rem;margin-top:.5rem">
+          <button type="button" class="btn alt" style="margin:0" data-act="delbatch_cancel">Cancel</button>
+          <button type="button" class="btn bad" style="margin:0" data-act="delbatch_confirm" data-code="${this.esc(b.code)}" data-name="${this.esc(b.name || '')}">Yes, Delete Batch</button>
+        </div>
+      </div>
+    </div>`;
   }
 };
