@@ -447,58 +447,167 @@ SPES.Office3D = {
     return g;
   },
 
+  _makeWoodFloorTex(THREE, baseHex) {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 1024;
+    const ctx = c.getContext('2d');
+    const col = new THREE.Color(baseHex || 0xf4cfa0);
+    ctx.fillStyle = '#' + col.getHexString();
+    ctx.fillRect(0, 0, 1024, 1024);
+    // Warm realistic oak planks with subtle tonal variation & fine grain
+    const planks = 12;
+    const pw = 1024 / planks;
+    for (let i = 0; i < planks; i++) {
+      const shade = (i % 3 === 0) ? 'rgba(139,90,43,0.06)' : (i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(120,70,25,0.03)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(i * pw, 0, pw, 1024);
+      // Wood grain streaks
+      ctx.strokeStyle = 'rgba(120,72,28,0.07)';
+      ctx.lineWidth = 1.5;
+      for (let g = 0; g < 18; g++) {
+        const gx = i * pw + ((g * 19 + i * 11) % Math.floor(pw));
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.bezierCurveTo(gx + 3, 340, gx - 3, 680, gx, 1024);
+        ctx.stroke();
+      }
+      // Crisp plank seam
+      ctx.fillStyle = 'rgba(92,54,20,0.16)';
+      ctx.fillRect(i * pw, 0, 2, 1024);
+      const jointY = ((i * 257) % 720) + 120;
+      ctx.fillRect(i * pw, jointY, pw, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  },
+
+  _makeScreenTex(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 320;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 512, 320);
+    grad.addColorStop(0, '#0c4a6e');
+    grad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 320);
+    // Mini SPES Hub dashboard UI inside monitor screen
+    ctx.fillStyle = 'rgba(15,23,42,0.55)';
+    ctx.fillRect(0, 0, 96, 320);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(16, 22, 64, 14);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let i = 0; i < 6; i++) ctx.fillRect(16, 54 + i * 28, 56, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(116, 24, 180, 74);
+    ctx.fillRect(312, 24, 180, 74);
+    ctx.fillRect(116, 114, 376, 182);
+    ctx.fillStyle = '#38bdf8';
+    for (let b = 0; b < 7; b++) {
+      const bh = 36 + ((b * 37) % 90);
+      ctx.fillRect(142 + b * 48, 276 - bh, 26, bh);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  },
+
+  _makeEnvMap(THREE, renderer) {
+    // Procedural physical studio softbox environment for realistic metal & glass reflections
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0xeef2f7);
+    const panelMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const warmMat = new THREE.MeshBasicMaterial({ color: 0xfff3dc });
+    const coolMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe });
+    const topPanel = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), panelMat);
+    topPanel.position.set(0, 8, 0); topPanel.rotation.x = Math.PI / 2;
+    const leftPanel = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), warmMat);
+    leftPanel.position.set(-9, 3, 2); leftPanel.rotation.y = Math.PI / 2;
+    const rightPanel = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), coolMat);
+    rightPanel.position.set(9, 3, -2); rightPanel.rotation.y = -Math.PI / 2;
+    envScene.add(topPanel, leftPanel, rightPanel);
+    const rt = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return rt.texture;
+  },
+
   _buildScene(THREE, rm) {
     const vp = document.getElementById('o3dViewport');
     if (!vp) return;
     const w = vp.clientWidth || window.innerWidth;
     const h = vp.clientHeight || (window.innerHeight - 130);
 
-    // Bright modern studio diorama backdrop matching reference isometric office
+    // 4K-Crisp Physically-Based Studio Renderer (ACES Filmic Tone Mapping + PMREM Reflections)
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xe6ebf3);
-    const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 80);
+    scene.background = new THREE.Color(0xe4e9f2);
+    const camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 80);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     renderer.setSize(w, h);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     vp.appendChild(renderer.domElement);
+
+    scene.environment = this._makeEnvMap(THREE, renderer);
 
     this._scene = scene;
     this._camera = camera;
     this._renderer = renderer;
 
-    // Soft studio lighting + crisp directional sunlight casting soft shadows
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85));
-    const sun = new THREE.DirectionalLight(0xfff9f0, 0.95);
-    sun.position.set(7.5, 11, 6.5);
+    // Physical Studio Lighting + 2048x2048 Ultra-Crisp Soft Shadows
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd8dee9, 0.72));
+    const sun = new THREE.DirectionalLight(0xfff8ee, 1.35);
+    sun.position.set(7.5, 12, 6.5);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 1024;
-    sun.shadow.mapSize.height = 1024;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
     sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 28;
-    sun.shadow.camera.left = -6; sun.shadow.camera.right = 6;
-    sun.shadow.camera.top = 6; sun.shadow.camera.bottom = -6;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.camera.far = 30;
+    sun.shadow.camera.left = -5.8; sun.shadow.camera.right = 5.8;
+    sun.shadow.camera.top = 5.8; sun.shadow.camera.bottom = -5.8;
+    sun.shadow.bias = -0.0003;
+    sun.shadow.radius = 2.4;
     scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xdbeafe, 0.35);
-    fill.position.set(-6, 5, -4);
-    scene.add(fill);
+    const rimLight = new THREE.DirectionalLight(0xc7d2fe, 0.42);
+    rimLight.position.set(-7, 6, -5);
+    scene.add(rimLight);
 
-    // Shared Materials (modern isometric office palette)
-    const mWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
-    const mWall = new THREE.MeshStandardMaterial({ color: rm.wallColor || 0xfafaf8, roughness: 0.72 });
-    const mWallRim = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
-    const mFloor = new THREE.MeshStandardMaterial({ color: rm.floorColor || 0xfde2b8, roughness: 0.62 });
-    const mOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 });
-    const mSlate = new THREE.MeshStandardMaterial({ color: 0x2f3b48, roughness: 0.48, metalness: 0.12 });
-    const mDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.2 });
-    const mScreen = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.38, roughness: 0.2 });
-    const mSilver = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.7 });
-    const mPot = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
-    const mLeaf = new THREE.MeshStandardMaterial({ color: 0x22a046, roughness: 0.6 });
-    const mLeafDark = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
-    const mTrunk = new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.85 });
+    // Studio Ground Shadow Catcher beneath the diorama plinth
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 24),
+      new THREE.ShadowMaterial({ opacity: 0.18 })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -0.55;
+    shadowPlane.receiveShadow = true;
+    scene.add(shadowPlane);
+
+    // Physically-Based Materials (PBR) with Procedural Textures & Reflections
+    const woodTex = this._makeWoodFloorTex(THREE, rm.floorColor || 0xf7d8ad);
+    const screenTex = this._makeScreenTex(THREE);
+
+    const mWhite = new THREE.MeshStandardMaterial({ color: 0xfcfcfc, roughness: 0.28, metalness: 0.04 });
+    const mWall = new THREE.MeshStandardMaterial({ color: rm.wallColor || 0xf8f7f3, roughness: 0.82, metalness: 0.0 });
+    const mWallRim = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
+    const mFloor = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.38, metalness: 0.05 });
+    const mOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.34, metalness: 0.06 });
+    const mSlate = new THREE.MeshStandardMaterial({ color: 0x2c3846, roughness: 0.42, metalness: 0.22 });
+    const mDark = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.36, metalness: 0.28 });
+    const mScreen = new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0x0ea5e9, emissiveMap: screenTex, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.1 });
+    const mGlass = new THREE.MeshPhysicalMaterial({ color: 0xf8fbff, roughness: 0.06, metalness: 0.05, transmission: 0.35, clearcoat: 1.0 });
+    const mSilver = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.88 });
+    const mPot = new THREE.MeshStandardMaterial({ color: 0xb85d28, roughness: 0.72, metalness: 0.02 });
+    const mSoil = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.95 });
+    const mLeaf = new THREE.MeshStandardMaterial({ color: 0x289643, roughness: 0.48, metalness: 0.02 });
+    const mLeafDark = new THREE.MeshStandardMaterial({ color: 0x196e32, roughness: 0.52, metalness: 0.02 });
+    const mTrunk = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.88 });
 
     const box = (gw, gh, gd, mat, x, y, z, shadow = true) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), mat);
@@ -508,152 +617,189 @@ SPES.Office3D = {
       return m;
     };
 
-    // Helper: Modern Monitor + Stand + Keyboard + Mouse
+    // Helper: Realistic Curved-Bezel Monitor + Brushed Aluminum Stand + Detailed Keyboard & Mouse
     const addMonitor = (x, y, z, rotY = 0) => {
       const g = new THREE.Group();
-      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.42, 0.04), mDark);
-      scr.position.set(0, 0.34, 0); scr.castShadow = true;
-      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.37, 0.044), mScreen);
-      glow.position.set(0, 0.34, 0.004);
-      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.05), mSilver);
-      neck.position.set(0, 0.08, -0.02);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.16), mSilver);
-      foot.position.set(0, 0.01, 0);
-      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.14), mDark);
-      kb.position.set(0, 0.01, 0.22);
-      const ms = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.09), mDark);
-      ms.position.set(0.26, 0.01, 0.22);
-      g.add(scr, glow, neck, foot, kb, ms);
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.032), mDark);
+      scr.position.set(0, 0.35, 0); scr.castShadow = true;
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.37, 0.036), mScreen);
+      glow.position.set(0, 0.35, 0.003);
+      const chin = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.025, 0.034), mSilver);
+      chin.position.set(0, 0.145, 0.002);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.16, 12), mSilver);
+      neck.position.set(0, 0.08, -0.025);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.016, 0.17), mSilver);
+      foot.position.set(0, 0.008, 0); foot.castShadow = true;
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.018, 0.14), mDark);
+      kb.position.set(0, 0.009, 0.23); kb.castShadow = true;
+      const keys = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.022, 0.105), mSlate);
+      keys.position.set(0, 0.011, 0.23);
+      const ms = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 8), mDark);
+      ms.scale.set(0.8, 0.45, 1.3); ms.position.set(0.28, 0.018, 0.23);
+      g.add(scr, glow, chin, neck, foot, kb, keys, ms);
       g.position.set(x, y, z);
       g.rotation.y = rotY;
       scene.add(g);
     };
 
-    // Helper: Ergonomic Rolling Swivel Office Chair
+    // Helper: Realistic Ergonomic Swivel Chair with 5-Star Caster Base
     const addChair = (x, z, rotY = 0) => {
       const g = new THREE.Group();
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.58), mDark);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.09, 0.56), mDark);
       seat.position.set(0, 0.52, 0); seat.castShadow = true;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.68, 0.09), mSlate);
-      back.position.set(0, 0.88, -0.26); back.castShadow = true;
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.4), mDark);
-      armL.position.set(-0.32, 0.66, -0.02);
-      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.4), mDark);
-      armR.position.set(0.32, 0.66, -0.02);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.46, 10), mDark);
-      pole.position.set(0, 0.26, 0);
-      const base1 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.06), mDark);
-      base1.position.set(0, 0.05, 0);
-      const base2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.58), mDark);
-      base2.position.set(0, 0.05, 0);
-      g.add(seat, back, armL, armR, pole, base1, base2);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.08), mSlate);
+      back.position.set(0, 0.88, -0.25); back.rotation.x = -0.08; back.castShadow = true;
+      const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.07), mDark);
+      headrest.position.set(0, 1.28, -0.28); headrest.castShadow = true;
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.38), mDark);
+      armL.position.set(-0.31, 0.66, -0.02);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.38), mDark);
+      armR.position.set(0.31, 0.66, -0.02);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.44, 14), mSilver);
+      pole.position.set(0, 0.27, 0);
+      g.add(seat, back, headrest, armL, armR, pole);
+      // 5-star caster legs + wheels
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2;
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.032, 0.042), mDark);
+        leg.position.set(Math.cos(ang) * 0.15, 0.06, Math.sin(ang) * 0.15);
+        leg.rotation.y = -ang;
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.028, 10), mDark);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(Math.cos(ang) * 0.29, 0.032, Math.sin(ang) * 0.29);
+        g.add(leg, wheel);
+      }
       g.position.set(x, 0, z);
       g.rotation.y = rotY;
       scene.add(g);
     };
 
-    // Helper: Low-Poly Potted Plant
+    // Helper: Lush Multi-Layered Realistic Potted Plant
     const addPlant = (x, y, z, scale = 1, darkPot = false) => {
       const g = new THREE.Group();
-      const pot = new THREE.Mesh(new THREE.BoxGeometry(0.36 * scale, 0.3 * scale, 0.36 * scale), darkPot ? mSlate : mPot);
-      pot.position.y = 0.15 * scale; pot.castShadow = true;
-      g.add(pot);
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11 * scale, 0.42 * scale, 5), i % 2 ? mLeaf : mLeafDark);
-        leaf.position.set(Math.cos(ang) * 0.1 * scale, 0.42 * scale, Math.sin(ang) * 0.1 * scale);
-        leaf.rotation.z = -Math.cos(ang) * 0.55;
-        leaf.rotation.x = Math.sin(ang) * 0.55;
-        leaf.castShadow = true;
-        g.add(leaf);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.21 * scale, 0.16 * scale, 0.3 * scale, 16), darkPot ? mSlate : mPot);
+      pot.position.y = 0.15 * scale; pot.castShadow = true; pot.receiveShadow = true;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.225 * scale, 0.215 * scale, 0.04 * scale, 16), darkPot ? mSlate : mPot);
+      rim.position.y = 0.29 * scale;
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.19 * scale, 0.19 * scale, 0.02 * scale, 14), mSoil);
+      soil.position.y = 0.295 * scale;
+      g.add(pot, rim, soil);
+      for (let layer = 0; layer < 2; layer++) {
+        const cnt = layer === 0 ? 7 : 5;
+        for (let i = 0; i < cnt; i++) {
+          const ang = (i / cnt) * Math.PI * 2 + layer * 0.45;
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.085 * scale, (0.44 - layer * 0.08) * scale, 6), (i + layer) % 2 ? mLeaf : mLeafDark);
+          leaf.scale.set(1.2, 1, 0.35);
+          leaf.position.set(Math.cos(ang) * (0.11 - layer * 0.04) * scale, (0.43 + layer * 0.09) * scale, Math.sin(ang) * (0.11 - layer * 0.04) * scale);
+          leaf.rotation.z = -Math.cos(ang) * (0.62 - layer * 0.25);
+          leaf.rotation.x = Math.sin(ang) * (0.62 - layer * 0.25);
+          leaf.castShadow = true;
+          g.add(leaf);
+        }
       }
       g.position.set(x, y, z);
       scene.add(g);
     };
 
-    // 1. Elevated Isometric Diorama Floor + Orange Trim + Dark Slate Base Plinth
-    box(6.4, 0.46, 6.4, mSlate, 0, -0.31, 0);       // Dark slate plinth base
-    box(6.44, 0.08, 6.44, mOrange, 0, -0.05, 0);    // Crisp orange edge trim
-    box(6.2, 0.06, 6.2, mFloor, 0, 0.0, 0);         // Warm peach-cream office floor
+    // 1. Elevated Isometric Diorama Floor (Oak Planks) + Orange Trim + Dark Slate Plinth
+    box(6.4, 0.46, 6.4, mSlate, 0, -0.31, 0);
+    box(6.44, 0.08, 6.44, mOrange, 0, -0.05, 0);
+    box(6.2, 0.06, 6.2, mFloor, 0, 0.0, 0);
 
-    // 2. Crisp White Cutaway Corner Walls (Left wall & Back wall)
-    box(0.2, 3.0, 6.4, mWall, -3.1, 1.48, 0);       // Left wall
-    box(6.4, 3.0, 0.2, mWall, 0, 1.48, -3.1);       // Back wall
+    // 2. Crisp White Cutaway Corner Walls + Architectural Baseboard Molding
+    box(0.2, 3.0, 6.4, mWall, -3.1, 1.48, 0);
+    box(6.4, 3.0, 0.2, mWall, 0, 1.48, -3.1);
     box(0.22, 0.06, 6.42, mWallRim, -3.1, 3.0, 0, false);
     box(6.42, 0.06, 0.22, mWallRim, 0, 3.0, -3.1, false);
+    // Clean white baseboard trim along both walls
+    box(0.04, 0.14, 6.2, mWhite, -2.99, 0.09, 0, false);
+    box(6.2, 0.14, 0.04, mWhite, 0, 0.09, -2.99, false);
 
-    // 3. Left Wall: Tall Dark Filing Cabinet + White Bookshelf with Colorful Binders + Iconic Orange Door
-    box(0.62, 1.65, 0.65, mSlate, -2.68, 0.85, 2.22); // Tall 4-drawer dark filing cabinet
+    // 3. Left Wall: Tall Brushed-Slate 4-Drawer Filing Cabinet + White Binder Bookshelf + Iconic Orange Door
+    box(0.62, 1.66, 0.66, mSlate, -2.68, 0.86, 2.22);
     for (let d = 0; d < 4; d++) {
-      box(0.03, 0.04, 0.18, mSilver, -2.36, 0.34 + d * 0.38, 2.22, false);
+      box(0.015, 0.34, 0.6, mDark, -2.37, 0.28 + d * 0.39, 2.22, false);
+      box(0.035, 0.035, 0.18, mSilver, -2.35, 0.36 + d * 0.39, 2.22, false);
     }
     // White mini bookshelf with colorful binders
-    box(0.42, 1.18, 0.82, mWhite, -2.74, 0.62, 1.38);
+    box(0.42, 1.18, 0.84, mWhite, -2.74, 0.62, 1.38);
     const binderCols = [0x0284c7, 0x0ea5e9, 0xfacc15, 0x2563eb, 0x10b981, 0xf97316];
     for (let b = 0; b < 6; b++) {
-      const bm = new THREE.MeshStandardMaterial({ color: binderCols[b], roughness: 0.45 });
+      const bm = new THREE.MeshStandardMaterial({ color: binderCols[b], roughness: 0.38 });
       box(0.28, 0.32, 0.09, bm, -2.7, 0.84, 1.08 + b * 0.11);
       box(0.28, 0.32, 0.09, bm, -2.7, 0.42, 1.08 + b * 0.11);
     }
-    // Bright Orange Office Door + White Frame + Silver Handle
-    box(0.08, 2.18, 1.06, mWhite, -2.98, 1.12, 0.35);
-    box(0.1, 2.08, 0.94, mOrange, -2.96, 1.07, 0.35);
-    box(0.06, 0.16, 0.04, mSilver, -2.89, 1.02, 0.72, false);
+    // Iconic Orange Office Door + Door Jamb + Brushed Metallic Lever Handle
+    box(0.1, 2.2, 1.08, mWhite, -2.98, 1.13, 0.35);
+    box(0.11, 2.1, 0.94, mOrange, -2.95, 1.08, 0.35);
+    box(0.05, 0.14, 0.04, mSilver, -2.88, 1.04, 0.72, false);
+    box(0.06, 0.025, 0.12, mSilver, -2.85, 1.04, 0.67, false);
 
-    // Framed wall art / certificates on Left Wall
-    for (const [fz, fy, fw, fh] of [[2.22, 2.15, 0.48, 0.36], [-0.55, 2.05, 0.4, 0.48], [-1.25, 2.22, 0.48, 0.42]]) {
+    // Framed wall certificates / art
+    for (const [fz, fy, fw, fh] of [[2.22, 2.15, 0.5, 0.38], [-0.55, 2.05, 0.42, 0.5], [-1.25, 2.22, 0.5, 0.44]]) {
       box(0.04, fh + 0.06, fw + 0.06, mSlate, -2.98, fy, fz, false);
       box(0.05, fh, fw, mWhite, -2.97, fy, fz, false);
+      box(0.055, fh * 0.55, fw * 0.72, mWallRim, -2.965, fy, fz, false);
     }
 
     // 4. Left-Wall Workstation Desk (Dual Monitors + Dark Pedestal + Swivel Chair)
-    box(0.88, 0.07, 2.15, mWhite, -2.52, 0.84, -1.65);
+    box(0.88, 0.065, 2.18, mWhite, -2.52, 0.84, -1.65);
     box(0.76, 0.8, 0.62, mSlate, -2.52, 0.41, -2.42);
     box(0.55, 0.78, 0.48, mWhite, -2.62, 0.4, -0.58);
-    addMonitor(-2.65, 0.87, -1.25, Math.PI / 2);
-    addMonitor(-2.65, 0.87, -2.02, Math.PI / 2);
-    addPlant(-2.65, 0.87, -0.78, 0.42);
+    addMonitor(-2.65, 0.875, -1.25, Math.PI / 2);
+    addMonitor(-2.65, 0.875, -2.02, Math.PI / 2);
+    addPlant(-2.65, 0.875, -0.78, 0.42);
     addChair(-1.62, -1.62, -Math.PI / 2);
 
-    // 5. Back Wall: Two Framed Modern Windows + Long White Desk + 3 Monitors + Tall Corner Ficus Tree
+    // 5. Back Wall: Two Modern Reflective Glass Windows + Long White Desk + 3 Monitors + Lush Corner Ficus Tree
     for (const wx of [-0.4, 1.25]) {
-      box(1.36, 0.82, 0.07, mSlate, wx, 2.18, -2.98, false);
-      box(1.24, 0.7, 0.08, mWhite, wx, 2.18, -2.97, false);
+      box(1.38, 0.84, 0.08, mSlate, wx, 2.18, -2.98, false);
+      box(1.26, 0.72, 0.09, mGlass, wx, 2.18, -2.97, false);
     }
-    box(2.95, 0.07, 0.92, mWhite, 0.65, 0.84, -2.48);
+    box(2.96, 0.065, 0.94, mWhite, 0.65, 0.84, -2.48);
     box(0.62, 0.8, 0.78, mSlate, -0.52, 0.41, -2.48);
     box(0.68, 0.8, 0.78, mSlate, 1.78, 0.41, -2.48);
-    addMonitor(-0.15, 0.87, -2.62, 0);
-    addMonitor(0.68, 0.87, -2.62, 0);
-    addMonitor(1.52, 0.87, -2.62, 0);
-    addPlant(-0.62, 0.87, -2.42, 0.4);
-    addPlant(1.08, 0.87, -2.42, 0.38);
+    addMonitor(-0.15, 0.875, -2.62, 0);
+    addMonitor(0.68, 0.875, -2.62, 0);
+    addMonitor(1.52, 0.875, -2.62, 0);
+    addPlant(-0.62, 0.875, -2.42, 0.4);
+    addPlant(1.08, 0.875, -2.42, 0.38);
 
-    // Tall Corner Office Ficus Tree (far right)
-    box(0.52, 0.48, 0.52, mSlate, 2.55, 0.26, -2.25);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.25, 8), mTrunk);
-    trunk.position.set(2.55, 1.05, -2.25); trunk.castShadow = true; scene.add(trunk);
-    for (const [ox, oy, oz, rad] of [[0, 1.85, 0, 0.52], [-0.22, 1.55, 0.18, 0.36], [0.22, 1.62, -0.14, 0.38], [0, 2.28, 0, 0.38]]) {
-      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), oy > 1.8 ? mLeaf : mLeafDark);
-      crown.position.set(2.55 + ox, oy, -2.25 + oz); crown.castShadow = true; scene.add(crown);
+    // Realistic Multi-Branch Corner Ficus Tree in Dark Planter
+    box(0.54, 0.5, 0.54, mSlate, 2.55, 0.27, -2.25);
+    box(0.46, 0.04, 0.46, mSoil, 2.55, 0.52, -2.25, false);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 1.35, 12), mTrunk);
+    trunk.position.set(2.55, 1.15, -2.25); trunk.castShadow = true; scene.add(trunk);
+    const crownClusters = [
+      [0, 1.92, 0, 0.48], [-0.24, 1.62, 0.18, 0.36], [0.24, 1.66, -0.15, 0.38],
+      [-0.18, 2.18, -0.14, 0.34], [0.18, 2.12, 0.16, 0.32], [0, 2.42, 0, 0.34],
+      [-0.08, 1.48, -0.22, 0.28], [0.2, 1.45, 0.2, 0.28]
+    ];
+    for (let ci = 0; ci < crownClusters.length; ci++) {
+      const [ox, oy, oz, rad] = crownClusters[ci];
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), ci % 2 === 0 ? mLeaf : mLeafDark);
+      crown.position.set(2.55 + ox, oy, -2.25 + oz); crown.castShadow = true; crown.receiveShadow = true; scene.add(crown);
     }
 
     // 6. Center Foreground Double-Sided Island Desk (Privacy Divider + 2 Monitors + Orange Drawer + Swivel Chair)
-    box(2.35, 0.07, 1.28, mWhite, 0.05, 0.84, 1.22);
-    box(2.15, 0.28, 0.06, mSlate, 0.05, 1.0, 1.22);      // Desk privacy divider
-    box(0.56, 0.8, 0.96, mSlate, -0.82, 0.41, 1.22);     // Left dark pedestal
-    box(0.46, 0.78, 0.72, mOrange, 0.78, 0.4, 1.38);     // Signature orange drawer unit
+    box(2.38, 0.065, 1.3, mWhite, 0.05, 0.84, 1.22);
+    box(2.18, 0.28, 0.055, mSlate, 0.05, 1.0, 1.22);
+    box(0.56, 0.8, 0.96, mSlate, -0.82, 0.41, 1.22);
+    box(0.46, 0.78, 0.72, mOrange, 0.78, 0.4, 1.38);
     box(0.46, 0.78, 0.52, mSlate, 0.78, 0.4, 0.88);
-    addMonitor(-0.48, 0.87, 1.36, 0);
-    addMonitor(0.48, 0.87, 1.08, Math.PI);
-    addPlant(0.12, 0.87, 1.48, 0.36);
+    // Chrome desk legs on right edge
+    box(0.05, 0.8, 0.05, mSilver, 1.18, 0.41, 0.65);
+    box(0.05, 0.8, 0.05, mSilver, 1.18, 0.41, 1.78);
+    addMonitor(-0.48, 0.875, 1.36, 0);
+    addMonitor(0.48, 0.875, 1.08, Math.PI);
+    addPlant(0.12, 0.875, 1.48, 0.36);
     addChair(0.65, -0.05, 0.25);
 
     // 7. Four Lush Perimeter Potted Plants (matching reference corners!)
-    addPlant(-2.35, 0.03, 2.55, 0.92);
-    addPlant(-1.25, 0.03, 2.65, 0.88);
-    addPlant(-0.15, 0.03, 2.65, 0.88);
-    addPlant(2.35, 0.03, 1.35, 0.92);
+    addPlant(-2.35, 0.03, 2.55, 0.94);
+    addPlant(-1.25, 0.03, 2.65, 0.9);
+    addPlant(-0.15, 0.03, 2.65, 0.9);
+    addPlant(2.35, 0.03, 1.35, 0.94);
 
     // Spawn the 5 Room Target Items (skip already found ones unless replaying)
     this._targets = [];
