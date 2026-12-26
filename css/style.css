@@ -4289,6 +4289,30 @@ html[data-theme="dark"] .o3d-week-lbl b{color:#facc15}
   to{transform:scale(1);opacity:1;filter:brightness(1)}
 }
 
+/* Closing State on Log Out: Doors start wide open, then swing shut & latch with golden flash! */
+.fx.fx-door.is-close .fx-door-bg-l{transform:translateX(-102%) rotateY(22deg);opacity:.35;transition:transform 1.2s cubic-bezier(.22,.82,.28,1),opacity .55s ease}
+.fx.fx-door.is-close .fx-door-bg-r{transform:translateX(102%) rotateY(-22deg);opacity:.35;transition:transform 1.2s cubic-bezier(.22,.82,.28,1),opacity .55s ease}
+.fx.fx-door.is-close .fx-door-logo{animation:none}
+.fx.fx-door.is-close .fx-door-l{transform:translateX(-115%) rotateY(-76deg) scale(1.2);opacity:0;transition:transform 1.18s cubic-bezier(.22,.82,.28,1),opacity .5s ease}
+.fx.fx-door.is-close .fx-door-r{transform:translateX(115%) rotateY(76deg) scale(1.2);opacity:0;transition:transform 1.18s cubic-bezier(.22,.82,.28,1),opacity .5s ease}
+.fx.fx-door.is-close .fx-door-halo{animation:none;transform:scale(2.4);opacity:0;transition:transform 1.1s ease .2s,opacity .9s ease .2s}
+.fx.fx-door.is-close .fx-door-txt{animation:none;transform:translateY(14px);opacity:0;transition:transform .6s ease .95s,opacity .6s ease .95s}
+.fx.fx-door.is-close .fx-door-seam{transform:translateX(-50%) scaleY(0);opacity:0}
+
+.fx.fx-door.is-close.closed .fx-door-bg-l,
+.fx.fx-door.is-close.closed .fx-door-bg-r{transform:translateX(0) rotateY(0);opacity:1}
+.fx.fx-door.is-close.closed .fx-door-l,
+.fx.fx-door.is-close.closed .fx-door-r{transform:translateX(0) rotateY(0) scale(1);opacity:1}
+.fx.fx-door.is-close.closed .fx-door-halo{transform:scale(1);opacity:1}
+.fx.fx-door.is-close.closed .fx-door-txt{transform:translateY(0);opacity:1}
+.fx.fx-door.is-close.closed .fx-door-seam{animation:fxDoorLatch .7s ease 1.08s both}
+@keyframes fxDoorLatch{
+  0%{transform:translateX(-50%) scaleY(0);opacity:0}
+  35%{transform:translateX(-50%) scaleY(1);opacity:1}
+  100%{transform:translateX(-50%) scaleY(1);opacity:0}
+}
+.fx.fx-door.is-close.fade-out{opacity:0;transition:opacity .75s ease;pointer-events:none}
+
 @media(max-width:768px){
   .o3d-weeks{grid-template-columns:1fr}
   .o3d-rules-grid{grid-template-columns:1fr}

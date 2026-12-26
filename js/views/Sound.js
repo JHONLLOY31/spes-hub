@@ -29,6 +29,37 @@ SPES.Sound = {
       o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.02);
     } catch (e) { /* sound is optional */ }
   },
+  noise(d, f1, f2, v = 0.08, at = 0, q = 1.4) {
+    if (!this.on) return;
+    try {
+      const c = this.ctx || (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
+      if (c.state === 'suspended') c.resume();
+      const len = Math.max(1, Math.floor(c.sampleRate * (d + 0.05)));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        // Warm brown/pink-tinted noise for realistic physical door air & wood movement
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.08 * w) / 1.08;
+        data[i] = last * 3.2;
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const flt = c.createBiquadFilter();
+      const t = c.currentTime + at;
+      flt.type = 'bandpass';
+      flt.Q.value = q;
+      flt.frequency.setValueAtTime(f1, t);
+      flt.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + d);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v, t + Math.min(0.18, d * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      src.connect(flt); flt.connect(g); g.connect(c.destination);
+      src.start(t); src.stop(t + d + 0.04);
+    } catch (e) { /* sound is optional */ }
+  },
   _ttsAudio: null,
   _ttsUnlocked: false,
   unlockVoice() {
@@ -113,6 +144,29 @@ SPES.Sound = {
       flip: () => this.tone(480, .05, 'sine', .045, 0),
       lampOn: () => { this.tone(523.25, .12, 'sine', .06, 0); this.tone(783.99, .18, 'sine', .06, .06); },
       lampOff: () => { this.tone(523.25, .1, 'sine', .05, 0); this.tone(392.0, .14, 'sine', .05, .06); },
+      doorOpen: () => {
+        // Realistic metallic door latch unlock + heavy double-door swing whoosh + warm portal chime
+        this.sweep(1050, 380, 0.055, 'triangle', 0.12, 0);
+        this.tone(1520, 0.035, 'sine', 0.06, 0.035);
+        this.noise(1.35, 135, 480, 0.22, 0.07, 1.2);
+        this.noise(0.95, 420, 175, 0.14, 0.55, 1.5);
+        this.sweep(96, 62, 0.65, 'sine', 0.09, 0.08);
+        this.tone(523.25, 0.22, 'sine', 0.065, 0.28);
+        this.tone(659.25, 0.24, 'sine', 0.065, 0.42);
+        this.tone(783.99, 0.28, 'sine', 0.07, 0.56);
+        this.tone(1046.5, 0.42, 'triangle', 0.06, 0.72);
+      },
+      doorClose: () => {
+        // Heavy double-door swing inward whoosh + resonant shut thud + crisp latch lock click
+        this.noise(1.1, 440, 125, 0.22, 0.02, 1.25);
+        this.sweep(128, 72, 0.85, 'sine', 0.07, 0.08);
+        // Deep door-shut impact thud & metallic latch lock right when halves meet (~1.12s)
+        this.sweep(122, 38, 0.22, 'triangle', 0.22, 1.1);
+        this.noise(0.14, 240, 80, 0.26, 1.1, 0.9);
+        this.sweep(1180, 480, 0.055, 'triangle', 0.11, 1.18);
+        this.tone(392.0, 0.2, 'sine', 0.055, 1.26);
+        this.tone(261.63, 0.34, 'sine', 0.06, 1.42);
+      },
       jarvisOpen: () => {
         // Futuristic Tony Stark / Jarvis hologram & robot boot-up sound
         this.sweep(220, 1180, 0.24, 'sine', 0.09, 0);

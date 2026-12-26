@@ -585,8 +585,8 @@ SPES.App = {
   transition(title, sub, reveal) {
     const o = document.createElement('div');
     o.setAttribute('aria-hidden', 'true');
-    if (reveal) {
-      // Cinematic "SPES Hub Logo Double-Door Portal" transition into Dashboard
+    if (reveal === true) {
+      // Cinematic "SPES Hub Logo Double-Door Portal" OPENING transition into Dashboard (3.6s)
       o.className = 'fx fx-door';
       o.innerHTML = `<div class="fx-door-panel fx-door-bg-l"></div>
         <div class="fx-door-panel fx-door-bg-r"></div>
@@ -603,11 +603,11 @@ SPES.App = {
           </div>
         </div>`;
       document.body.appendChild(o);
-      if (SPES.Sound && SPES.Sound.on) { try { SPES.Sound.play('ok'); } catch {} }
       // Paint Dashboard cleanly behind the closed logo doors first
       setTimeout(() => { this.render(true); }, 1050);
-      // Ignite golden seam & swing the SPES Hub logo open like double doors into the Dashboard (3.6s total)
+      // Play door-open SFX, ignite golden seam & swing the SPES Hub logo open like double doors!
       setTimeout(() => {
+        if (SPES.Sound && SPES.Sound.on) { try { SPES.Sound.play('doorOpen'); } catch {} }
         o.classList.add('opening');
         const app = document.getElementById('app');
         if (app) {
@@ -616,6 +616,35 @@ SPES.App = {
         }
       }, 1450);
       setTimeout(() => o.remove(), 3650);
+      return;
+    }
+    if (reveal === 'close') {
+      // Cinematic "SPES Hub Logo Double-Door" CLOSING transition on Log Out (3.3s)
+      o.className = 'fx fx-door is-close';
+      o.innerHTML = `<div class="fx-door-panel fx-door-bg-l"></div>
+        <div class="fx-door-panel fx-door-bg-r"></div>
+        <div class="fx-door-seam"></div>
+        <div class="fx-door-center">
+          <div class="fx-door-halo"></div>
+          <div class="fx-door-logo">
+            <div class="fx-door-half fx-door-l"><img src="img/logo.png?v=hex5" alt=""></div>
+            <div class="fx-door-half fx-door-r"><img src="img/logo.png?v=hex5" alt=""></div>
+          </div>
+          <div class="fx-door-txt">
+            <b>${SPES.View.esc(title)}</b>
+            <span>${SPES.View.esc(sub)}</span>
+          </div>
+        </div>`;
+      document.body.appendChild(o);
+      // Trigger double-door closing sweep + realistic door-close SFX
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (SPES.Sound && SPES.Sound.on) { try { SPES.Sound.play('doorClose'); } catch {} }
+        o.classList.add('closed');
+      }));
+      // Render login page cleanly behind the shut doors, then smoothly fade out to reveal Login
+      setTimeout(() => { this.render(true); }, 1450);
+      setTimeout(() => { o.classList.add('fade-out'); }, 2450);
+      setTimeout(() => o.remove(), 3250);
       return;
     }
     o.className = 'fx';
@@ -843,11 +872,12 @@ SPES.App = {
     else if (a === 'attcancel') { this.pendingAtt = null; s.attConfirm = false; }
     else if (a === 'attsubmit') { return this.uploadAttendance(btn); }
     else if (a === 'logout') {
+      const byeName = (u && u.name) || 'See you next time';
       if (SPES.Call && SPES.Call.stop) SPES.Call.stop();
       SPES.DB.clear();
       Object.assign(s, { tab: null, mode: 'login', m: null, play: null, confirm: false, delConfirm: null, room: null, keyOpen: 0, keyMode: '' });
-      this.render(true);
       SPES.API.post('/api/logout', {});
+      this.transition('Signing out…', byeName, 'close');
       return;
     }
     else if (a === 'google') {
@@ -1331,10 +1361,11 @@ SPES.App = {
       return;
     }
     else if (a === 'logout_all') {
+      const byeName = (u && u.name) || 'Signed out from all devices';
       await SPES.API.post('/api/logout-all', {});
       SPES.DB.clear();
       Object.assign(s, { tab: null, mode: 'login', m: { text: 'Signed out from all devices.', ok: true }, play: null, confirm: false, delConfirm: null, bugModal: false, room: null, keyOpen: 0, keyMode: '' });
-      this.render(true);
+      this.transition('Signed out', byeName, 'close');
       return;
     }
     else if (a === 'bug_status' && u.role === 'admin') {
