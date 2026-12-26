@@ -145,16 +145,14 @@ SPES.Sound = {
       lampOn: () => { this.tone(523.25, .12, 'sine', .06, 0); this.tone(783.99, .18, 'sine', .06, .06); },
       lampOff: () => { this.tone(523.25, .1, 'sine', .05, 0); this.tone(392.0, .14, 'sine', .05, .06); },
       doorOpen: () => {
-        // Realistic metallic door latch unlock + heavy double-door swing whoosh + warm portal chime
-        this.sweep(1050, 380, 0.055, 'triangle', 0.12, 0);
-        this.tone(1520, 0.035, 'sine', 0.06, 0.035);
-        this.noise(1.35, 135, 480, 0.22, 0.07, 1.2);
-        this.noise(0.95, 420, 175, 0.14, 0.55, 1.5);
-        this.sweep(96, 62, 0.65, 'sine', 0.09, 0.08);
-        this.tone(523.25, 0.22, 'sine', 0.065, 0.28);
-        this.tone(659.25, 0.24, 'sine', 0.065, 0.42);
-        this.tone(783.99, 0.28, 'sine', 0.07, 0.56);
-        this.tone(1046.5, 0.42, 'triangle', 0.06, 0.72);
+        // Matches doorClose's realistic physical door texture — latch unlock + deep push thump + heavy double-door outward whoosh!
+        this.sweep(1180, 480, 0.055, 'triangle', 0.12, 0);
+        this.sweep(118, 42, 0.2, 'triangle', 0.2, 0.04);
+        this.noise(0.14, 220, 85, 0.24, 0.04, 0.9);
+        this.noise(1.15, 130, 440, 0.24, 0.1, 1.25);
+        this.sweep(72, 126, 0.85, 'sine', 0.075, 0.12);
+        this.tone(261.63, 0.22, 'sine', 0.055, 1.12);
+        this.tone(392.0, 0.34, 'sine', 0.06, 1.28);
       },
       doorClose: () => {
         // Heavy double-door swing inward whoosh + resonant shut thud + crisp latch lock click
