@@ -605,17 +605,17 @@ SPES.App = {
       document.body.appendChild(o);
       if (SPES.Sound && SPES.Sound.on) { try { SPES.Sound.play('ok'); } catch {} }
       // Paint Dashboard cleanly behind the closed logo doors first
-      setTimeout(() => { this.render(true); }, 420);
-      // Ignite golden seam & swing the SPES Hub logo open like double doors into the Dashboard!
+      setTimeout(() => { this.render(true); }, 1050);
+      // Ignite golden seam & swing the SPES Hub logo open like double doors into the Dashboard (3.6s total)
       setTimeout(() => {
         o.classList.add('opening');
         const app = document.getElementById('app');
         if (app) {
           app.classList.add('door-enter');
-          setTimeout(() => app.classList.remove('door-enter'), 920);
+          setTimeout(() => app.classList.remove('door-enter'), 1850);
         }
-      }, 620);
-      setTimeout(() => o.remove(), 1600);
+      }, 1450);
+      setTimeout(() => o.remove(), 3650);
       return;
     }
     o.className = 'fx';
