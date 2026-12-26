@@ -4190,6 +4190,28 @@ html[data-theme="dark"] .o3d-week-lbl b{color:#facc15}
 .o3d-done-card p{margin:0 0 1rem;font-size:.86rem;line-height:1.45}
 .o3d-done-card .o3d-brief-acts{justify-content:center}
 
+/* Login Page Live Existing Beneficiaries Counter Pill */
+.hero-stat-pill{
+  display:inline-flex;align-items:center;gap:.5rem;margin-top:1rem;
+  padding:.48rem .95rem;border-radius:999px;font-size:.82rem;font-weight:600;
+  background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.38);color:#fef08a;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  box-shadow:0 8px 22px rgba(0,0,0,.22);
+}
+.hero-stat-pill b{font-size:1.05rem;font-weight:800;color:#facc15;letter-spacing:.02em}
+.hero-stat-pill span:last-child{opacity:.9}
+.hero-stat-dot{
+  width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none;
+  box-shadow:0 0 0 4px rgba(34,197,94,.22);
+  animation:heroDotPulse 2s ease-in-out infinite;
+}
+@keyframes heroDotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.2)}}
+.auth.lamp-on .hero-stat-pill{
+  background:rgba(250,204,21,.22);border-color:rgba(202,138,4,.42);color:#1e293b;
+  box-shadow:0 8px 20px rgba(15,23,42,.08);
+}
+.auth.lamp-on .hero-stat-pill b{color:#a16207}
+
 @media(max-width:768px){
   .o3d-weeks{grid-template-columns:1fr}
   .o3d-rules-grid{grid-template-columns:1fr}

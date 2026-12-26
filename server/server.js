@@ -168,6 +168,13 @@ const fails = new Map(); // 5 wrong logins = 10 minute lock
 
 // ---- Health ----
 route('GET', '/api/health', undefined, () => [200, { ok: true, time: nowInTz() }]);
+route('GET', '/api/public/stats', undefined, async () => {
+  const [{ count: total }, { count: approved }] = await Promise.all([
+    sb.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'beneficiary'),
+    sb.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'beneficiary').eq('approved', true)
+  ]);
+  return [200, { beneficiaries: total || 0, approvedBeneficiaries: approved || 0 }];
+});
 
 // ---- Auth ----
 route('GET', '/api/me', undefined, ({ user }) => [200, { user: user ? mapProfile(user) : null }]);

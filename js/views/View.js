@@ -49,11 +49,12 @@ SPES.View = {
       </button>`;
   },
 
-  auth(mode, m, as, gData, gReset, lampOn, unverifiedEmail, otpState) {
+  auth(mode, m, as, gData, gReset, lampOn, unverifiedEmail, otpState, pubStats) {
     if (mode === 'forgot') return this.forgot(m, gReset, lampOn, otpState);
     if (mode === 'google_setup') return this.googleSetup(gData || {}, m, lampOn);
     const reg = mode === 'register', adm = as === 'admin';
-    return `<div class="auth ${lampOn ? 'lamp-on' : ''}">${this.bgfx()}${this.lamp(lampOn)}<section class="hero"><img src="img/logo.png" alt="SPES logo" style="width:120px;margin-bottom:1rem"><b>SPES<i>Hub</i></b><p>${adm ? 'Review attendance proofs, manage batches and keep track of every SPES beneficiary.' : 'Attendance, work journals and learning games for SPES beneficiaries of the Davao Oriental Provincial Capitol.'}</p></section>
+    const benCnt = pubStats && typeof pubStats.beneficiaries === 'number' ? pubStats.beneficiaries.toLocaleString() : '…';
+    return `<div class="auth ${lampOn ? 'lamp-on' : ''}">${this.bgfx()}${this.lamp(lampOn)}<section class="hero"><img src="img/logo.png?v=hex5" alt="SPES logo" style="width:124px;margin-bottom:.9rem"><b>SPES<i>Hub</i></b><p>${adm ? 'Review attendance proofs, manage batches and keep track of every SPES beneficiary.' : 'Attendance, work journals and learning games for SPES beneficiaries of the Davao Oriental Provincial Capitol.'}</p><div class="hero-stat-pill" id="heroBenCount" title="Total existing SPES beneficiaries registered in SPES Hub"><span class="hero-stat-dot" aria-hidden="true"></span><b id="heroBenNum">${benCnt}</b><span>Existing SPES Beneficiaries</span></div></section>
       <form class="panel" data-form="${mode}" ${reg ? 'novalidate' : ''}>
         ${reg ? this.back('mode', 'Back to log in', 'login') : ''}
         <h2>${reg ? 'Create your account' : adm ? 'Staff sign in' : 'Welcome back'}</h2>
@@ -72,7 +73,7 @@ SPES.View = {
   },
 
   shell(user, tabs, tab, body) {
-    return `<div class="layout"><aside class="side"><div class="brand"><img src="img/logo.png" alt="SPES logo"><span>SPES<i>Hub</i></span><small>Learn · Earn · Grow</small></div>
+    return `<div class="layout"><aside class="side"><div class="brand"><img src="img/logo.png?v=hex5" alt="SPES logo"><span>SPES<i>Hub</i></span><small>Learn · Earn · Grow</small></div>
       <nav>${tabs.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}">${this.icon(k)}${l}</button>`).join('')}</nav>
       <div class="me">${this.esc(user.name)}<br><button class="link" style="color:var(--y)" data-act="askout">Log out</button></div></aside>
       <main class="content">${body}</main></div>`;

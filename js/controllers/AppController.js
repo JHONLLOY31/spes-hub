@@ -9,6 +9,19 @@ SPES.App = {
     admin: ['dashboard', 'approvals', 'review', 'qrscan', 'journals', 'messages', 'admin', 'announce', 'feedback', 'calendar', 'board', 'notifs', 'profile', 'settings']
   },
 
+  async loadPublicStats() {
+    this._loadingPubStats = true;
+    try {
+      const r = await SPES.API.get('/api/public/stats');
+      if (r && r.ok && r.data && typeof r.data.beneficiaries === 'number') {
+        this.s.pubStats = r.data;
+        const el = document.getElementById('heroBenNum');
+        if (el) el.textContent = r.data.beneficiaries.toLocaleString();
+      }
+    } catch {}
+    this._loadingPubStats = false;
+  },
+
   async init() {
     const root = document.getElementById('app');
     root.addEventListener('click', e => {
@@ -1938,7 +1951,8 @@ SPES.App = {
       if (s.mode === 'pis_form' && SPES.PisView) {
         V.mount(SPES.PisView.form((this.pendingReg && this.pendingReg.payload) || {}, s.m));
       } else {
-        V.mount(V.auth(s.mode, s.m, s.as, s.googleData, s.googleReset, s.lampOn, s.unverifiedEmail, s.otpState) + (s.privacyModal ? V.privacyConsentModal() : ''));
+        V.mount(V.auth(s.mode, s.m, s.as, s.googleData, s.googleReset, s.lampOn, s.unverifiedEmail, s.otpState, s.pubStats) + (s.privacyModal ? V.privacyConsentModal() : ''));
+        if (!s.pubStats && !this._loadingPubStats) this.loadPublicStats();
       }
     } else if (u.role === 'beneficiary' && !u.pis && SPES.PisView) {
       V.mount(SPES.PisView.form(u, s.m, true));
