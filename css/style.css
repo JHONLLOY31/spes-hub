@@ -4212,6 +4212,83 @@ html[data-theme="dark"] .o3d-week-lbl b{color:#facc15}
 }
 .auth.lamp-on .hero-stat-pill b{color:#a16207}
 
+/* ==== Cinematic SPES Hub Logo Double-Door Login Transition ==== */
+.fx.fx-door{
+  position:fixed;inset:0;z-index:9999;pointer-events:all;overflow:hidden;
+  background:transparent !important;perspective:1200px;
+}
+.fx-door-panel{
+  position:absolute;top:0;bottom:0;width:50.5%;
+  background:radial-gradient(circle at 50% 45%,#171b24 0%,#080a0f 78%);
+  transition:transform .88s cubic-bezier(.72,.02,.22,1),opacity .6s ease .36s;
+  will-change:transform;
+}
+.fx-door-bg-l{left:0;transform-origin:left center;border-right:1px solid rgba(250,204,21,.22)}
+.fx-door-bg-r{right:0;transform-origin:right center;border-left:1px solid rgba(250,204,21,.22)}
+.fx-door-seam{
+  position:absolute;top:0;bottom:0;left:50%;width:3px;transform:translateX(-50%) scaleY(0);
+  background:linear-gradient(180deg,transparent 0%,#facc15 30%,#fef08a 50%,#facc15 70%,transparent 100%);
+  box-shadow:0 0 28px 6px rgba(250,204,21,.75);opacity:0;z-index:3;
+  transition:transform .34s ease,opacity .42s ease;
+}
+.fx-door-center{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:4;perspective:1200px;
+}
+.fx-door-halo{
+  position:absolute;width:230px;height:230px;border-radius:50%;
+  background:radial-gradient(circle,rgba(250,204,21,.34) 0%,rgba(250,204,21,.08) 46%,transparent 72%);
+  animation:fxDoorPop .55s cubic-bezier(.2,.9,.25,1) both;
+  transition:transform .78s ease,opacity .52s ease;
+}
+.fx-door-logo{
+  position:relative;width:154px;height:154px;transform-style:preserve-3d;
+  animation:fxDoorPop .55s cubic-bezier(.2,.9,.25,1) both;
+}
+.fx-door-half{
+  position:absolute;inset:0;backface-visibility:hidden;
+  transition:transform .86s cubic-bezier(.72,.02,.22,1),opacity .52s ease .35s;
+  will-change:transform;
+}
+.fx-door-half img{
+  width:100%;height:100%;display:block;object-fit:contain;
+  filter:drop-shadow(0 10px 28px rgba(250,204,21,.35));
+}
+.fx-door-l{clip-path:inset(0 50% 0 0);transform-origin:left center}
+.fx-door-r{clip-path:inset(0 0 0 50%);transform-origin:right center}
+.fx-door-txt{
+  margin-top:1.15rem;text-align:center;color:#f8fafc;
+  animation:fxDoorTxt .48s ease .1s both;
+  transition:transform .45s ease,opacity .35s ease;
+}
+.fx-door-txt b{display:block;font-size:1.25rem;font-weight:800;color:#facc15;letter-spacing:.02em}
+.fx-door-txt span{display:block;font-size:.92rem;opacity:.85;margin-top:.15rem}
+
+/* Opening State: Golden seam flashes, logo splits & swings open like double doors! */
+.fx.fx-door.opening{pointer-events:none}
+.fx.fx-door.opening .fx-door-seam{transform:translateX(-50%) scaleY(1);opacity:0;transition:transform .28s ease,opacity .55s ease .18s}
+.fx.fx-door.opening .fx-door-bg-l{transform:translateX(-102%) rotateY(22deg);opacity:0}
+.fx.fx-door.opening .fx-door-bg-r{transform:translateX(102%) rotateY(-22deg);opacity:0}
+.fx.fx-door.opening .fx-door-l{transform:translateX(-95%) rotateY(-76deg) scale(1.22);opacity:0}
+.fx.fx-door.opening .fx-door-r{transform:translateX(95%) rotateY(76deg) scale(1.22);opacity:0}
+.fx.fx-door.opening .fx-door-halo{transform:scale(2.8);opacity:0}
+.fx.fx-door.opening .fx-door-txt{transform:translateY(16px) scale(.94);opacity:0}
+
+@keyframes fxDoorPop{
+  0%{transform:scale(.52);opacity:0}
+  70%{transform:scale(1.06);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes fxDoorTxt{
+  from{transform:translateY(12px);opacity:0}
+  to{transform:translateY(0);opacity:1}
+}
+#app.door-enter{animation:appDoorZoom .82s cubic-bezier(.16,.88,.24,1) both}
+@keyframes appDoorZoom{
+  from{transform:scale(.93);opacity:.35;filter:brightness(1.2)}
+  to{transform:scale(1);opacity:1;filter:brightness(1)}
+}
+
 @media(max-width:768px){
   .o3d-weeks{grid-template-columns:1fr}
   .o3d-rules-grid{grid-template-columns:1fr}

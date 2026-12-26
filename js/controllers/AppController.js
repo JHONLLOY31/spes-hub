@@ -584,13 +584,45 @@ SPES.App = {
   },
   transition(title, sub, reveal) {
     const o = document.createElement('div');
-    o.className = 'fx'; o.setAttribute('aria-hidden', 'true');
-    o.innerHTML = `<div class="fx-in"><img src="img/logo.png" alt=""><b>${SPES.View.esc(title)}</b><span>${SPES.View.esc(sub)}</span><i class="fx-bar"></i></div>`;
+    o.setAttribute('aria-hidden', 'true');
+    if (reveal) {
+      // Cinematic "SPES Hub Logo Double-Door Portal" transition into Dashboard
+      o.className = 'fx fx-door';
+      o.innerHTML = `<div class="fx-door-panel fx-door-bg-l"></div>
+        <div class="fx-door-panel fx-door-bg-r"></div>
+        <div class="fx-door-seam"></div>
+        <div class="fx-door-center">
+          <div class="fx-door-halo"></div>
+          <div class="fx-door-logo">
+            <div class="fx-door-half fx-door-l"><img src="img/logo.png?v=hex5" alt=""></div>
+            <div class="fx-door-half fx-door-r"><img src="img/logo.png?v=hex5" alt=""></div>
+          </div>
+          <div class="fx-door-txt">
+            <b>${SPES.View.esc(title)}</b>
+            <span>${SPES.View.esc(sub)}</span>
+          </div>
+        </div>`;
+      document.body.appendChild(o);
+      if (SPES.Sound && SPES.Sound.on) { try { SPES.Sound.play('ok'); } catch {} }
+      // Paint Dashboard cleanly behind the closed logo doors first
+      setTimeout(() => { this.render(true); }, 420);
+      // Ignite golden seam & swing the SPES Hub logo open like double doors into the Dashboard!
+      setTimeout(() => {
+        o.classList.add('opening');
+        const app = document.getElementById('app');
+        if (app) {
+          app.classList.add('door-enter');
+          setTimeout(() => app.classList.remove('door-enter'), 920);
+        }
+      }, 620);
+      setTimeout(() => o.remove(), 1600);
+      return;
+    }
+    o.className = 'fx';
+    o.innerHTML = `<div class="fx-in"><img src="img/logo.png?v=hex5" alt=""><b>${SPES.View.esc(title)}</b><span>${SPES.View.esc(sub)}</span><i class="fx-bar"></i></div>`;
     document.body.appendChild(o);
     setTimeout(() => {
       this.render(true);
-      const app = document.getElementById('app');
-      if (reveal) { app.classList.add('just-in'); setTimeout(() => app.classList.remove('just-in'), 500); }
       o.classList.add('out'); setTimeout(() => o.remove(), 220);
     }, 240);
   },
