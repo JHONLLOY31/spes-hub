@@ -814,7 +814,7 @@ SPES.Assistant = {
 
       if (/(draft|announcement|announce|memo|anunsyo)/.test(q)) {
         return {
-          text: `📢 **Sample Announcement Draft:**\n**Title:** SPES Attendance & Daily Journal Reminder\n**Message:** Good day, SPES Beneficiaries! Please remember to time in before 7:30 AM (opens 6:00 AM), time out 12:00–12:30 PM, afternoon time in 12:30–1:00 PM, and time out 6:00 PM onwards. Don't forget to submit your Daily Journal with supporting photos. Thank you!\n\n*(Tip: Posting in Announcements automatically emails only the selected batch!)*`,
+          text: `📢 **Sample Announcement Draft:**\n**Title:** SPES Attendance & Daily Journal Reminder\n**Message:** Good day, SPES Beneficiaries! Please remember our 5-day (Mon–Fri) on-site schedule: Morning Time-In before 7:30 AM (opens 6:00 AM), Morning Time-Out 12:00–12:29 PM, Afternoon Time-In 12:30–1:00 PM, and Afternoon Time-Out 5:00 PM onwards. Don't forget to submit your Daily Journal with supporting photos. Thank you!\n\n*(Tip: Posting in Announcements automatically emails only the selected batch!)*`,
           action: u.role === 'admin' ? ['announce', 'Open Announcements'] : null
         };
       }
@@ -855,7 +855,7 @@ SPES.Assistant = {
     // 5. Attendance Schedule & Late Rules (All Roles)
     if (/(time|schedule|late|deduct|oras|open|close|wfh|friday|morning|afternoon)/.test(q)) {
       return {
-        text: `⏰ **SPES 4-Day Workweek Schedule (Mon–Thu, Friday WFH):**\n• **Morning Time-In:** Opens **6:00 AM** · Late **7:30 AM+** (−2 pts/min)\n• **Morning Time-Out:** Opens **12:00 PM** · Late **12:30 PM+** (−2 pts/min)\n• **Afternoon Time-In:** Opens **12:30 PM** · Late **1:01 PM+** (−2 pts/min)\n• **Afternoon Time-Out:** **6:00 PM onwards** (no late deduction)\n• **Friday:** Work From Home (no attendance upload needed).\n\nApplies to **both Photo Proof and Admin QR Scanner**!`,
+        text: `⏰ **SPES 5-Day Workweek Schedule (Mon–Fri On-site, No WFH):**\n• **Morning Time-In:** Opens **6:00 AM** · On-time **before 7:30 AM** (Late **7:30 AM+**, −2 pts/min)\n• **Morning Time-Out:** Opens **12:00 PM** · Late **12:30 PM+** (−2 pts/min)\n• **Afternoon Time-In:** Opens **12:30 PM** · Late **1:01 PM+** (−2 pts/min)\n• **Afternoon Time-Out:** **5:00 PM onwards** (no late deduction)\n• **Sat–Sun:** Weekend rest days.\n\nApplies to **both Photo Proof and Admin QR Scanner**!`,
         action: !staff ? ['attendance', 'Open Attendance'] : null
       };
     }

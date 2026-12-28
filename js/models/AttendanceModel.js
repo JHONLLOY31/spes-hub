@@ -1,10 +1,10 @@
 SPES.AttendanceModel = {
   // open/close are minutes after midnight. A slot is locked until it opens.
   SLOTS: {
-    AM_IN:  { label: 'Morning Time-In',    rule: 'Opens 6:00 AM · Late 7:30 AM+ (−2 pts/min)', open: 360,  close: 720,  lateAfter: 449  },
+    AM_IN:  { label: 'Morning Time-In',    rule: 'Opens 6:00 AM · On-time before 7:30 AM (Late 7:30 AM+, −2 pts/min)', open: 360,  close: 720,  lateAfter: 449  },
     AM_OUT: { label: 'Morning Time-Out',   rule: 'Opens 12:00 PM · Late 12:30 PM+ (−2 pts/min)', open: 720,  close: 1440, lateAfter: 749  },
-    PM_IN:  { label: 'Afternoon Time-In',  rule: 'Opens 12:30 PM · Late 1:01 PM+ (−2 pts/min)', open: 750,  close: 1080, lateAfter: 780  },
-    PM_OUT: { label: 'Afternoon Time-Out', rule: 'Opens 6:00 PM onwards', open: 1080, close: 1440, lateAfter: null }
+    PM_IN:  { label: 'Afternoon Time-In',  rule: 'Opens 12:30 PM · Late 1:01 PM+ (−2 pts/min)', open: 750,  close: 1020, lateAfter: 780  },
+    PM_OUT: { label: 'Afternoon Time-Out', rule: 'Opens 5:00 PM onwards', open: 1020, close: 1440, lateAfter: null }
   },
   clock(mins) { const h = Math.floor(mins / 60); return `${h % 12 || 12}:${String(mins % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; },
   windowState(slot, now = new Date()) { const s = this.SLOTS[slot], mins = now.getHours() * 60 + now.getMinutes(); return { open: mins >= s.open && mins < s.close, state: mins < s.open ? 'early' : mins >= s.close ? 'closed' : 'open', opensAt: this.clock(s.open) }; },
@@ -12,7 +12,7 @@ SPES.AttendanceModel = {
   all() { const rows = SPES.DB.get('attendance', []); let changed = false; rows.forEach(a => { if (a.status === 'verified') { a.status = 'approved'; changed = true; } }); if (changed) SPES.DB.set('attendance', rows); return rows; },
   forUser(id) { return this.all().filter(a => a.userId === id); },
   today(id) { return this.forUser(id).filter(a => a.date === this.day()); },
-  isWorkFromHome(date) { return new Date(date + 'T00:00:00').getDay() === 5; },
+  isWorkFromHome() { return false; }, // 5-day Mon–Fri on-site workweek (no WFH)
   holidayOn(date) { return SPES.EventModel && SPES.EventModel.holidayOn ? SPES.EventModel.holidayOn(date) : null; },
   isHoliday(date) { return !!this.holidayOn(date); },
   manual() { return SPES.DB.get('attmanual', []); },

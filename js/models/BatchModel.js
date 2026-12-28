@@ -1,6 +1,6 @@
 SPES.BatchModel = {
   DAYS: 20,
-  SKIP_WEEKENDS: true, // Saturday and Sunday are rest days; Friday remains a counted WFH workday
+  SKIP_WEEKENDS: true, // Saturday and Sunday are rest days; Monday–Friday are all on-site workdays (5 days/week)
   all() { return SPES.DB.get('batches', []); },
   find(code) { return this.all().find(b => b.code === String(code || '').trim().toUpperCase()); },
   create(name, year, code, start) {

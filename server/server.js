@@ -33,10 +33,10 @@ const appOrigin = req => {
 const fail = (status, msg) => { throw { status, msg }; };
 
 const SLOTS = {
-  AM_IN:  { label: 'Morning Time-In',    open: 360,  close: 720,  lateAfter: 449  }, // opens 6:00 AM; 7:30 AM+ late (-2 pts/min)
+  AM_IN:  { label: 'Morning Time-In',    open: 360,  close: 720,  lateAfter: 449  }, // opens 6:00 AM; on-time before 7:30 AM, 7:30 AM+ late (-2 pts/min)
   AM_OUT: { label: 'Morning Time-Out',   open: 720,  close: 1440, lateAfter: 749  }, // opens 12:00 PM; 12:30 PM+ late (-2 pts/min)
-  PM_IN:  { label: 'Afternoon Time-In',  open: 750,  close: 1080, lateAfter: 780  }, // opens 12:30 PM; 1:01 PM+ late (-2 pts/min)
-  PM_OUT: { label: 'Afternoon Time-Out', open: 1080, close: 1440, lateAfter: null }  // opens 6:00 PM onwards
+  PM_IN:  { label: 'Afternoon Time-In',  open: 750,  close: 1020, lateAfter: 780  }, // opens 12:30 PM; 1:01 PM+ late (-2 pts/min)
+  PM_OUT: { label: 'Afternoon Time-Out', open: 1020, close: 1440, lateAfter: null }  // opens 5:00 PM onwards
 };
 
 function clockLabel(mins) {
@@ -44,7 +44,7 @@ function clockLabel(mins) {
   return `${h % 12 || 12}:${String(mins % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 function isRestDay(dateStr) { const d = new Date(dateStr + 'T00:00:00').getDay(); return d === 0 || d === 6; }
-function isWorkFromHome(dateStr) { return new Date(dateStr + 'T00:00:00').getDay() === 5; }
+function isWorkFromHome() { return false; } // Standard 5-day on-site workweek (Mon–Fri, no WFH)
 async function holidayOn(dateStr) {
   const { data } = await sb.from('events').select('id, title, date, type').eq('date', dateStr).ilike('type', 'holiday').limit(1).maybeSingle();
   return data || null;
@@ -1188,7 +1188,7 @@ route('POST', '/api/attendance/qr-scan', ['admin'], async ({ user, body }) => {
     if (now.mins < 360) fail(400, 'Morning Time-In opens at 6:00 AM. Attendance is not open yet.');
     if (now.mins < 720) slot = 'AM_IN';
     else if (now.mins < 750) slot = 'AM_OUT';
-    else if (now.mins < 1080) {
+    else if (now.mins < 1020) {
       const { data: hasAmOut } = await sb.from('attendance').select('id').eq('user_id', target.id).eq('date', date).eq('slot', 'AM_OUT').maybeSingle();
       slot = !hasAmOut ? 'AM_OUT' : 'PM_IN';
     } else slot = 'PM_OUT';
@@ -2076,9 +2076,9 @@ route('POST', '/api/ai/chat', 'any', async ({ user, body }) => {
     '- Always be a caring, supportive, upbeat friend whenever the user chats with you — whether they ask about SPES Hub, want to talk, feel tired/stressed, share good news, or just want a friend to chat with.',
     '- Remember their name and reply warmly, naturally, and concisely (2–4 sentences unless they ask for details), in their language (English, Tagalog, or Bisaya).',
     'Official SPES Hub Rules:',
-    '- 4-day on-site duty (Mon–Thu), Friday is Work From Home (WFH, no attendance upload required), Sat–Sun rest days.',
-    '- Morning Time-In: opens 6:00 AM, late 7:30 AM+ (-2 pts/min). Morning Time-Out: opens 12:00 PM, late 12:30 PM+ (-2 pts/min).',
-    '- Afternoon Time-In: opens 12:30 PM, late 1:01 PM+ (-2 pts/min). Afternoon Time-Out: 6:00 PM onwards.',
+    '- 5-day on-site duty (Mon–Fri, no WFH), Sat–Sun rest days.',
+    '- Morning Time-In: opens 6:00 AM, on-time before 7:30 AM (7:30 AM+ late, -2 pts/min). Morning Time-Out: opens 12:00 PM, late 12:30 PM+ (-2 pts/min).',
+    '- Afternoon Time-In: opens 12:30 PM, late 1:01 PM+ (-2 pts/min). Afternoon Time-Out: 5:00 PM onwards.',
     '- Both Photo Proof (pending Admin approval) and Admin QR Scanner (instant auto-approval) follow these exact windows.',
     '- Holidays declared on Calendar & approved Excuses automatically add +1 patch-up/make-up workday to the 20-day schedule.',
     '- Beneficiaries can download their unique QR Pass & 300-DPI SPES ID Card in Profile, submit Day 1–20 Daily Journals, play 20 Learning Games, chat in Messenger, and report bugs via the Report bug button.',

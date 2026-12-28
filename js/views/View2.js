@@ -399,9 +399,9 @@ Object.assign(SPES.View, {
     } else if (sub === 'help') {
       b = `<div class="card help-doc">
           <h3>Help &amp; Support Guide</h3>
-          <p><b>What is the 4-day duty schedule?</b><br>
-            <b>Mon–Thu (On-site):</b> Morning Time-In opens <b>6:00 AM</b> (on-time up to 7:30 AM · <b>Late 7:31 AM+ = −2 pts/min</b>); Morning Time-Out is <b>12:00 PM – 12:30 PM only</b>; Afternoon Time-In opens <b>12:30 PM</b> (on-time 12:30–1:00 PM · <b>Late 1:01 PM+ = −2 pts/min</b>); Afternoon Time-Out is <b>6:00 PM onwards</b>.<br>
-            <b>Friday:</b> Work From Home (WFH) — no attendance upload needed.</p>
+          <p><b>What is the 5-day duty schedule?</b><br>
+            <b>Mon–Fri (On-site, No WFH):</b> Morning Time-In opens <b>6:00 AM</b> (on-time before 7:30 AM · <b>Late 7:30 AM+ = −2 pts/min</b>); Morning Time-Out opens <b>12:00 PM</b> (<b>Late 12:30 PM+ = −2 pts/min</b>); Afternoon Time-In opens <b>12:30 PM</b> (on-time 12:30–1:00 PM · <b>Late 1:01 PM+ = −2 pts/min</b>); Afternoon Time-Out is <b>5:00 PM onwards</b>.<br>
+            <b>Sat–Sun:</b> Weekend rest days (no attendance upload needed).</p>
           <p><b>Photo Proof vs. QR Code Attendance:</b><br>
             You can either upload a timestamped duty photo in <b>Attendance</b> (waits for Admin approval) <b>or</b> show your unique <b>Attendance QR Code</b> (in your <b>Profile</b> tab) to the Admin QR Scanner for instant automatic approval.</p>
           <p><b>Holidays &amp; Excuses (+1 Patch-Up / Make-Up Day):</b><br>

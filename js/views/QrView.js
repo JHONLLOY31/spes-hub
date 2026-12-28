@@ -146,7 +146,7 @@ SPES.QrView = {
       ['AM_IN', 'Morning Time-In (6:00 AM+)'],
       ['AM_OUT', 'Morning Time-Out (12:00 PM+)'],
       ['PM_IN', 'Afternoon Time-In (12:30 PM+)'],
-      ['PM_OUT', 'Afternoon Time-Out (6:00 PM+)']
+      ['PM_OUT', 'Afternoon Time-Out (5:00 PM+)']
     ];
     const isFail = lastResult && lastResult.ok === false;
     const isOk = lastResult && lastResult.ok !== false && lastResult.beneficiary;

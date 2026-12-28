@@ -2262,10 +2262,7 @@ SPES.App = {
       const wd = dWalk.getDay();
       if (wd >= 1 && wd <= 5 && approved.length) {
         const slot = dowAcc[wd - 1];
-        if (wd === 5) {
-          slot.pres += approved.length;
-          slot.tot += approved.length;
-        } else if (!A.isHoliday(ds)) {
+        if (!A.isHoliday(ds)) {
           const p = approved.filter(b => A.isManual(b.id, ds) || all.some(a => a.userId === b.id && a.date === ds && (a.status === 'approved' || a.status === 'pending'))).length;
           slot.pres += p;
           slot.tot += approved.length;
@@ -2273,7 +2270,7 @@ SPES.App = {
       }
       dWalk.setDate(dWalk.getDate() - 1);
     }
-    const byDow = dowAcc.map(x => ({ name: x.name, pct: x.tot ? Math.round((x.pres / x.tot) * 100) : 0, wfh: x.name === 'Fri' }));
+    const byDow = dowAcc.map(x => ({ name: x.name, pct: x.tot ? Math.round((x.pres / x.tot) * 100) : 0, wfh: false }));
 
     return V.staffDash(u.name, [['Beneficiaries', approved.length], ['Awaiting approval', awaitingApproval], ['Pending attendance', pendingAttendance], ['Journals submitted', journalsSubmitted]], links, bx, {
       today, role: u.role, total: approved.length, present: presentCnt, absent: absentCnt, late: lateCnt, excused: excusedCnt,
