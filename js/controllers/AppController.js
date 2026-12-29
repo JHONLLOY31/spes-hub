@@ -1,6 +1,6 @@
 // The controller connects user actions to the Supabase-backed API and tells the views what to draw.
 SPES.App = {
-  s: { mode: 'login', tab: null, m: null, play: null, board: null, cert: false, as: 'user', day: null, jday: null, cal: null, sub: 'account', confirm: false, lampOn: false },
+  s: { mode: 'login', tab: null, m: null, play: null, board: null, cert: false, as: 'user', day: null, jday: null, cal: null, sub: 'home', confirm: false, lampOn: false },
   anim: true, jpics: [], jkey: null, draft: null, pendingAtt: null, _syncAt: 0, _syncing: false,
   GAME_ACTS: ['open', 'quit', 'cert', 'answer', 'next', 'retry', 'flip', 'cell', 'mute'],
   TABS: {

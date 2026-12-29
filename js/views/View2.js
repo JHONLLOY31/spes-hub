@@ -279,9 +279,148 @@ Object.assign(SPES.View, {
 
   settings(u, sub, hist, m) {
     const st = u.settings || {}, idc = st.idCard || {}, pis = u.pis || {}, e = s => this.esc(s || '');
-    const tabs = [['account', 'Account & Security'], ['prefs', 'Preferences & Display'], ['history', 'Activity history'], ['privacy', 'Privacy & Data Privacy Act'], ['help', 'Help & support']].concat(u.role === 'beneficiary' ? [['feedback', 'Feedback']] : []);
+    const view = sub || 'home';
+    const isDark = st.theme === 'dark';
+    const chev = '<svg class="ios-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+    const backSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+    const verifiedSvg = '<svg class="ios-ver" viewBox="0 0 24 24" width="17" height="17" fill="#3b82f6" aria-label="Verified"><circle cx="12" cy="12" r="10"/><path d="M8.5 12.3l2.3 2.3 4.8-5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    if (view === 'home' || view === 'prefs') {
+      const langLbl = (SPES.I18n && SPES.I18n.LANGS && SPES.I18n.LANGS[st.lang || 'en']) || 'English';
+      const pushPerm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      const pushLbl = pushPerm === 'granted' ? '✓ Active' : pushPerm === 'denied' ? 'Blocked' : 'Off';
+      const roleTag = u.role === 'head' ? 'HEAD' : u.role === 'admin' ? 'ADMIN' : (u.batch || 'SPES');
+      const bannerSub = u.role === 'head'
+        ? 'Account security, verification & full backups.'
+        : u.spesId
+          ? `ID ${u.spesId} · Password, batch & account security.`
+          : 'Manage your password, email & batch settings.';
+
+      return `<div class="ios-set">
+        <div class="ios-hd">
+          <button type="button" class="ios-back" data-act="tab" data-t="dashboard" aria-label="Back to Dashboard">${backSvg}</button>
+          <h1>Settings</h1>
+          <span class="ios-hd-sp"></span>
+        </div>
+        ${this.msg(m)}
+
+        <button type="button" class="ios-prof-card" data-act="tab" data-t="profile">
+          ${this.av(u, 'md')}
+          <div class="ios-prof-meta">
+            <b>${e(u.name)} ${verifiedSvg}</b>
+            <span>Edit profile${u.spesId ? ` · ${e(u.spesId)}` : ''}</span>
+          </div>
+          ${chev}
+        </button>
+
+        <button type="button" class="ios-gold-banner" data-act="sub" data-v="account">
+          <div class="ios-gold-txt">
+            <div class="ios-gold-top"><b>SPES Hub</b><span class="ios-gold-pill">${e(roleTag)}</span></div>
+            <span>${e(bannerSub)}</span>
+          </div>
+          <span class="ios-gold-arr">→</span>
+        </button>
+
+        <h3 class="ios-sec-lbl">Appearance</h3>
+        <div class="ios-group">
+          <div class="ios-row ios-row-theme">
+            <span class="ios-ic">☀️</span>
+            <div class="ios-row-txt"><b>Theme</b><small>${isDark ? 'Night mode active' : 'Tap sky to switch'}</small></div>
+            <button type="button" class="ios-sky-toggle ${isDark ? 'is-night' : ''}" data-act="theme" data-v="${isDark ? 'light' : 'dark'}" aria-label="Toggle Light or Dark theme">
+              <span class="sky-stars"></span>
+              <span class="sky-clouds"></span>
+              <span class="sky-knob"></span>
+            </button>
+          </div>
+          <div class="ios-row">
+            <span class="ios-ic">🔤</span>
+            <div class="ios-row-txt"><b>Large text</b><small>Easier to read on mobile</small></div>
+            <button type="button" class="ios-sw ${st.fontSize === 'large' ? 'on' : ''}" data-act="pref_font" data-v="${st.fontSize === 'large' ? 'normal' : 'large'}" aria-pressed="${st.fontSize === 'large'}"><i></i></button>
+          </div>
+          <div class="ios-row">
+            <span class="ios-ic">⚡</span>
+            <div class="ios-row-txt"><b>Reduced motion</b><small>Faster on older phones</small></div>
+            <button type="button" class="ios-sw ${st.reduceMotion ? 'on' : ''}" data-act="pref_motion" data-v="${st.reduceMotion ? '0' : '1'}" aria-pressed="${!!st.reduceMotion}"><i></i></button>
+          </div>
+        </div>
+
+        <h3 class="ios-sec-lbl">Preferences &amp; Alerts</h3>
+        <div class="ios-group">
+          <div class="ios-row">
+            <span class="ios-ic">🌐</span>
+            <div class="ios-row-txt"><b>Language</b></div>
+            <select class="ios-inline-sel" data-act="lang" aria-label="Language">${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<option value="${k}" ${(st.lang || 'en') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          </div>
+          <div class="ios-row">
+            <span class="ios-ic">🔊</span>
+            <div class="ios-row-txt"><b>Sound effects</b><small>Messages, door &amp; game audio</small></div>
+            <button type="button" class="ios-sw ${st.sound === false ? '' : 'on'}" data-act="snd" data-v="${st.sound === false ? '1' : '0'}" aria-pressed="${st.sound !== false}"><i></i></button>
+          </div>
+          <div class="ios-row ios-row-push">
+            <span class="ios-ic">🔔</span>
+            <div class="ios-row-txt"><b>Closed-app notifications</b><small>Status: ${pushLbl}</small></div>
+            <div class="ios-push-acts">
+              <button type="button" class="ios-mini-btn" data-pwa-enable-push>Enable</button>
+              <button type="button" class="ios-mini-btn alt" data-pwa-test-push>Test</button>
+            </div>
+          </div>
+          ${u.role === 'beneficiary' ? `
+            <div class="ios-row">
+              <span class="ios-ic">✉️</span>
+              <div class="ios-row-txt"><b>Batch emails</b><small>Announcement email alerts</small></div>
+              <button type="button" class="ios-sw ${st.emailAnnouncements === false ? '' : 'on'}" data-act="pref_email_ann" data-v="${st.emailAnnouncements === false ? '1' : '0'}" aria-pressed="${st.emailAnnouncements !== false}"><i></i></button>
+            </div>
+            <div class="ios-row">
+              <span class="ios-ic">⏰</span>
+              <div class="ios-row-txt"><b>Attendance reminders</b></div>
+              <button type="button" class="ios-sw ${st.attReminders === false ? '' : 'on'}" data-act="pref_att_rem" data-v="${st.attReminders === false ? '1' : '0'}" aria-pressed="${st.attReminders !== false}"><i></i></button>
+            </div>
+          ` : ''}
+        </div>
+
+        <h3 class="ios-sec-lbl">App</h3>
+        <div class="ios-group">
+          <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="account">
+            <span class="ios-ic">🛡️</span>
+            <div class="ios-row-txt"><b>Account &amp; Security</b><small>Password, batch${u.role === 'head' ? ', backups' : ''}</small></div>
+            ${chev}
+          </button>
+          <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="history">
+            <span class="ios-ic">🕒</span>
+            <div class="ios-row-txt"><b>Activity History</b></div>
+            ${chev}
+          </button>
+          <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="privacy">
+            <span class="ios-ic">🔒</span>
+            <div class="ios-row-txt"><b>Privacy</b><small>RA 10173 Data Privacy Act</small></div>
+            ${chev}
+          </button>
+        </div>
+
+        <h3 class="ios-sec-lbl">Help</h3>
+        <div class="ios-group">
+          <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="help">
+            <span class="ios-ic">❓</span>
+            <div class="ios-row-txt"><b>Help &amp; Support</b></div>
+            ${chev}
+          </button>
+          ${u.role === 'beneficiary' ? `<button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="feedback">
+            <span class="ios-ic">⭐</span>
+            <div class="ios-row-txt"><b>Give Feedback</b><small>+20 pts on first feedback</small></div>
+            ${chev}
+          </button>` : ''}
+          <button type="button" class="ios-row ios-btn-row ios-danger" data-act="askout">
+            <span class="ios-ic">🚪</span>
+            <div class="ios-row-txt"><b>Log out</b></div>
+            ${chev}
+          </button>
+        </div>
+      </div>`;
+    }
+
+    const subTitles = { account: 'Account & Security', history: 'Activity History', privacy: 'Privacy & RA 10173', help: 'Help & Support', feedback: 'Give Feedback' };
     let b;
-    if (sub === 'account') {
+    if (view === 'account') {
       const mobile = idc.contact || pis.mobile || '';
       const emgName = idc.emgName || pis.emgName || '';
       const emgRel = idc.emgRel || pis.emgRel || '';
@@ -336,37 +475,9 @@ Object.assign(SPES.View, {
           <button class="btn">Save contact info</button>
         </form>` : ''}
         <form class="card" data-form="pass"><h3>Change password</h3><label>Current password</label><input name="cur" type="password" required autocomplete="current-password"><label>New password</label><input name="next" type="password" required minlength="6" autocomplete="new-password"><button class="btn">Update password</button></form>`;
-    } else if (sub === 'prefs') {
-      b = `<div class="card">
-          <h3>Appearance &amp; Accessibility</h3>
-          <label>Theme</label>
-          <div class="seg"><button class="${st.theme === 'dark' ? '' : 'on'}" data-act="theme" data-v="light">☀️ Light</button><button class="${st.theme === 'dark' ? 'on' : ''}" data-act="theme" data-v="dark">🌙 Dark</button></div>
-          <label style="margin-top:.8rem">Text size</label>
-          <div class="seg"><button class="${st.fontSize === 'large' ? '' : 'on'}" data-act="pref_font" data-v="normal">Normal</button><button class="${st.fontSize === 'large' ? 'on' : ''}" data-act="pref_font" data-v="large">Large (Easier to read)</button></div>
-          <label style="margin-top:.8rem">Reduced motion <small class="muted">(faster on older phones)</small></label>
-          <div class="seg"><button class="${st.reduceMotion ? '' : 'on'}" data-act="pref_motion" data-v="0">Standard</button><button class="${st.reduceMotion ? 'on' : ''}" data-act="pref_motion" data-v="1">Reduced</button></div>
-          <h3 style="margin-top:1.1rem">Language</h3>
-          <select data-act="lang">${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<option value="${k}" ${(st.lang || 'en') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          <p class="muted">Menus and the welcome message change language.</p>
-          <h3 style="margin-top:1.1rem">Sound &amp; Notification Preferences</h3>
-          <label>UI &amp; game sound effects</label>
-          <div class="seg"><button class="${st.sound === false ? '' : 'on'}" data-act="snd" data-v="1">On</button><button class="${st.sound === false ? 'on' : ''}" data-act="snd" data-v="0">Off</button></div>
-          <label style="margin-top:.85rem">Mobile &amp; Desktop Closed-App Push Notifications <small class="muted">(${('Notification' in window) ? (Notification.permission === 'granted' ? '✓ Allowed' : Notification.permission === 'denied' ? 'Blocked in browser' : 'Not enabled yet') : 'Install app on iPhone first'})</small></label>
-          <div class="row" style="gap:.45rem;margin-top:.25rem">
-            <button type="button" class="btn" data-pwa-enable-push>🔔 Enable Push on This Device</button>
-            <button type="button" class="btn alt" data-pwa-test-push>🧪 Send Test Push</button>
-          </div>
-          <p class="muted" style="margin-top:.35rem">Receive messages, incoming calls, and announcements even when SPES Hub is closed.</p>
-          ${u.role === 'beneficiary' ? `
-            <label style="margin-top:.8rem">Batch announcement emails</label>
-            <div class="seg"><button class="${st.emailAnnouncements === false ? '' : 'on'}" data-act="pref_email_ann" data-v="1">Receive emails</button><button class="${st.emailAnnouncements === false ? 'on' : ''}" data-act="pref_email_ann" data-v="0">In-app only</button></div>
-            <label style="margin-top:.8rem">Attendance &amp; schedule reminders</label>
-            <div class="seg"><button class="${st.attReminders === false ? '' : 'on'}" data-act="pref_att_rem" data-v="1">On</button><button class="${st.attReminders === false ? 'on' : ''}" data-act="pref_att_rem" data-v="0">Off</button></div>
-          ` : ''}
-        </div>`;
-    } else if (sub === 'history') {
+    } else if (view === 'history') {
       b = `<div class="card"><h3>Recent Activity</h3>${hist.map(h => `<div class="act"><span>${e(h.text)}</span><small>${this.when(h.ts)}</small></div>`).join('') || '<p class="muted">No activity yet.</p>'}</div>`;
-    } else if (sub === 'privacy') {
+    } else if (view === 'privacy') {
       b = `<div class="card privacy-doc">
           <h3>Privacy Policy &amp; Data Privacy Act Compliance</h3>
           <p><strong>SPES Hub</strong> (Special Program for Employment of Students — Davao Oriental Provincial Capitol / PESO) is committed to protecting your personal and sensitive personal information in full compliance with <strong>Republic Act No. 10173</strong>, otherwise known as the <strong>Data Privacy Act of 2012</strong> of the Philippines, and its Implementing Rules and Regulations (IRR).</p>
@@ -402,7 +513,7 @@ Object.assign(SPES.View, {
           <h4>5. Data Retention &amp; Contact</h4>
           <p>Records are retained only as long as necessary to fulfill PESO/DOLE SPES reporting and auditing requirements, after which they may be archived or securely deleted. For privacy concerns, corrections, or data requests, please contact your <b>SPES Administrator or Office Head</b> at the Davao Oriental Provincial Capitol (PESO Office).</p>
         </div>`;
-    } else if (sub === 'help') {
+    } else if (view === 'help') {
       b = `<div class="card help-doc">
           <h3>Help &amp; Support Guide</h3>
           <p><b>What is the 5-day duty schedule?</b><br>
@@ -420,7 +531,14 @@ Object.assign(SPES.View, {
     } else {
       b = `<form class="card" data-form="feedback"><h3>Give feedback</h3><p class="muted">Tell us what to improve. Your first feedback gives you +20 points!</p><label>Rating</label><select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label>Comments and suggestions</label><textarea name="text" rows="5" required></textarea><button class="btn">Send feedback</button></form>`;
     }
-    return `<h1>Settings</h1><div class="pills">${tabs.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-v="${k}">${l}</button>`).join('')}</div>${this.msg(m)}${b}`;
+    return `<div class="ios-set">
+      <div class="ios-hd">
+        <button type="button" class="ios-back" data-act="sub" data-v="home" aria-label="Back to Settings">${backSvg}</button>
+        <h1>${subTitles[view] || 'Settings'}</h1>
+        <span class="ios-hd-sp"></span>
+      </div>
+      ${this.msg(m)}${b}
+    </div>`;
   },
 
   notifs(list, seen, canDelete = true, openMenuId = null) {
