@@ -26,8 +26,11 @@ SPES.PWA = {
     });
     document.addEventListener('click', e => {
       const btn = e.target && e.target.closest('[data-pwa-install]');
-      if (!btn) return;
-      this.triggerInstall();
+      if (btn) { this.triggerInstall(); return; }
+      const en = e.target && e.target.closest('[data-pwa-enable-push]');
+      if (en) { this.enablePushInteractive(en); return; }
+      const tp = e.target && e.target.closest('[data-pwa-test-push]');
+      if (tp) { this.sendTestPush(tp); return; }
     });
   },
   refreshButtons() {
@@ -44,16 +47,18 @@ SPES.PWA = {
     return out;
   },
   _pushSynced: false,
-  async ensurePushSubscribed() {
-    if (this._pushSynced) return;
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-    if (Notification.permission !== 'granted') return;
-    if (!SPES.API || !SPES.API.get) return;
+  async ensurePushSubscribed(force = false) {
+    if (this._pushSynced && !force) return { ok: true };
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      return { ok: false, error: this.isIOS() ? 'On iPhone, first tap Share (↑) → Add to Home Screen, then open the installed app to enable push notifications.' : 'Push notifications are not supported by this browser.' };
+    }
+    if (Notification.permission !== 'granted') return { ok: false, error: 'Notification permission not granted.' };
+    if (!SPES.API || !SPES.API.get) return { ok: false, error: 'Not signed in.' };
     this._pushSynced = true;
     try {
       const kr = await SPES.API.get('/api/push/key');
       const pubKey = kr && kr.ok && kr.data && kr.data.publicKey;
-      if (!pubKey) { this._pushSynced = false; return; }
+      if (!pubKey) { this._pushSynced = false; return { ok: false, error: 'Server VAPID keys not configured yet (redeploy Vercel after adding keys).' }; }
       const reg = await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
       if (!sub) {
@@ -63,10 +68,55 @@ SPES.PWA = {
         });
       }
       if (sub) {
-        await SPES.API.post('/api/push/subscribe', { subscription: sub.toJSON ? sub.toJSON() : sub });
+        const sr = await SPES.API.post('/api/push/subscribe', { subscription: sub.toJSON ? sub.toJSON() : sub });
+        if (!sr || !sr.ok) { this._pushSynced = false; return { ok: false, error: (sr && sr.error) || 'Could not save device subscription.' }; }
+        return { ok: true };
       }
-    } catch {
       this._pushSynced = false;
+      return { ok: false, error: 'Could not create push subscription.' };
+    } catch (err) {
+      this._pushSynced = false;
+      return { ok: false, error: (err && err.message) || 'Push setup failed on this device.' };
+    }
+  },
+  async enablePushInteractive(btn) {
+    const notify = (txt, ok = false) => {
+      if (SPES.App && SPES.App.flash) { SPES.App.flash(txt, ok); SPES.App.anim = false; SPES.App.render(); }
+      else alert(txt);
+    };
+    if (!('Notification' in window) || !('PushManager' in window)) {
+      notify(this.isIOS()
+        ? 'On iPhone: tap Share (↑) → "Add to Home Screen", open the SPES Hub app from your Home Screen, then tap Enable Push again.'
+        : 'Push notifications are not supported in this browser. Try opening SPES Hub in Google Chrome or the installed app.');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') {
+        notify('Notifications are blocked on this device. Open browser Site Settings → Notifications → Allow, then tap Enable Push again.');
+        return;
+      }
+      const res = await this.ensurePushSubscribed(true);
+      if (res.ok) notify('✓ Closed-app Push Notifications are now active on this device! Tap "Send Test Push" to verify.', true);
+      else notify(res.error || 'Could not enable push notifications.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+  async sendTestPush(btn) {
+    const notify = (txt, ok = false) => {
+      if (SPES.App && SPES.App.flash) { SPES.App.flash(txt, ok); SPES.App.anim = false; SPES.App.render(); }
+      else alert(txt);
+    };
+    if (btn) btn.disabled = true;
+    try {
+      await this.ensurePushSubscribed(true);
+      const r = await SPES.API.post('/api/push/test', {});
+      if (r && r.ok) notify('✓ Test push sent! Check your phone/PC notification bar.', true);
+      else notify((r && r.error) || 'Could not send test push.');
+    } finally {
+      if (btn) btn.disabled = false;
     }
   },
   async triggerInstall() {

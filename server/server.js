@@ -1773,6 +1773,22 @@ route('POST', '/api/push/subscribe', ['beneficiary', 'admin', 'head'], async ({ 
   return [200, { ok: true, count: settings.pushSubs.length }];
 });
 
+route('POST', '/api/push/test', ['beneficiary', 'admin', 'head'], async ({ user }) => {
+  if (!webpush || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    fail(400, 'VAPID keys are not active on the server yet. Please check Vercel Environment Variables and redeploy.');
+  }
+  const { data: prof } = await sb.from('profiles').select('settings').eq('id', user.id).maybeSingle();
+  const subs = prof && prof.settings && Array.isArray(prof.settings.pushSubs) ? prof.settings.pushSubs : [];
+  if (!subs.length) fail(400, 'This device is not subscribed yet. Tap "Enable Push on This Device" first.');
+  await sendPushToUsers([user.id], {
+    title: '🔔 SPES Hub Push Works!',
+    body: `Hello ${user.name}! You will now receive messages & calls even when SPES Hub is closed.`,
+    tag: 'spes-test-push',
+    url: '/'
+  });
+  return [200, { ok: true, devices: subs.length }];
+});
+
 route('POST', '/api/messages/read', ['beneficiary', 'admin'], async ({ user, body }) => {
   const from = str(body.from, 60);
   if (!from) fail(400, 'Missing sender.');

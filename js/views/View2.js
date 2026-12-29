@@ -351,6 +351,12 @@ Object.assign(SPES.View, {
           <h3 style="margin-top:1.1rem">Sound &amp; Notification Preferences</h3>
           <label>UI &amp; game sound effects</label>
           <div class="seg"><button class="${st.sound === false ? '' : 'on'}" data-act="snd" data-v="1">On</button><button class="${st.sound === false ? 'on' : ''}" data-act="snd" data-v="0">Off</button></div>
+          <label style="margin-top:.85rem">Mobile &amp; Desktop Closed-App Push Notifications <small class="muted">(${('Notification' in window) ? (Notification.permission === 'granted' ? '✓ Allowed' : Notification.permission === 'denied' ? 'Blocked in browser' : 'Not enabled yet') : 'Install app on iPhone first'})</small></label>
+          <div class="row" style="gap:.45rem;margin-top:.25rem">
+            <button type="button" class="btn" data-pwa-enable-push>🔔 Enable Push on This Device</button>
+            <button type="button" class="btn alt" data-pwa-test-push>🧪 Send Test Push</button>
+          </div>
+          <p class="muted" style="margin-top:.35rem">Receive messages, incoming calls, and announcements even when SPES Hub is closed.</p>
           ${u.role === 'beneficiary' ? `
             <label style="margin-top:.8rem">Batch announcement emails</label>
             <div class="seg"><button class="${st.emailAnnouncements === false ? '' : 'on'}" data-act="pref_email_ann" data-v="1">Receive emails</button><button class="${st.emailAnnouncements === false ? 'on' : ''}" data-act="pref_email_ann" data-v="0">In-app only</button></div>
