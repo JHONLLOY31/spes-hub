@@ -1,5 +1,5 @@
 // SPES Hub Lightweight PWA Service Worker (Network-First for live data, Offline Shell fallback)
-const CACHE_NAME = 'spes-hub-shell-v2';
+const CACHE_NAME = 'spes-hub-shell-v3';
 const SHELL_ASSETS = ['/', '/admin.html', '/manifest.json?v=hex6', '/img/logo.png?v=hex6', '/img/logo-192.png?v=hex6', '/img/icon-maskable-512.png?v=hex6'];
 
 self.addEventListener('install', event => {
@@ -35,5 +35,17 @@ self.addEventListener('fetch', event => {
         return res;
       })
       .catch(() => caches.match(req).then(m => m || caches.match('/')))
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const client of list) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('/');
+    })
   );
 });

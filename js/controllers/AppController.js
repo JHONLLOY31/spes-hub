@@ -12,6 +12,10 @@ SPES.App = {
   async init() {
     const root = document.getElementById('app');
     root.addEventListener('click', e => {
+      if (!this._notifPermAsked && this.user() && 'Notification' in window && Notification.permission === 'default') {
+        this._notifPermAsked = true;
+        try { Notification.requestPermission().catch(() => {}); } catch {}
+      }
       if (e.target && e.target.id === 'bugModalLayer') {
         this.s.bugModal = false;
         e.target.remove();
@@ -300,7 +304,11 @@ SPES.App = {
           const nextTyping = this.s.chatPeer ? SPES.ChatView.isTypingToMe(this.s.chatPeer, u.id) : false;
           const changed = prevSig !== cleanSig(next) || prevTyping !== nextTyping;
           if (changed) {
-            if (gotIncoming && SPES.Sound && SPES.Sound.on) SPES.Sound.play('msgIn');
+            if (gotIncoming) {
+              const latestIn = next.filter(m => m.to === u.id && m.from !== u.id && !m.unsent).slice(-1)[0];
+              if (latestIn) this.notifyIncomingMessage(latestIn, u);
+              else if (SPES.Sound && SPES.Sound.on) SPES.Sound.play('msgIn');
+            }
             if (this.s.chatPeer && next.some(m => m.from === this.s.chatPeer && m.to === u.id && !m.readAt && !m.unsent)) {
               SPES.API.post('/api/messages/read', { from: this.s.chatPeer });
             }
@@ -483,15 +491,18 @@ SPES.App = {
       this._syncAt = Date.now();
       if (r.changed === false) return; // Skip pointless full-DOM re-render when nothing changed!
 
-      // Play Messenger-style sound when a genuinely new incoming message or notification arrives
+      // Play Messenger-style sound + show floating banner & OS/App notification on new incoming message
       const me1 = this.user();
-      if (me1 && SPES.Sound && SPES.Sound.on) {
+      if (me1) {
         const nextMsgs = SPES.DB.get('messages', []) || [];
-        const hasNewMsg = nextMsgs.some(m => m.to === me1.id && m.from !== me1.id && !m.unsent && !prevMsgIds.has(m.id));
+        const incoming = nextMsgs.filter(m => m.to === me1.id && m.from !== me1.id && !m.unsent && !prevMsgIds.has(m.id));
         const nextNotifs = SPES.NotifModel ? SPES.NotifModel.for(me1) : [];
         const hasNewNotif = nextNotifs.some(n => !prevNotifIds.has(n.id));
-        if (hasNewMsg) SPES.Sound.play('msgIn');
-        else if (hasNewNotif) SPES.Sound.play('notif');
+        if (incoming.length) {
+          this.notifyIncomingMessage(incoming[incoming.length - 1], me1);
+        } else if (hasNewNotif && SPES.Sound && SPES.Sound.on) {
+          SPES.Sound.play('notif');
+        }
       }
 
       // Don't interrupt active typing, open modals, or an active game round
@@ -502,6 +513,73 @@ SPES.App = {
         this.render();
       }
     }).catch(() => { this._syncing = false; });
+  },
+
+  notifyIncomingMessage(msg, me) {
+    if (!msg || !me) return;
+    if (this._lastNotifiedMsgId === msg.id) return;
+    this._lastNotifiedMsgId = msg.id;
+
+    // 1. Crisp Messenger notification sound effect + gentle mobile vibration
+    if (SPES.Sound && SPES.Sound.on) { try { SPES.Sound.play('msgIn'); } catch {} }
+    if (navigator.vibrate) { try { navigator.vibrate([110, 55, 110]); } catch {} }
+
+    const sender = (SPES.UserModel && SPES.UserModel.byId(msg.from)) || { name: 'New Message' };
+    const senderName = sender.name || 'SPES Hub User';
+    let preview = String(msg.text || '').trim();
+    if (/^\[call:/i.test(preview)) preview = '📞 Call update';
+    else if (!preview && msg.audio) preview = '🎤 Sent a voice message';
+    else if (!preview && msg.image) preview = '📷 Sent a photo';
+    else if (!preview) preview = 'Sent you a message';
+    if (preview.length > 72) preview = preview.slice(0, 72) + '…';
+
+    // 2. Real OS / Mobile App Notification (when permitted, especially if minimized or in another tab)
+    if ('Notification' in window && Notification.permission === 'granted' && (document.hidden || this.s.tab !== 'messages' || this.s.chatPeer !== msg.from)) {
+      const opts = {
+        body: preview,
+        icon: '/img/logo-192.png?v=hex6',
+        badge: '/img/logo-192.png?v=hex6',
+        tag: 'spes-msg-' + msg.from,
+        renotify: true,
+        vibrate: [110, 55, 110]
+      };
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(reg => reg.showNotification(`💬 ${senderName}`, opts)).catch(() => {
+          try { new Notification(`💬 ${senderName}`, opts); } catch {}
+        });
+      } else {
+        try { new Notification(`💬 ${senderName}`, opts); } catch {}
+      }
+    }
+
+    // 3. In-App Floating Messenger Notification Banner (skip only if already viewing this exact chat)
+    if (this.s.tab === 'messages' && this.s.chatPeer === msg.from && !document.hidden) return;
+    const old = document.getElementById('spesMsgToast');
+    if (old) old.remove();
+    clearTimeout(this._msgToastTimer);
+
+    const toast = document.createElement('div');
+    toast.id = 'spesMsgToast';
+    toast.className = 'msg-toast';
+    toast.setAttribute('role', 'status');
+    toast.innerHTML = `<img src="${sender.avatar ? SPES.View.esc(sender.avatar) : 'img/logo-192.png?v=hex6'}" alt="">
+      <div class="msg-toast-body">
+        <b>💬 ${SPES.View.esc(senderName)}</b>
+        <span>${SPES.View.esc(preview)}</span>
+      </div>
+      <button type="button" class="msg-toast-x" aria-label="Close">✕</button>`;
+    toast.addEventListener('click', e => {
+      if (e.target.closest('.msg-toast-x')) { toast.remove(); return; }
+      toast.remove();
+      this.s.chatPeer = msg.from;
+      this.go('messages');
+    });
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
+    this._msgToastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 320);
+    }, 5500);
   },
 
   setBusy(btn, on) {
