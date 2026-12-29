@@ -13,14 +13,36 @@ const { buildOrganizedBackup } = require('./backupBuilder');
 const { buildJournalDocx } = require('./journalDocx');
 const gameBank = require('./gameBank');
 let webpush = null;
-const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
-const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+let VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+let VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+let _vapidReady = false;
 try {
   webpush = require('web-push');
   if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
     webpush.setVapidDetails('mailto:speshub-notifications@davaooriental.gov.ph', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    _vapidReady = true;
   }
 } catch {}
+
+async function ensureVapidReady() {
+  if (_vapidReady && webpush && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) return true;
+  if (!webpush) return false;
+  try {
+    const { data } = await sb.from('app_secrets').select('key, value').in('key', ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY']);
+    if (data && data.length) {
+      for (const r of data) {
+        if (r.key === 'VAPID_PUBLIC_KEY' && r.value) VAPID_PUBLIC_KEY = String(r.value).trim();
+        if (r.key === 'VAPID_PRIVATE_KEY' && r.value) VAPID_PRIVATE_KEY = String(r.value).trim();
+      }
+      if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+        webpush.setVapidDetails('mailto:speshub-notifications@davaooriental.gov.ph', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+        _vapidReady = true;
+        return true;
+      }
+    }
+  } catch {}
+  return false;
+}
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ljilybiftodjlicnrxta.supabase.co';
 
 const ROOT = path.join(__dirname, '..');
@@ -128,7 +150,7 @@ const mapEnrollment = e => ({
 });
 
 async function sendPushToUsers(userIds, payload) {
-  if (!webpush || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !Array.isArray(userIds) || !userIds.length) return;
+  if (!(await ensureVapidReady()) || !Array.isArray(userIds) || !userIds.length) return;
   try {
     const uniq = [...new Set(userIds.filter(Boolean))];
     const { data: rows } = await sb.from('profiles').select('id, settings').in('id', uniq);
@@ -155,7 +177,7 @@ async function sendPushToUsers(userIds, payload) {
 }
 
 async function sendPushToTarget(target, payload) {
-  if (!webpush || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !target) return;
+  if (!(await ensureVapidReady()) || !target) return;
   try {
     let q = sb.from('profiles').select('id').eq('status', 'approved');
     if (target === 'all') { /* all approved users */ }
@@ -1762,7 +1784,10 @@ route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) 
   return [201, { message: mapMessage(data) }];
 });
 
-route('GET', '/api/push/key', ['beneficiary', 'admin', 'head'], () => [200, { publicKey: VAPID_PUBLIC_KEY || null }]);
+route('GET', '/api/push/key', ['beneficiary', 'admin', 'head'], async () => {
+  await ensureVapidReady();
+  return [200, { publicKey: VAPID_PUBLIC_KEY || null }];
+});
 
 route('POST', '/api/push/subscribe', ['beneficiary', 'admin', 'head'], async ({ user, body }) => {
   const sub = body && body.subscription;
@@ -1782,8 +1807,8 @@ route('POST', '/api/push/subscribe', ['beneficiary', 'admin', 'head'], async ({ 
 });
 
 route('POST', '/api/push/test', ['beneficiary', 'admin', 'head'], async ({ user }) => {
-  if (!webpush || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    fail(400, 'VAPID keys are not active on the server yet. Please check Vercel Environment Variables and redeploy.');
+  if (!(await ensureVapidReady())) {
+    fail(400, 'VAPID push keys could not be loaded on the server.');
   }
   const { data: prof } = await sb.from('profiles').select('settings').eq('id', user.id).maybeSingle();
   const subs = prof && prof.settings && Array.isArray(prof.settings.pushSubs) ? prof.settings.pushSubs : [];
