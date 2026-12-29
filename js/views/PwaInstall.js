@@ -36,6 +36,39 @@ SPES.PWA = {
       el.hidden = installed;
     });
   },
+  _b64ToU8(b64) {
+    const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  },
+  _pushSynced: false,
+  async ensurePushSubscribed() {
+    if (this._pushSynced) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    if (!SPES.API || !SPES.API.get) return;
+    this._pushSynced = true;
+    try {
+      const kr = await SPES.API.get('/api/push/key');
+      const pubKey = kr && kr.ok && kr.data && kr.data.publicKey;
+      if (!pubKey) { this._pushSynced = false; return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this._b64ToU8(pubKey)
+        });
+      }
+      if (sub) {
+        await SPES.API.post('/api/push/subscribe', { subscription: sub.toJSON ? sub.toJSON() : sub });
+      }
+    } catch {
+      this._pushSynced = false;
+    }
+  },
   async triggerInstall() {
     if (this.isStandalone()) return;
     if (this._prompt) {

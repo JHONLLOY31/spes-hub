@@ -12,6 +12,15 @@ const mailer = require('./mailer');
 const { buildOrganizedBackup } = require('./backupBuilder');
 const { buildJournalDocx } = require('./journalDocx');
 const gameBank = require('./gameBank');
+let webpush = null;
+const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+try {
+  webpush = require('web-push');
+  if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+    webpush.setVapidDetails('mailto:speshub-notifications@davaooriental.gov.ph', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  }
+} catch {}
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ljilybiftodjlicnrxta.supabase.co';
 
 const ROOT = path.join(__dirname, '..');
@@ -118,8 +127,54 @@ const mapEnrollment = e => ({
   approvedAt: e.approved_at || null, approvedBy: e.approved_by || null
 });
 
+async function sendPushToUsers(userIds, payload) {
+  if (!webpush || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !Array.isArray(userIds) || !userIds.length) return;
+  try {
+    const uniq = [...new Set(userIds.filter(Boolean))];
+    const { data: rows } = await sb.from('profiles').select('id, settings').in('id', uniq);
+    if (!rows || !rows.length) return;
+    const msgJson = JSON.stringify(payload);
+    await Promise.all(rows.map(async row => {
+      const subs = row && row.settings && Array.isArray(row.settings.pushSubs) ? row.settings.pushSubs : [];
+      if (!subs.length) return;
+      const dead = new Set();
+      await Promise.all(subs.map(async sub => {
+        if (!sub || !sub.endpoint || !sub.keys) return;
+        try {
+          await webpush.sendNotification(sub, msgJson, { TTL: payload.urgent ? 60 : 86400, urgency: payload.urgent ? 'high' : 'normal' });
+        } catch (err) {
+          if (err && (err.statusCode === 404 || err.statusCode === 410)) dead.add(sub.endpoint);
+        }
+      }));
+      if (dead.size) {
+        const nextSubs = subs.filter(s => s && !dead.has(s.endpoint));
+        await sb.from('profiles').update({ settings: { ...(row.settings || {}), pushSubs: nextSubs } }).eq('id', row.id);
+      }
+    }));
+  } catch {}
+}
+
+async function sendPushToTarget(target, payload) {
+  if (!webpush || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !target) return;
+  try {
+    let q = sb.from('profiles').select('id').eq('status', 'approved');
+    if (target === 'all') { /* all approved users */ }
+    else if (target === 'admin' || target === 'head' || target === 'beneficiary') q = q.eq('role', target);
+    else if (String(target).startsWith('batch:')) q = q.eq('role', 'beneficiary').eq('batch_code', String(target).slice(6));
+    else { await sendPushToUsers([target], payload); return; }
+    const { data } = await q;
+    if (data && data.length) await sendPushToUsers(data.map(r => r.id), payload);
+  } catch {}
+}
+
 async function pushNotif(target, text, kind = 'info') {
   await sb.from('notifications').insert({ target, text, kind });
+  sendPushToTarget(target, {
+    title: '📢 SPES Hub Notification',
+    body: String(text || '').slice(0, 140),
+    tag: 'spes-notif',
+    url: '/'
+  }).catch(() => {});
 }
 async function logActivity(userId, text) {
   await sb.from('activity').insert({ user_id: userId, text });
@@ -1689,7 +1744,33 @@ route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) 
   }).select().single();
   if (error) fail(500, 'Could not send message: ' + error.message);
   await sb.from('presence').upsert({ user_id: user.id, last_seen: new Date().toISOString(), online: true, typing_to: null, typing_at: null }, { onConflict: 'user_id' });
+  const pushBody = text ? text.slice(0, 110) : (rawAud ? '🎤 Sent a voice message' : '📷 Sent a photo');
+  sendPushToUsers([to], {
+    title: `💬 ${user.name}`,
+    body: pushBody,
+    tag: `spes-msg-${user.id}`,
+    url: peer.role === 'beneficiary' ? '/#messages' : '/admin.html#messages'
+  }).catch(() => {});
   return [201, { message: mapMessage(data) }];
+});
+
+route('GET', '/api/push/key', ['beneficiary', 'admin', 'head'], () => [200, { publicKey: VAPID_PUBLIC_KEY || null }]);
+
+route('POST', '/api/push/subscribe', ['beneficiary', 'admin', 'head'], async ({ user, body }) => {
+  const sub = body && body.subscription;
+  if (!sub || typeof sub.endpoint !== 'string' || !sub.endpoint.startsWith('https://') || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+    fail(400, 'Invalid push subscription.');
+  }
+  const cleanSub = {
+    endpoint: sub.endpoint.slice(0, 800),
+    keys: { p256dh: String(sub.keys.p256dh).slice(0, 200), auth: String(sub.keys.auth).slice(0, 100) }
+  };
+  const { data: prof } = await sb.from('profiles').select('settings').eq('id', user.id).maybeSingle();
+  const settings = (prof && prof.settings && typeof prof.settings === 'object') ? { ...prof.settings } : {};
+  const existing = Array.isArray(settings.pushSubs) ? settings.pushSubs.filter(s => s && s.endpoint !== cleanSub.endpoint) : [];
+  settings.pushSubs = [...existing.slice(-4), cleanSub];
+  await sb.from('profiles').update({ settings }).eq('id', user.id);
+  return [200, { ok: true, count: settings.pushSubs.length }];
 });
 
 route('POST', '/api/messages/read', ['beneficiary', 'admin'], async ({ user, body }) => {
@@ -1796,6 +1877,17 @@ route('POST', '/api/calls/signal', ['beneficiary', 'admin'], async ({ user, body
     payload
   }).select('id').single();
   if (error) fail(500, 'Could not send call signal: ' + error.message);
+
+  // Send high-priority closed-app Web Push alert when someone starts a Video or Voice Call
+  if (kind === 'offer') {
+    sendPushToUsers([to], {
+      title: mode === 'audio' ? '📞 Incoming Voice Call' : '📹 Incoming Video Call',
+      body: `${user.name} is calling you on SPES Hub — Tap to answer!`,
+      tag: `spes-call-${callId}`,
+      urgent: true,
+      url: peer.role === 'beneficiary' ? '/#messages' : '/admin.html#messages'
+    }).catch(() => {});
+  }
 
   // Record a Messenger-style call history message once per call when it ends / is missed / declined / busy
   let callMessage = null;

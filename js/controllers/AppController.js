@@ -12,9 +12,17 @@ SPES.App = {
   async init() {
     const root = document.getElementById('app');
     root.addEventListener('click', e => {
-      if (!this._notifPermAsked && this.user() && 'Notification' in window && Notification.permission === 'default') {
-        this._notifPermAsked = true;
-        try { Notification.requestPermission().catch(() => {}); } catch {}
+      if (this.user() && 'Notification' in window) {
+        if (Notification.permission === 'granted' && SPES.PWA && SPES.PWA.ensurePushSubscribed) {
+          SPES.PWA.ensurePushSubscribed();
+        } else if (!this._notifPermAsked && Notification.permission === 'default') {
+          this._notifPermAsked = true;
+          try {
+            Notification.requestPermission().then(p => {
+              if (p === 'granted' && SPES.PWA && SPES.PWA.ensurePushSubscribed) SPES.PWA.ensurePushSubscribed();
+            }).catch(() => {});
+          } catch {}
+        }
       }
       if (e.target && e.target.id === 'bugModalLayer') {
         this.s.bugModal = false;
