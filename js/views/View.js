@@ -53,7 +53,8 @@ SPES.View = {
     if (mode === 'forgot') return this.forgot(m, gReset, lampOn, otpState);
     if (mode === 'google_setup') return this.googleSetup(gData || {}, m, lampOn);
     const reg = mode === 'register', adm = as === 'admin';
-    return `<div class="auth ${lampOn ? 'lamp-on' : ''}">${this.bgfx()}${this.lamp(lampOn)}<section class="hero"><img src="img/logo.png?v=hex5" alt="SPES logo" style="width:124px;margin-bottom:.9rem"><b>SPES<i>Hub</i></b><p>${adm ? 'Review attendance proofs, manage batches and keep track of every SPES beneficiary.' : 'Attendance, work journals and learning games for SPES beneficiaries of the Davao Oriental Provincial Capitol.'}</p></section>
+    const isApp = SPES.PWA && SPES.PWA.isStandalone && SPES.PWA.isStandalone();
+    return `<div class="auth ${lampOn ? 'lamp-on' : ''}">${this.bgfx()}${this.lamp(lampOn)}<section class="hero"><img src="img/logo.png?v=hex5" alt="SPES logo" style="width:124px;margin-bottom:.9rem"><b>SPES<i>Hub</i></b><p>${adm ? 'Review attendance proofs, manage batches and keep track of every SPES beneficiary.' : 'Attendance, work journals and learning games for SPES beneficiaries of the Davao Oriental Provincial Capitol.'}</p>${isApp ? '' : '<button type="button" class="pwa-install-btn" data-pwa-install>📲 Install Mobile / Desktop App</button>'}</section>
       <form class="panel" data-form="${mode}" ${reg ? 'novalidate' : ''}>
         ${reg ? this.back('mode', 'Back to log in', 'login') : ''}
         <h2>${reg ? 'Create your account' : adm ? 'Staff sign in' : 'Welcome back'}</h2>

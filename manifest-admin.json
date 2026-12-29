@@ -1,0 +1,27 @@
+{
+  "id": "/admin.html",
+  "name": "SPES Hub Staff — Admin & Office Head",
+  "short_name": "SPES Staff",
+  "description": "SPES Hub Staff Portal — QR Attendance Scanner, Beneficiary Approvals, Analytics, and Backup Management for PESO Davao Oriental.",
+  "start_url": "/admin.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "categories": ["productivity", "government"],
+  "icons": [
+    {
+      "src": "/img/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/img/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

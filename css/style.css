@@ -4190,6 +4190,16 @@ html[data-theme="dark"] .o3d-week-lbl b{color:#facc15}
 .o3d-done-card p{margin:0 0 1rem;font-size:.86rem;line-height:1.45}
 .o3d-done-card .o3d-brief-acts{justify-content:center}
 
+/* PWA 1-Tap Mobile & Desktop App Install Button */
+.pwa-install-btn{
+  display:inline-flex;align-items:center;gap:.45rem;margin-top:1rem;
+  padding:.55rem 1.1rem;border-radius:999px;font-size:.82rem;font-weight:700;cursor:pointer;
+  background:rgba(250,204,21,.15);border:1px solid rgba(250,204,21,.48);color:#fde047;
+  transition:transform .18s ease,background .18s ease;
+}
+.pwa-install-btn:hover{background:rgba(250,204,21,.28);transform:translateY(-1px)}
+.auth.lamp-on .pwa-install-btn{background:rgba(250,204,21,.24);border-color:rgba(202,138,4,.5);color:#0f172a}
+
 /* ==== Cinematic SPES Hub Logo Double-Door Login Transition ==== */
 .fx.fx-door{
   position:fixed;inset:0;z-index:9999;pointer-events:all;overflow:hidden;

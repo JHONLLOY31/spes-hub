@@ -7,6 +7,10 @@
   <link rel="icon" type="image/png" href="/img/logo.png?v=hex5">
   <link rel="shortcut icon" type="image/png" href="/img/logo.png?v=hex5">
   <link rel="apple-touch-icon" href="/img/logo.png?v=hex5">
+  <link rel="manifest" href="/manifest-admin.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SPES Staff">
   <meta name="theme-color" content="#0a0a0a">
   <meta name="description" content="SPES Hub Staff Portal — Administrator and Office Head monitoring, QR attendance scanner, approvals, and analytics for PESO Davao Oriental.">
   <meta property="og:title" content="SPES Hub — Staff Portal">
@@ -14,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=rmstat1">
+  <link rel="stylesheet" href="css/style.css?v=pwa1">
 </head>
 <body>
   <div id="app"></div>
@@ -29,7 +33,7 @@
   <script src="js/models/GameModel.js?v=fast5"></script>
   <script src="js/models/GameData.js?v=sec1"></script>
   <!-- Views -->
-  <script src="js/views/View.js?v=rmstat1"></script>
+  <script src="js/views/View.js?v=pwa1"></script>
   <script src="js/views/I18n.js"></script>
   <script src="js/views/View2.js?v=wk5"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -44,6 +48,7 @@
   <script src="js/views/GameView.js?v=glass1"></script>
   <!-- Controller -->
   <script src="js/controllers/GameController.js?v=fast5"></script>
+  <script src="js/views/PwaInstall.js?v=pwa1"></script>
   <script src="js/controllers/AppController.js?v=rmstat1"></script>
   <script>window.SPES_PORTAL = 'admin'; SPES.App.init();</script>
 </body>
