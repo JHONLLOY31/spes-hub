@@ -27,10 +27,11 @@ SPES.PWA = {
     document.addEventListener('click', e => {
       const btn = e.target && e.target.closest('[data-pwa-install]');
       if (btn) { this.triggerInstall(); return; }
-      const en = e.target && e.target.closest('[data-pwa-enable-push]');
-      if (en) { this.enablePushInteractive(en); return; }
-      const tp = e.target && e.target.closest('[data-pwa-test-push]');
-      if (tp) { this.sendTestPush(tp); return; }
+      const tog = e.target && e.target.closest('[data-pwa-toggle-push]');
+      if (tog) {
+        if (this.isPushEnabled()) this.disablePushInteractive(tog);
+        else this.enablePushInteractive(tog);
+      }
     });
   },
   refreshButtons() {
@@ -46,8 +47,14 @@ SPES.PWA = {
     for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   },
+  isPushEnabled() {
+    try {
+      return ('Notification' in window) && Notification.permission === 'granted' && localStorage.getItem('spes_push_off') !== '1';
+    } catch { return false; }
+  },
   _pushSynced: false,
   async ensurePushSubscribed(force = false) {
+    if (!force && localStorage.getItem('spes_push_off') === '1') return { ok: false };
     if (this._pushSynced && !force) return { ok: true };
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       return { ok: false, error: this.isIOS() ? 'On iPhone, first tap Share (↑) → Add to Home Screen, then open the installed app to enable push notifications.' : 'Push notifications are not supported by this browser.' };
@@ -98,23 +105,38 @@ SPES.PWA = {
         return;
       }
       const res = await this.ensurePushSubscribed(true);
-      if (res.ok) notify('✓ Closed-app Push Notifications are now active on this device! Tap "Send Test Push" to verify.', true);
-      else notify(res.error || 'Could not enable push notifications.');
+      if (res.ok) {
+        try { localStorage.removeItem('spes_push_off'); } catch {}
+        notify('✓ Closed-app notifications enabled on this device.', true);
+      } else {
+        notify(res.error || 'Could not enable push notifications.');
+      }
     } finally {
       if (btn) btn.disabled = false;
     }
   },
-  async sendTestPush(btn) {
+  async disablePushInteractive(btn) {
     const notify = (txt, ok = false) => {
       if (SPES.App && SPES.App.flash) { SPES.App.flash(txt, ok); SPES.App.anim = false; SPES.App.render(); }
       else alert(txt);
     };
     if (btn) btn.disabled = true;
     try {
-      await this.ensurePushSubscribed(true);
-      const r = await SPES.API.post('/api/push/test', {});
-      if (r && r.ok) notify('✓ Test push sent! Check your phone/PC notification bar.', true);
-      else notify((r && r.error) || 'Could not send test push.');
+      try { localStorage.setItem('spes_push_off', '1'); } catch {}
+      this._pushSynced = false;
+      let endpoint = '';
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          endpoint = sub.endpoint || '';
+          try { await sub.unsubscribe(); } catch {}
+        }
+      }
+      if (SPES.API && SPES.API.post) {
+        await SPES.API.post('/api/push/unsubscribe', { endpoint });
+      }
+      notify('Closed-app notifications disabled on this device.', true);
     } finally {
       if (btn) btn.disabled = false;
     }

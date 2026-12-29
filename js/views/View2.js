@@ -304,8 +304,8 @@ Object.assign(SPES.View, {
 
     if (view === 'home' || view === 'prefs') {
       const langLbl = (SPES.I18n && SPES.I18n.LANGS && SPES.I18n.LANGS[st.lang || 'en']) || 'English';
-      const pushPerm = ('Notification' in window) ? Notification.permission : 'unsupported';
-      const pushLbl = pushPerm === 'granted' ? '✓ Active' : pushPerm === 'denied' ? 'Blocked' : 'Off';
+      const pushOn = SPES.PWA && SPES.PWA.isPushEnabled ? SPES.PWA.isPushEnabled() : false;
+      const pushLbl = pushOn ? 'Enabled on this device' : (('Notification' in window && Notification.permission === 'denied') ? 'Blocked in browser' : 'Disabled');
       const roleTag = u.role === 'head' ? 'HEAD' : u.role === 'admin' ? 'ADMIN' : (u.batch || 'SPES');
       const bannerSub = u.role === 'head'
         ? 'Account security, verification & full backups.'
@@ -373,13 +373,10 @@ Object.assign(SPES.View, {
             <div class="ios-row-txt"><b>Sound effects</b><small>Messages, door &amp; game audio</small></div>
             <button type="button" class="ios-sw ${st.sound === false ? '' : 'on'}" data-act="snd" data-v="${st.sound === false ? '1' : '0'}" aria-pressed="${st.sound !== false}"><i></i></button>
           </div>
-          <div class="ios-row ios-row-push">
+          <div class="ios-row">
             ${IC.bell}
-            <div class="ios-row-txt"><b>Closed-app notifications</b><small>Status: ${pushLbl}</small></div>
-            <div class="ios-push-acts">
-              <button type="button" class="ios-mini-btn" data-pwa-enable-push>Enable</button>
-              <button type="button" class="ios-mini-btn alt" data-pwa-test-push>Test</button>
-            </div>
+            <div class="ios-row-txt"><b>Closed-app notifications</b><small>${pushLbl}</small></div>
+            <button type="button" class="ios-sw ${pushOn ? 'on' : ''}" data-pwa-toggle-push aria-pressed="${pushOn}" aria-label="Enable or disable closed-app notifications"><i></i></button>
           </div>
           ${u.role === 'beneficiary' ? `
             <div class="ios-row">

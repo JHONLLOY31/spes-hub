@@ -1806,20 +1806,14 @@ route('POST', '/api/push/subscribe', ['beneficiary', 'admin', 'head'], async ({ 
   return [200, { ok: true, count: settings.pushSubs.length }];
 });
 
-route('POST', '/api/push/test', ['beneficiary', 'admin', 'head'], async ({ user }) => {
-  if (!(await ensureVapidReady())) {
-    fail(400, 'VAPID push keys could not be loaded on the server.');
-  }
+route('POST', '/api/push/unsubscribe', ['beneficiary', 'admin', 'head'], async ({ user, body }) => {
+  const endpoint = body && typeof body.endpoint === 'string' ? body.endpoint : '';
   const { data: prof } = await sb.from('profiles').select('settings').eq('id', user.id).maybeSingle();
-  const subs = prof && prof.settings && Array.isArray(prof.settings.pushSubs) ? prof.settings.pushSubs : [];
-  if (!subs.length) fail(400, 'This device is not subscribed yet. Tap "Enable Push on This Device" first.');
-  await sendPushToUsers([user.id], {
-    title: '🔔 SPES Hub Push Works!',
-    body: `Hello ${user.name}! You will now receive messages & calls even when SPES Hub is closed.`,
-    tag: 'spes-test-push',
-    url: '/'
-  });
-  return [200, { ok: true, devices: subs.length }];
+  const settings = (prof && prof.settings && typeof prof.settings === 'object') ? { ...prof.settings } : {};
+  const existing = Array.isArray(settings.pushSubs) ? settings.pushSubs : [];
+  settings.pushSubs = endpoint ? existing.filter(s => s && s.endpoint !== endpoint) : [];
+  await sb.from('profiles').update({ settings }).eq('id', user.id);
+  return [200, { ok: true, count: settings.pushSubs.length }];
 });
 
 route('POST', '/api/messages/read', ['beneficiary', 'admin'], async ({ user, body }) => {
