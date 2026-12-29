@@ -159,6 +159,7 @@ async function sendPushToTarget(target, payload) {
   try {
     let q = sb.from('profiles').select('id').eq('status', 'approved');
     if (target === 'all') { /* all approved users */ }
+    else if (target === 'staff') q = q.in('role', ['admin', 'head']);
     else if (target === 'admin' || target === 'head' || target === 'beneficiary') q = q.eq('role', target);
     else if (String(target).startsWith('batch:')) q = q.eq('role', 'beneficiary').eq('batch_code', String(target).slice(6));
     else { await sendPushToUsers([target], payload); return; }
@@ -167,14 +168,20 @@ async function sendPushToTarget(target, payload) {
   } catch {}
 }
 
+function withPushTimeout(promise, ms = 2500) {
+  return Promise.race([promise.catch(() => {}), new Promise(res => setTimeout(res, ms))]);
+}
+
 async function pushNotif(target, text, kind = 'info') {
   await sb.from('notifications').insert({ target, text, kind });
-  sendPushToTarget(target, {
+  // Must await before Vercel serverless response returns so real-time closed-app push is never killed mid-flight!
+  await withPushTimeout(sendPushToTarget(target, {
     title: '📢 SPES Hub Notification',
     body: String(text || '').slice(0, 140),
     tag: 'spes-notif',
-    url: '/'
-  }).catch(() => {});
+    urgent: true,
+    url: target === 'staff' || target === 'admin' || target === 'head' ? '/admin.html' : '/'
+  }));
 }
 async function logActivity(userId, text) {
   await sb.from('activity').insert({ user_id: userId, text });
@@ -1745,12 +1752,13 @@ route('POST', '/api/messages', ['beneficiary', 'admin'], async ({ user, body }) 
   if (error) fail(500, 'Could not send message: ' + error.message);
   await sb.from('presence').upsert({ user_id: user.id, last_seen: new Date().toISOString(), online: true, typing_to: null, typing_at: null }, { onConflict: 'user_id' });
   const pushBody = text ? text.slice(0, 110) : (rawAud ? '🎤 Sent a voice message' : '📷 Sent a photo');
-  sendPushToUsers([to], {
+  await withPushTimeout(sendPushToUsers([to], {
     title: `💬 ${user.name}`,
     body: pushBody,
     tag: `spes-msg-${user.id}`,
+    urgent: true,
     url: peer.role === 'beneficiary' ? '/#messages' : '/admin.html#messages'
-  }).catch(() => {});
+  }));
   return [201, { message: mapMessage(data) }];
 });
 
@@ -1896,13 +1904,13 @@ route('POST', '/api/calls/signal', ['beneficiary', 'admin'], async ({ user, body
 
   // Send high-priority closed-app Web Push alert when someone starts a Video or Voice Call
   if (kind === 'offer') {
-    sendPushToUsers([to], {
+    await withPushTimeout(sendPushToUsers([to], {
       title: mode === 'audio' ? '📞 Incoming Voice Call' : '📹 Incoming Video Call',
       body: `${user.name} is calling you on SPES Hub — Tap to answer!`,
       tag: `spes-call-${callId}`,
       urgent: true,
       url: peer.role === 'beneficiary' ? '/#messages' : '/admin.html#messages'
-    }).catch(() => {});
+    }));
   }
 
   // Record a Messenger-style call history message once per call when it ends / is missed / declined / busy

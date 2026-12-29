@@ -1,5 +1,5 @@
 // SPES Hub Lightweight PWA Service Worker (Network-First for live data, Offline Shell fallback)
-const CACHE_NAME = 'spes-hub-shell-v4';
+const CACHE_NAME = 'spes-hub-shell-v5';
 const SHELL_ASSETS = ['/', '/admin.html', '/manifest.json?v=hex6', '/img/logo.png?v=hex6', '/img/logo-192.png?v=hex6', '/img/icon-maskable-512.png?v=hex6'];
 
 self.addEventListener('install', event => {
@@ -51,6 +51,7 @@ self.addEventListener('push', event => {
     badge: '/img/logo-192.png?v=hex6',
     tag: data.tag || 'spes-push',
     renotify: true,
+    silent: false,
     requireInteraction: !!data.urgent,
     vibrate: data.urgent ? [220, 100, 220, 100, 260] : [120, 60, 120],
     data: { url: data.url || '/' }
