@@ -49,12 +49,11 @@ SPES.View = {
       </button>`;
   },
 
-  auth(mode, m, as, gData, gReset, lampOn, unverifiedEmail, otpState, pubStats) {
+  auth(mode, m, as, gData, gReset, lampOn, unverifiedEmail, otpState) {
     if (mode === 'forgot') return this.forgot(m, gReset, lampOn, otpState);
     if (mode === 'google_setup') return this.googleSetup(gData || {}, m, lampOn);
     const reg = mode === 'register', adm = as === 'admin';
-    const benCnt = pubStats && typeof pubStats.beneficiaries === 'number' ? pubStats.beneficiaries.toLocaleString() : '…';
-    return `<div class="auth ${lampOn ? 'lamp-on' : ''}">${this.bgfx()}${this.lamp(lampOn)}<section class="hero"><img src="img/logo.png?v=hex5" alt="SPES logo" style="width:124px;margin-bottom:.9rem"><b>SPES<i>Hub</i></b><p>${adm ? 'Review attendance proofs, manage batches and keep track of every SPES beneficiary.' : 'Attendance, work journals and learning games for SPES beneficiaries of the Davao Oriental Provincial Capitol.'}</p><div class="hero-stat-pill" id="heroBenCount" title="Total existing SPES beneficiaries registered in SPES Hub"><span class="hero-stat-dot" aria-hidden="true"></span><b id="heroBenNum">${benCnt}</b><span>Existing SPES Beneficiaries</span></div></section>
+    return `<div class="auth ${lampOn ? 'lamp-on' : ''}">${this.bgfx()}${this.lamp(lampOn)}<section class="hero"><img src="img/logo.png?v=hex5" alt="SPES logo" style="width:124px;margin-bottom:.9rem"><b>SPES<i>Hub</i></b><p>${adm ? 'Review attendance proofs, manage batches and keep track of every SPES beneficiary.' : 'Attendance, work journals and learning games for SPES beneficiaries of the Davao Oriental Provincial Capitol.'}</p></section>
       <form class="panel" data-form="${mode}" ${reg ? 'novalidate' : ''}>
         ${reg ? this.back('mode', 'Back to log in', 'login') : ''}
         <h2>${reg ? 'Create your account' : adm ? 'Staff sign in' : 'Welcome back'}</h2>
