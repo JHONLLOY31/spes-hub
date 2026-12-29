@@ -283,7 +283,24 @@ Object.assign(SPES.View, {
     const isDark = st.theme === 'dark';
     const chev = '<svg class="ios-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
     const backSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
-    const verifiedSvg = '<svg class="ios-ver" viewBox="0 0 24 24" width="17" height="17" fill="#3b82f6" aria-label="Verified"><circle cx="12" cy="12" r="10"/><path d="M8.5 12.3l2.3 2.3 4.8-5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const verifiedSvg = '<svg class="ios-ver" viewBox="0 0 24 24" width="17" height="17" fill="#eab308" aria-label="Verified"><circle cx="12" cy="12" r="10"/><path d="M8.5 12.3l2.3 2.3 4.8-5" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const sIc = d => `<span class="ios-ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
+    const IC = {
+      sun: sIc('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
+      text: sIc('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),
+      bolt: sIc('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'),
+      globe: sIc('<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'),
+      sound: sIc('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>'),
+      bell: sIc('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>'),
+      mail: sIc('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>'),
+      clock: sIc('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+      shield: sIc('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+      history: sIc('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><polyline points="12 7 12 12 15 14"/>'),
+      lock: sIc('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+      help: sIc('<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'),
+      star: sIc('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'),
+      logout: sIc('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')
+    };
 
     if (view === 'home' || view === 'prefs') {
       const langLbl = (SPES.I18n && SPES.I18n.LANGS && SPES.I18n.LANGS[st.lang || 'en']) || 'English';
@@ -324,7 +341,7 @@ Object.assign(SPES.View, {
         <h3 class="ios-sec-lbl">Appearance</h3>
         <div class="ios-group">
           <div class="ios-row ios-row-theme">
-            <span class="ios-ic">☀️</span>
+            ${IC.sun}
             <div class="ios-row-txt"><b>Theme</b><small>${isDark ? 'Night mode active' : 'Tap sky to switch'}</small></div>
             <button type="button" class="ios-sky-toggle ${isDark ? 'is-night' : ''}" data-act="theme" data-v="${isDark ? 'light' : 'dark'}" aria-label="Toggle Light or Dark theme">
               <span class="sky-stars"></span>
@@ -333,12 +350,12 @@ Object.assign(SPES.View, {
             </button>
           </div>
           <div class="ios-row">
-            <span class="ios-ic">🔤</span>
+            ${IC.text}
             <div class="ios-row-txt"><b>Large text</b><small>Easier to read on mobile</small></div>
             <button type="button" class="ios-sw ${st.fontSize === 'large' ? 'on' : ''}" data-act="pref_font" data-v="${st.fontSize === 'large' ? 'normal' : 'large'}" aria-pressed="${st.fontSize === 'large'}"><i></i></button>
           </div>
           <div class="ios-row">
-            <span class="ios-ic">⚡</span>
+            ${IC.bolt}
             <div class="ios-row-txt"><b>Reduced motion</b><small>Faster on older phones</small></div>
             <button type="button" class="ios-sw ${st.reduceMotion ? 'on' : ''}" data-act="pref_motion" data-v="${st.reduceMotion ? '0' : '1'}" aria-pressed="${!!st.reduceMotion}"><i></i></button>
           </div>
@@ -347,17 +364,17 @@ Object.assign(SPES.View, {
         <h3 class="ios-sec-lbl">Preferences &amp; Alerts</h3>
         <div class="ios-group">
           <div class="ios-row">
-            <span class="ios-ic">🌐</span>
+            ${IC.globe}
             <div class="ios-row-txt"><b>Language</b></div>
             <select class="ios-inline-sel" data-act="lang" aria-label="Language">${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<option value="${k}" ${(st.lang || 'en') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
           </div>
           <div class="ios-row">
-            <span class="ios-ic">🔊</span>
+            ${IC.sound}
             <div class="ios-row-txt"><b>Sound effects</b><small>Messages, door &amp; game audio</small></div>
             <button type="button" class="ios-sw ${st.sound === false ? '' : 'on'}" data-act="snd" data-v="${st.sound === false ? '1' : '0'}" aria-pressed="${st.sound !== false}"><i></i></button>
           </div>
           <div class="ios-row ios-row-push">
-            <span class="ios-ic">🔔</span>
+            ${IC.bell}
             <div class="ios-row-txt"><b>Closed-app notifications</b><small>Status: ${pushLbl}</small></div>
             <div class="ios-push-acts">
               <button type="button" class="ios-mini-btn" data-pwa-enable-push>Enable</button>
@@ -366,12 +383,12 @@ Object.assign(SPES.View, {
           </div>
           ${u.role === 'beneficiary' ? `
             <div class="ios-row">
-              <span class="ios-ic">✉️</span>
+              ${IC.mail}
               <div class="ios-row-txt"><b>Batch emails</b><small>Announcement email alerts</small></div>
               <button type="button" class="ios-sw ${st.emailAnnouncements === false ? '' : 'on'}" data-act="pref_email_ann" data-v="${st.emailAnnouncements === false ? '1' : '0'}" aria-pressed="${st.emailAnnouncements !== false}"><i></i></button>
             </div>
             <div class="ios-row">
-              <span class="ios-ic">⏰</span>
+              ${IC.clock}
               <div class="ios-row-txt"><b>Attendance reminders</b></div>
               <button type="button" class="ios-sw ${st.attReminders === false ? '' : 'on'}" data-act="pref_att_rem" data-v="${st.attReminders === false ? '1' : '0'}" aria-pressed="${st.attReminders !== false}"><i></i></button>
             </div>
@@ -381,17 +398,17 @@ Object.assign(SPES.View, {
         <h3 class="ios-sec-lbl">App</h3>
         <div class="ios-group">
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="account">
-            <span class="ios-ic">🛡️</span>
+            ${IC.shield}
             <div class="ios-row-txt"><b>Account &amp; Security</b><small>Password, batch${u.role === 'head' ? ', backups' : ''}</small></div>
             ${chev}
           </button>
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="history">
-            <span class="ios-ic">🕒</span>
+            ${IC.history}
             <div class="ios-row-txt"><b>Activity History</b></div>
             ${chev}
           </button>
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="privacy">
-            <span class="ios-ic">🔒</span>
+            ${IC.lock}
             <div class="ios-row-txt"><b>Privacy</b><small>RA 10173 Data Privacy Act</small></div>
             ${chev}
           </button>
@@ -400,17 +417,17 @@ Object.assign(SPES.View, {
         <h3 class="ios-sec-lbl">Help</h3>
         <div class="ios-group">
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="help">
-            <span class="ios-ic">❓</span>
+            ${IC.help}
             <div class="ios-row-txt"><b>Help &amp; Support</b></div>
             ${chev}
           </button>
           ${u.role === 'beneficiary' ? `<button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="feedback">
-            <span class="ios-ic">⭐</span>
+            ${IC.star}
             <div class="ios-row-txt"><b>Give Feedback</b><small>+20 pts on first feedback</small></div>
             ${chev}
           </button>` : ''}
           <button type="button" class="ios-row ios-btn-row ios-danger" data-act="askout">
-            <span class="ios-ic">🚪</span>
+            ${IC.logout}
             <div class="ios-row-txt"><b>Log out</b></div>
             ${chev}
           </button>
