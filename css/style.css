@@ -4353,12 +4353,40 @@ html[data-theme="dark"] .ios-sw{background:#334155}
   width:auto;min-width:110px;margin:0;padding:.35rem .65rem;border-radius:10px;
   font-size:.82rem;font-weight:700;
 }
-.ios-push-acts{display:flex;gap:.35rem;flex:none}
-.ios-mini-btn{
-  padding:.34rem .72rem;border-radius:999px;border:0;font-size:.75rem;font-weight:700;cursor:pointer;
-  background:#facc15;color:#0f172a;
+.ios-lang-row{flex-wrap:wrap;justify-content:space-between;gap:.65rem}
+.ios-lang-top{display:flex;align-items:center;gap:.75rem;flex:1 1 170px;min-width:0}
+.ios-lang-pills{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;
+  border-radius:14px;background:rgba(148,163,184,.16);border:1px solid var(--border-soft);
+  flex:0 1 auto;min-width:210px;
 }
-.ios-mini-btn.alt{background:rgba(148,163,184,.2);color:var(--ink)}
+.ios-lang-pill{
+  border:0;background:transparent;color:var(--muted);font-size:.78rem;font-weight:700;
+  padding:.42rem .65rem;border-radius:10px;cursor:pointer;white-space:nowrap;
+  transition:background .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease;
+}
+.ios-lang-pill:hover{color:var(--ink)}
+.ios-lang-pill:active{transform:scale(.96)}
+.ios-lang-pill.on{
+  background:linear-gradient(135deg,#facc15,#eab308);color:#111827;
+  box-shadow:0 3px 10px rgba(234,179,8,.34);
+}
+html[data-theme="dark"] .ios-lang-pills{background:rgba(15,23,42,.55);border-color:rgba(255,255,255,.1)}
+html[data-theme="dark"] .ios-lang-pill.on{color:#0f172a}
+
+@media(max-width:520px){
+  .ios-set{padding:0 .15rem 1.5rem}
+  .ios-row{padding:.78rem .85rem;gap:.65rem}
+  .ios-prof-card,.ios-gold-banner{padding:.78rem .9rem;border-radius:18px}
+  .ios-group{border-radius:18px}
+  .ios-lang-row{flex-direction:column;align-items:stretch}
+  .ios-lang-top{flex:0 0 auto}
+  .ios-lang-pills{width:100%;min-width:0}
+  .ios-lang-pill{padding:.5rem .35rem;font-size:.8rem;text-align:center}
+  .ios-sky-toggle{width:84px;height:36px}
+  .ios-sky-toggle .sky-knob{width:26px;height:26px}
+  .ios-sky-toggle.is-night .sky-knob{transform:translateX(46px)}
+}
 
 html[data-theme="dark"] .ios-back,
 html[data-theme="dark"] .ios-prof-card,

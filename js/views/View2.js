@@ -66,27 +66,27 @@ Object.assign(SPES.View, {
   NAV_GROUPS: {
     beneficiary: [
       ['', ['dashboard']],
-      ['Daily Work', ['attendance', 'journal', 'calendar']],
-      ['Community & Learning', ['messages', 'games', 'board', 'badges']],
-      ['Account', ['notifs', 'profile', 'settings']]
+      ['ng_work', ['attendance', 'journal', 'calendar']],
+      ['ng_comm', ['messages', 'games', 'board', 'badges']],
+      ['ng_acct', ['notifs', 'profile', 'settings']]
     ],
     admin: [
       ['', ['dashboard']],
-      ['Management', ['approvals', 'review', 'qrscan', 'journals', 'admin']],
-      ['Communication', ['messages', 'announce', 'feedback', 'calendar']],
-      ['Reports & Account', ['board', 'notifs', 'profile', 'settings']]
+      ['ng_mgmt', ['approvals', 'review', 'qrscan', 'journals', 'admin']],
+      ['ng_chat', ['messages', 'announce', 'feedback', 'calendar']],
+      ['ng_rep', ['board', 'notifs', 'profile', 'settings']]
     ],
     head: [
       ['', ['dashboard']],
-      ['Reports & Oversight', ['analytics', 'personal', 'accounts', 'journals', 'board', 'answers']],
-      ['Workspace', ['calendar', 'notifs', 'profile', 'settings']]
+      ['ng_over', ['analytics', 'personal', 'accounts', 'journals', 'board', 'answers']],
+      ['ng_space', ['calendar', 'notifs', 'profile', 'settings']]
     ]
   },
 
   topBar(user, tab, bd = {}) {
-    const T = k => SPES.I18n.t(k), role = { beneficiary: 'Beneficiary', head: 'Office Head', admin: 'Administrator' }[user.role];
+    const T = k => SPES.I18n.t(k), role = { beneficiary: T('role_beneficiary_short'), head: T('role_head'), admin: T('role_admin') }[user.role];
     const dark = (user.settings || {}).theme === 'dark';
-    const bugBtn = user.role !== 'admin' ? `<button type="button" class="bug-pill" data-act="openbug" title="Report a bug or issue to the Administrator">🐛 <span>Report bug</span></button>` : '';
+    const bugBtn = user.role !== 'admin' ? `<button type="button" class="bug-pill" data-act="openbug" title="${this.esc(T('reportBug'))}">🐛 <span>${this.esc(T('reportBug'))}</span></button>` : '';
     const menuSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
     return `<header class="topbar">
       <div class="tb-left">
@@ -96,27 +96,27 @@ Object.assign(SPES.View, {
       <div class="tb-right">
         ${this.liveClock()}
         ${bugBtn}
-        <button type="button" class="tb-icon-btn" data-act="tab" data-t="notifs" title="Notifications" aria-label="Notifications">
+        <button type="button" class="tb-icon-btn" data-act="tab" data-t="notifs" title="${this.esc(T('notifs'))}" aria-label="${this.esc(T('notifs'))}">
           ${this.icon('notifs')}${bd.notifs ? `<em class="tb-dot">${bd.notifs > 99 ? '99+' : bd.notifs}</em>` : ''}
         </button>
-        <button class="theme-toggle theme-switch ${dark ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${dark ? 'light' : 'dark'}" title="Switch to ${dark ? 'light' : 'dark'} mode">
-          <span class="theme-icon">${dark ? this.SUN : this.MOON}</span><span class="th-lbl">${dark ? 'Light' : 'Dark'}</span><span class="theme-track"><i></i></span>
+        <button class="theme-toggle theme-switch ${dark ? 'is-dark' : 'is-light'}" data-act="theme" data-v="${dark ? 'light' : 'dark'}" title="${this.esc(dark ? T('light') : T('dark'))}">
+          <span class="theme-icon">${dark ? this.SUN : this.MOON}</span><span class="th-lbl">${this.esc(dark ? T('light') : T('dark'))}</span><span class="theme-track"><i></i></span>
         </button>
-        <button type="button" class="tb-user" data-act="tab" data-t="profile" title="Open profile">
+        <button type="button" class="tb-user" data-act="tab" data-t="profile" title="${this.esc(T('profile'))}">
           ${this.av(user)}
-          <span class="tb-uinfo"><b>${this.esc(user.name)}</b><small>${role}</small></span>
+          <span class="tb-uinfo"><b>${this.esc(user.name)}</b><small>${this.esc(role)}</small></span>
         </button>
       </div>
     </header>`;
   },
 
   shell(user, tabs, tab, body, bd = {}, sideState = {}) {
-    const T = k => SPES.I18n.t(k), role = { beneficiary: 'SPES Beneficiary', head: 'Office Head', admin: 'Administrator' }[user.role];
+    const T = k => SPES.I18n.t(k), role = { beneficiary: T('role_beneficiary'), head: T('role_head'), admin: T('role_admin') }[user.role];
     const groups = this.NAV_GROUPS[user.role] || [['', tabs]];
     const navHtml = groups.map(([label, keys]) => {
       const valid = keys.filter(k => tabs.includes(k));
       if (!valid.length) return '';
-      return `${label ? `<div class="nav-sec">${this.esc(label)}</div>` : ''}${valid.map(k => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}" title="${this.esc(T(k))}">${this.icon(k)}<span>${T(k)}</span>${bd[k] ? `<em class="nb">${bd[k]}</em>` : ''}</button>`).join('')}`;
+      return `${label ? `<div class="nav-sec">${this.esc(T(label))}</div>` : ''}${valid.map(k => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}" title="${this.esc(T(k))}">${this.icon(k)}<span>${T(k)}</span>${bd[k] ? `<em class="nb">${bd[k]}</em>` : ''}</button>`).join('')}`;
     }).join('');
     const cls = `layout${sideState.collapsed ? ' side-mini' : ''}${sideState.mobileOpen ? ' side-open' : ''}`;
     return `<div class="${cls}">
@@ -302,21 +302,20 @@ Object.assign(SPES.View, {
       logout: sIc('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')
     };
 
+    const T = k => SPES.I18n.t(k);
     if (view === 'home' || view === 'prefs') {
-      const langLbl = (SPES.I18n && SPES.I18n.LANGS && SPES.I18n.LANGS[st.lang || 'en']) || 'English';
-      const pushOn = SPES.PWA && SPES.PWA.isPushEnabled ? SPES.PWA.isPushEnabled() : false;
-      const pushLbl = pushOn ? 'Enabled on this device' : (('Notification' in window && Notification.permission === 'denied') ? 'Blocked in browser' : 'Disabled');
+      const curLang = st.lang || 'en';
       const roleTag = u.role === 'head' ? 'HEAD' : u.role === 'admin' ? 'ADMIN' : (u.batch || 'SPES');
       const bannerSub = u.role === 'head'
-        ? 'Account security, verification & full backups.'
+        ? T('bannerHead')
         : u.spesId
-          ? `ID ${u.spesId} · Password, batch & account security.`
-          : 'Manage your password, email & batch settings.';
+          ? `ID ${u.spesId} · ${T('bannerId')}`
+          : T('bannerGen');
 
       return `<div class="ios-set">
         <div class="ios-hd">
-          <button type="button" class="ios-back" data-act="tab" data-t="dashboard" aria-label="Back to Dashboard">${backSvg}</button>
-          <h1>Settings</h1>
+          <button type="button" class="ios-back" data-act="tab" data-t="dashboard" aria-label="${e(T('backToDash'))}">${backSvg}</button>
+          <h1>${e(T('settings'))}</h1>
           <span class="ios-hd-sp"></span>
         </div>
         ${this.msg(m)}
@@ -325,7 +324,7 @@ Object.assign(SPES.View, {
           ${this.av(u, 'md')}
           <div class="ios-prof-meta">
             <b>${e(u.name)} ${verifiedSvg}</b>
-            <span>Edit profile${u.spesId ? ` · ${e(u.spesId)}` : ''}</span>
+            <span>${e(T('editProfile'))}${u.spesId ? ` · ${e(u.spesId)}` : ''}</span>
           </div>
           ${chev}
         </button>
@@ -338,11 +337,11 @@ Object.assign(SPES.View, {
           <span class="ios-gold-arr">→</span>
         </button>
 
-        <h3 class="ios-sec-lbl">Appearance</h3>
+        <h3 class="ios-sec-lbl">${e(T('appearance'))}</h3>
         <div class="ios-group">
           <div class="ios-row ios-row-theme">
             ${IC.sun}
-            <div class="ios-row-txt"><b>Theme</b><small>${isDark ? 'Night mode active' : 'Tap sky to switch'}</small></div>
+            <div class="ios-row-txt"><b>${e(T('theme'))}</b><small>${e(isDark ? T('nightActive') : T('tapSky'))}</small></div>
             <button type="button" class="ios-sky-toggle ${isDark ? 'is-night' : ''}" data-act="theme" data-v="${isDark ? 'light' : 'dark'}" aria-label="Toggle Light or Dark theme">
               <span class="sky-stars"></span>
               <span class="sky-clouds"></span>
@@ -351,88 +350,87 @@ Object.assign(SPES.View, {
           </div>
           <div class="ios-row">
             ${IC.text}
-            <div class="ios-row-txt"><b>Large text</b><small>Easier to read on mobile</small></div>
+            <div class="ios-row-txt"><b>${e(T('largeText'))}</b><small>${e(T('largeTextSub'))}</small></div>
             <button type="button" class="ios-sw ${st.fontSize === 'large' ? 'on' : ''}" data-act="pref_font" data-v="${st.fontSize === 'large' ? 'normal' : 'large'}" aria-pressed="${st.fontSize === 'large'}"><i></i></button>
           </div>
           <div class="ios-row">
             ${IC.bolt}
-            <div class="ios-row-txt"><b>Reduced motion</b><small>Faster on older phones</small></div>
+            <div class="ios-row-txt"><b>${e(T('reducedMotion'))}</b><small>${e(T('reducedMotionSub'))}</small></div>
             <button type="button" class="ios-sw ${st.reduceMotion ? 'on' : ''}" data-act="pref_motion" data-v="${st.reduceMotion ? '0' : '1'}" aria-pressed="${!!st.reduceMotion}"><i></i></button>
           </div>
         </div>
 
-        <h3 class="ios-sec-lbl">Preferences &amp; Alerts</h3>
+        <h3 class="ios-sec-lbl">${e(T('prefsAlerts'))}</h3>
         <div class="ios-group">
-          <div class="ios-row">
-            ${IC.globe}
-            <div class="ios-row-txt"><b>Language</b></div>
-            <select class="ios-inline-sel" data-act="lang" aria-label="Language">${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<option value="${k}" ${(st.lang || 'en') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <div class="ios-row ios-lang-row">
+            <div class="ios-lang-top">
+              ${IC.globe}
+              <div class="ios-row-txt"><b>${e(T('language'))}</b><small>${e(T('langSub'))}</small></div>
+            </div>
+            <div class="ios-lang-pills" role="group" aria-label="${e(T('language'))}">
+              ${Object.entries(SPES.I18n.LANGS).map(([k, l]) => `<button type="button" class="ios-lang-pill ${curLang === k ? 'on' : ''}" data-act="lang" data-v="${k}" aria-pressed="${curLang === k}">${e(l)}</button>`).join('')}
+            </div>
           </div>
           <div class="ios-row">
             ${IC.sound}
-            <div class="ios-row-txt"><b>Sound effects</b><small>Messages, door &amp; game audio</small></div>
+            <div class="ios-row-txt"><b>${e(T('soundFx'))}</b><small>${e(T('soundFxSub'))}</small></div>
             <button type="button" class="ios-sw ${st.sound === false ? '' : 'on'}" data-act="snd" data-v="${st.sound === false ? '1' : '0'}" aria-pressed="${st.sound !== false}"><i></i></button>
-          </div>
-          <div class="ios-row">
-            ${IC.bell}
-            <div class="ios-row-txt"><b>Closed-app notifications</b><small>${pushLbl}</small></div>
-            <button type="button" class="ios-sw ${pushOn ? 'on' : ''}" data-pwa-toggle-push aria-pressed="${pushOn}" aria-label="Enable or disable closed-app notifications"><i></i></button>
           </div>
           ${u.role === 'beneficiary' ? `
             <div class="ios-row">
               ${IC.mail}
-              <div class="ios-row-txt"><b>Batch emails</b><small>Announcement email alerts</small></div>
+              <div class="ios-row-txt"><b>${e(T('batchEmails'))}</b><small>${e(T('batchEmailsSub'))}</small></div>
               <button type="button" class="ios-sw ${st.emailAnnouncements === false ? '' : 'on'}" data-act="pref_email_ann" data-v="${st.emailAnnouncements === false ? '1' : '0'}" aria-pressed="${st.emailAnnouncements !== false}"><i></i></button>
             </div>
             <div class="ios-row">
               ${IC.clock}
-              <div class="ios-row-txt"><b>Attendance reminders</b></div>
+              <div class="ios-row-txt"><b>${e(T('attReminders'))}</b></div>
               <button type="button" class="ios-sw ${st.attReminders === false ? '' : 'on'}" data-act="pref_att_rem" data-v="${st.attReminders === false ? '1' : '0'}" aria-pressed="${st.attReminders !== false}"><i></i></button>
             </div>
           ` : ''}
         </div>
 
-        <h3 class="ios-sec-lbl">App</h3>
+        <h3 class="ios-sec-lbl">${e(T('appSec'))}</h3>
         <div class="ios-group">
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="account">
             ${IC.shield}
-            <div class="ios-row-txt"><b>Account &amp; Security</b><small>Password, batch${u.role === 'head' ? ', backups' : ''}</small></div>
+            <div class="ios-row-txt"><b>${e(T('acctSec'))}</b><small>${e(T('acctSecSub'))}${u.role === 'head' ? e(T('acctSecBackups')) : ''}</small></div>
             ${chev}
           </button>
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="history">
             ${IC.history}
-            <div class="ios-row-txt"><b>Activity History</b></div>
+            <div class="ios-row-txt"><b>${e(T('actHistory'))}</b></div>
             ${chev}
           </button>
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="privacy">
             ${IC.lock}
-            <div class="ios-row-txt"><b>Privacy</b><small>RA 10173 Data Privacy Act</small></div>
+            <div class="ios-row-txt"><b>${e(T('privacy'))}</b><small>${e(T('privacySub'))}</small></div>
             ${chev}
           </button>
         </div>
 
-        <h3 class="ios-sec-lbl">Help</h3>
+        <h3 class="ios-sec-lbl">${e(T('helpSec'))}</h3>
         <div class="ios-group">
           <button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="help">
             ${IC.help}
-            <div class="ios-row-txt"><b>Help &amp; Support</b></div>
+            <div class="ios-row-txt"><b>${e(T('helpSupport'))}</b></div>
             ${chev}
           </button>
           ${u.role === 'beneficiary' ? `<button type="button" class="ios-row ios-btn-row" data-act="sub" data-v="feedback">
             ${IC.star}
-            <div class="ios-row-txt"><b>Give Feedback</b><small>+20 pts on first feedback</small></div>
+            <div class="ios-row-txt"><b>${e(T('giveFeedback'))}</b><small>${e(T('feedbackBonus'))}</small></div>
             ${chev}
           </button>` : ''}
           <button type="button" class="ios-row ios-btn-row ios-danger" data-act="askout">
             ${IC.logout}
-            <div class="ios-row-txt"><b>Log out</b></div>
+            <div class="ios-row-txt"><b>${e(T('logout'))}</b></div>
             ${chev}
           </button>
         </div>
       </div>`;
     }
 
-    const subTitles = { account: 'Account & Security', history: 'Activity History', privacy: 'Privacy & RA 10173', help: 'Help & Support', feedback: 'Give Feedback' };
+    const subTitles = { account: T('acctSec'), history: T('actHistory'), privacy: T('privacy'), help: T('helpSupport'), feedback: T('giveFeedback') };
     let b;
     if (view === 'account') {
       const mobile = idc.contact || pis.mobile || '';

@@ -619,8 +619,12 @@ SPES.App = {
     }
     const settings = { ...(u.settings || {}), [k]: v };
     SPES.UserModel.updateLocal(u.id, { settings });
+    if (k === 'lang' && SPES.I18n) {
+      SPES.I18n.lang = v || 'en';
+      document.documentElement.lang = SPES.I18n.lang;
+    }
     this.anim = false;
-    this.render();
+    this.render(k === 'lang');
     SPES.API.patch('/api/profile', { settings });
   },
   applyPrefs(u) {
@@ -630,7 +634,9 @@ SPES.App = {
     document.body.classList.toggle('dark', theme === 'dark');
     document.body.classList.toggle('font-lg', st.fontSize === 'large');
     document.body.classList.toggle('reduce-motion', !!st.reduceMotion);
-    SPES.I18n.lang = st.lang || 'en'; SPES.Sound.on = st.sound !== false;
+    SPES.I18n.lang = st.lang || 'en';
+    document.documentElement.lang = SPES.I18n.lang;
+    SPES.Sound.on = st.sound !== false;
   },
   flash(text, ok, info) { this.s.m = { text, ok, info }; },
   applySearch() {
@@ -1351,6 +1357,7 @@ SPES.App = {
     }
     else if (a === 'sub') s.sub = d.v;
     else if (a === 'theme') return this.pref('theme', d.v);
+    else if (a === 'lang') return this.pref('lang', d.v);
     else if (a === 'snd') return this.pref('sound', d.v === '1');
     else if (a === 'pref_font') return this.pref('fontSize', d.v);
     else if (a === 'pref_motion') return this.pref('reduceMotion', d.v === '1');
